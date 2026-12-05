@@ -257,6 +257,36 @@ public final class FarmTests {
                 rejects(()->manager.start("01"),"NETWORK_GATE_P5");
             }
         });
+        test("live mode pins each slot's catalog server without approval, window or slot scope, and never spawns on start",()->{
+            Path root=Files.createTempDirectory("nso-live");var secrets=new Secrets.Memory();Path dir=root.resolve("live-policy");
+            var resolved=new ArrayList<String>();
+            FarmDaemon.Resolver dns=host->{resolved.add(host);return host.matches("[0-9.]+")?host:"203.0.113.7";};
+            try(var manager=new SlotManager(root,id->{throw new AssertionError("start spawned a worker");},secrets,false,System::currentTimeMillis,FarmDaemon.liveStartPolicy(dir,secrets,dns))) {
+                var a=profile("01");Data.section(a,"account").put("server","Bokken");manager.save("01",a);
+                var b=profile("02");Data.section(b,"account").put("server","Bisento");manager.save("02",b);
+                var c=profile("03");Data.section(c,"account").put("server","Kunai");manager.save("03",c);
+                rejects(()->manager.start("01"),"CREDENTIALS_REQUIRED");
+                for(String id:List.of("01","02","03"))secrets.put("slot-"+id,("live-secret-"+id).toCharArray());
+                for(String id:List.of("01","02","03"))manager.start(id);
+                P5Policy p1=P5Policy.read(dir.resolve("slot-01.json")),p2=P5Policy.read(dir.resolve("slot-02.json"));
+                check(p1.live()&&p1.host().equals("nj1.teamobi.com")&&p1.ip().equals("203.0.113.7")&&p1.port()==14444,"hostname not pinned to resolved IPv4");
+                check(p2.ip().equals("27.0.12.11")&&p2.host().equals("27.0.12.11"),"literal endpoint changed");
+                check(p1.deadline().getEpochSecond()>java.time.Instant.parse("9000-01-01T00:00:00Z").getEpochSecond(),"live policy has a window");
+                p1.requireApproved();p1.checkProfile(manager.profile("01"));
+                rejects(()->p1.checkProfile(manager.profile("02")),"LIVE_POLICY_SLOT_MISMATCH");
+                check(resolved.contains("nj1.teamobi.com")&&resolved.contains("nj4.teamobi.com"),"daemon did not resolve");
+                for(String id:List.of("01","02","03"))check(!Files.readString(dir.resolve("slot-"+id+".json")).contains("live-secret"),"credential in policy");
+                check(Files.getPosixFilePermissions(dir.resolve("slot-01.json")).equals(java.nio.file.attribute.PosixFilePermissions.fromString("rw-------")),"policy permissions");
+                var proxied=profile("09");Data.section(proxied,"network").put("group","private");
+                rejects(()->P5Policy.live("09",proxied,P5Policy.catalogServer("Bokken"),"203.0.113.7"),"PROXY_GCF_NOT_READY");
+                rejects(()->P5Policy.catalogServer("NotAServer"),"SERVER_NOT_IN_CATALOG");
+                var tampered=p1.data();tampered.put("kind","unlimited");Data.save(root.resolve("bad.json"),Json.write(tampered));
+                rejects(()->P5Policy.read(root.resolve("bad.json")),"INVALID_POLICY_KIND");
+            }
+            try(var manager=new SlotManager(root,id->{throw new AssertionError("spawned");},secrets,false,System::currentTimeMillis,FarmDaemon.liveStartPolicy(dir,secrets,host->{throw new IllegalStateException("SERVER_DNS_FAILED");}))) {
+                rejects(()->manager.start("01"),"SERVER_DNS_FAILED");
+            }
+        });
         System.out.println("TOTAL pass="+pass+" fail="+fail);
         System.exit(fail==0?0:1);
     }

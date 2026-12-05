@@ -19,6 +19,14 @@ Mở `http://127.0.0.1:8787`, nhập nội dung file `/private/tmp/nso-farm-demo
 - IP riêng cho phép cấu hình/chọn/tự gán proxy còn chỗ. Worker giả không kết nối Internet qua proxy.
 - `account.characterName` là tên nhân vật cần chọn. Bản profile cũ thiếu field này được bổ sung giá trị rỗng khi đọc. Nếu tài khoản chỉ có một nhân vật, adapter tự chọn; nhiều nhân vật phải chỉ định tên, không chọn bừa.
 
+### Chạy thật (`--mode live`)
+
+```sh
+poc/nso-farmd --mode live
+```
+
+Không cần file duyệt, cửa sổ thời gian, hash profile hay evidence P5; ô nào có mật khẩu trong Keychain và dùng **Chung IP** đều Start được, mỗi ô theo server của nó (mọi server trong `servers.json`). Mỗi lần (re)start, daemon resolve host của server trong catalog thành một IPv4 và ghi `live-policy/slot-XX.json` (0600). Lớp bảo vệ giữ nguyên: worker vẫn bị `sandbox-exec` chặn mọi INET và không tự DNS, chỉ ra mạng qua relay UDS tới đúng IP:port đã ghim; guard agent, pin hash `game.jar`, mật khẩu từ Keychain. IP riêng/proxy chưa hỗ trợ chạy thật (`PROXY_GCF_NOT_READY`). Daemon vẫn không tự Start ô khi mở.
+
 `--mode offline` chỉ quản lý cấu hình và chuẩn bị gate. Start game thật vẫn trả `NETWORK_GATE_P5`. Chế độ `p5` yêu cầu policy đã được duyệt, còn hạn và khớp chính xác profile; không tự khởi động ô khi mở daemon.
 
 ## ALL_BUFF

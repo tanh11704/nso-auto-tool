@@ -2,8 +2,12 @@
 let token='',slots=[],servers=[],proxies={},current=null,tab='Tính năng',group='shared',streamController=null,frameTimer=null,frameUrl=null,loadingFrame=false;
 const $=id=>document.getElementById(id),el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
 const get=(o,path)=>path.split('.').reduce((v,k)=>v[k],o),set=(o,path,v)=>{const p=path.split('.');let obj=o;for(const k of p.slice(0,-1))obj=obj[k];obj[p.at(-1)]=v;};
-async function api(path,method='GET',body){const r=await fetch('/api/'+path,{method,headers:{Authorization:'Bearer '+token,...(body===undefined?{}:{'Content-Type':'application/json'})},body:body===undefined?undefined:JSON.stringify(body)});if(!r.ok){let e;try{e=await r.json();}catch{e={error:'HTTP '+r.status};}throw Error(e.error);}return r.json();}
-const errorMessages={UNSUPPORTED_FAR_BUFF:'Bật chế độ tới buff rồi quay về trong Nhóm / Buff để dùng buff xa.',P5_WINDOW_EXPIRED:'Lượt thử P5 đã hết thời gian.',PINNED_SERVER_CHANGED:'Server đã chọn nằm ngoài lượt P5 đang mở.'};
+function authHeader(){
+ if(!/^[0-9a-f]{64}$/i.test(token))throw Error('INVALID_ACCESS_TOKEN');
+ return 'Bearer '+token;
+}
+async function api(path,method='GET',body){const r=await fetch('/api/'+path,{method,headers:{Authorization:authHeader(),...(body===undefined?{}:{'Content-Type':'application/json'})},body:body===undefined?undefined:JSON.stringify(body)});if(!r.ok){let e;try{e=await r.json();}catch{e={error:'HTTP '+r.status};}throw Error(e.error);}return r.json();}
+const errorMessages={INVALID_ACCESS_TOKEN:'Token không hợp lệ. Hãy dán đúng chuỗi 64 ký tự 0–9/a–f từ file token, không dán lệnh hoặc đường dẫn.',UNSUPPORTED_FAR_BUFF:'Bật chế độ tới buff rồi quay về trong Nhóm / Buff để dùng buff xa.',P5_WINDOW_EXPIRED:'Lượt thử P5 đã hết thời gian.',PINNED_SERVER_CHANGED:'Server đã chọn nằm ngoài lượt P5 đang mở.',PROXY_GCF_NOT_READY:'IP riêng (proxy) chưa hỗ trợ chạy thật; chuyển ô sang Chung IP.',SERVER_DNS_FAILED:'Không phân giải được địa chỉ server; kiểm tra mạng rồi thử lại.',SERVER_NOT_IN_CATALOG:'Server không có trong danh sách đã ghim.',CREDENTIALS_REQUIRED:'Chưa lưu mật khẩu cho ô này.',NETWORK_GATE_P5:'Daemon đang chạy offline; khởi động lại với --mode live để chạy thật.'};
 function report(e,target='error'){$(target).textContent=errorMessages[e.message]||e.message;}
 function clearError(){ $('error').textContent='';$('panelError').textContent=''; }
 const labels={CONFIGURED:'Đã cấu hình',STARTING:'Đang khởi động',LOGGING_IN:'Đang đăng nhập',IN_GAME:'Trong game',RUNNING:'Đang chạy',RECONNECTING:'Đang kết nối lại',STOPPING:'Đang dừng',ERROR:'Lỗi'};
@@ -33,7 +37,7 @@ function slotCard(s){
  }
  body.append(meta,m,note,box);
  const actions=el('div',undefined,'card-actions');
- for(const [label,game] of [['Cài đặt',false],['Xem game',true]]){const b=el('button',label,'secondary');b.onclick=()=>openSlot(s.id,game).catch(report);actions.append(b);}
+ for(const [label,game] of [['Cài đặt',false],['Xem game',true]]){const key=s.id+':'+game,b=el('button',label,'secondary');b.disabled=!!opening;if(opening===key){b.classList.add('busy');b.setAttribute('aria-busy','true');b.textContent='Đang mở…';}b.onclick=()=>openFrom(b,'Đang mở…',key,()=>openSlot(s.id,game));actions.append(b);}
  body.append(actions);card.append(top,body);return card;
 }
 function render(){
@@ -42,12 +46,31 @@ function render(){
  for(const s of shown)cards.append(slotCard(s));
  if(!shown.length)cards.append(el('p','Chưa có ô trong nhóm này. Chọn “+ Thêm ô” để cấu hình.','empty'));
  $('proxySummary').textContent=group==='shared'?'':Object.entries(proxies).map(([id,p])=>id+': '+slots.filter(s=>s.network===id).length+'/'+p.maxSlots+' ô · chưa kiểm tra mạng').join(' | ');
- if(current){const s=slots.find(s=>s.id===current.slot);$('start').disabled=!!s?.desired;$('stop').disabled=!s?.desired;}
+ if(current&&!panelBusy){const s=slots.find(s=>s.id===current.slot);$('start').disabled=!!s?.desired;$('stop').disabled=!s?.desired;}
 }
-$('login').onsubmit=async e=>{e.preventDefault();token=$('token').value.trim();try{const info=await api('info');[servers,proxies,slots]=await Promise.all([api('servers'),api('proxies'),api('slots')]);$('token').value='';$('auth').hidden=true;$('workspace').hidden=false;$('prepareP5').hidden=info.mode==='p5'&&!info.profileApprovalRequired;$('p5Review').hidden=$('prepareP5').hidden;$('prepareP5').parentElement.hidden=$('prepareP5').hidden;$('banner').textContent=(info.mode==='fake'?'MÔ PHỎNG OFFLINE · ':info.mode==='p5'?'P5 · ':'OFFLINE · ')+info.message+' Cài đặt chưa map đầy đủ sẽ không được áp dụng vào game thật.';render();events();}catch(err){report(err);token='';}};
-async function events(){streamController?.abort();streamController=new AbortController();while(!streamController.signal.aborted){try{const r=await fetch('/api/events',{headers:{Authorization:'Bearer '+token},signal:streamController.signal});if(!r.ok)throw Error('SSE '+r.status);$('connection').textContent='Daemon đã kết nối';const reader=r.body.getReader(),decoder=new TextDecoder();let text='';while(true){const chunk=await reader.read();if(chunk.done)throw Error('Daemon offline');text+=decoder.decode(chunk.value,{stream:true});let end;while((end=text.indexOf('\n\n'))>=0){const event=text.slice(0,end);text=text.slice(end+2);const data=event.split('\n').find(l=>l.startsWith('data: '));if(data){slots=JSON.parse(data.slice(6));render();}}}}catch(e){$('connection').textContent='Mất kết nối · đang thử lại';if(streamController.signal.aborted)return;await new Promise(r=>setTimeout(r,2000));}}}
+let panelBusy=false;
+/* One in-flight request per button; the label shows progress and every button in `lock` stays disabled until it settles. */
+async function busy(button,label,fn,lock=[button]){
+ if(!button||button.dataset.busy)return;
+ const text=button.textContent,before=lock.map(b=>[b,b.disabled]);
+ button.dataset.busy='1';button.classList.add('busy');button.setAttribute('aria-busy','true');button.textContent=label;for(const b of lock)b.disabled=true;
+ try{return await fn();}finally{delete button.dataset.busy;button.classList.remove('busy');button.removeAttribute('aria-busy');button.textContent=text;for(const [b,d] of before)b.disabled=d;}
+}
+/* Cards are rebuilt on every status event, so the "opening" lock lives here instead of on the button; render() re-applies it. */
+let opening=null;
+function openFrom(button,label,key,fn){
+ if(opening||panelBusy)return;opening=key;render();
+ busy(button,label,()=>fn().catch(report)).finally(()=>{opening=null;render();});
+}
+/* While a panel request is in flight the form is inert, so edits cannot be made and then lost when save() replaces `current`. */
+async function panelAction(button,label,fn){
+ if(panelBusy)return;panelBusy=true;clearError();$('settings').inert=true;
+ try{await busy(button,label,fn,['save','start','stop','delete','prepareP5','close'].map($));}catch(e){report(e,'panelError');}finally{panelBusy=false;$('settings').inert=false;render();}
+}
+$('login').onsubmit=e=>{e.preventDefault();clearError();busy(e.submitter||$('login').querySelector('button'),'Đang kết nối…',async()=>{token=$('token').value.trim();try{const info=await api('info');[servers,proxies,slots]=await Promise.all([api('servers'),api('proxies'),api('slots')]);$('token').value='';$('auth').hidden=true;$('workspace').hidden=false;$('prepareP5').hidden=info.mode==='live'||info.mode==='p5'&&!info.profileApprovalRequired;$('p5Review').hidden=$('prepareP5').hidden;$('prepareP5').parentElement.hidden=$('prepareP5').hidden;$('banner').textContent=(info.mode==='fake'?'MÔ PHỎNG OFFLINE · ':info.mode==='live'?'CHẠY THẬT · ':info.mode==='p5'?'P5 · ':'OFFLINE · ')+info.message+' Cài đặt chưa map đầy đủ sẽ không được áp dụng vào game thật.';render();events();}catch(err){report(err);token='';}});};
+async function events(){streamController?.abort();streamController=new AbortController();while(!streamController.signal.aborted){try{const r=await fetch('/api/events',{headers:{Authorization:authHeader()},signal:streamController.signal});if(!r.ok)throw Error('SSE '+r.status);$('connection').textContent='Daemon đã kết nối';const reader=r.body.getReader(),decoder=new TextDecoder();let text='';while(true){const chunk=await reader.read();if(chunk.done)throw Error('Daemon offline');text+=decoder.decode(chunk.value,{stream:true});let end;while((end=text.indexOf('\n\n'))>=0){const event=text.slice(0,end);text=text.slice(end+2);const data=event.split('\n').find(l=>l.startsWith('data: '));if(data){slots=JSON.parse(data.slice(6));render();}}}}catch(e){$('connection').textContent='Mất kết nối · đang thử lại';if(streamController.signal.aborted)return;await new Promise(r=>setTimeout(r,2000));}}}
 $('shared').onclick=()=>{group='shared';$('shared').classList.add('selected');$('private').classList.remove('selected');render();};$('private').onclick=()=>{group='private';$('private').classList.add('selected');$('shared').classList.remove('selected');render();};
-$('add').onclick=()=>{let n=1;while(slots.some(s=>s.id===String(n).padStart(2,'0')))n++;openSlot(String(n).padStart(2,'0')).catch(report);};
+$('add').onclick=()=>openFrom($('add'),'Đang tạo…','add',()=>{let n=1;while(slots.some(s=>s.id===String(n).padStart(2,'0')))n++;return openSlot(String(n).padStart(2,'0'));});
 function field(parent,title,path,type='text',options){
  const label=el('label'),value=get(current,path);let input;
  if(options){input=el('select');for(const option of options){const [v,t]=Array.isArray(option)?option:[option,option],o=el('option',t);o.value=v;input.append(o);}input.value=value;}
@@ -112,13 +135,20 @@ function targetCheckboxes(parent){
  const invalid=selected.filter(id=>!peers.some(s=>s.id===id));
  if(invalid.length){const actions=el('div',undefined,'inline-actions');for(const id of invalid){const button=el('button','Bỏ Ô '+id+' (khác server / không còn tồn tại)','secondary');button.type='button';button.onclick=()=>{current.buff.targetSlots=current.buff.targetSlots.filter(slot=>slot!==id);featureFields();};actions.append(button);}g.append(actions);}
 }
-function closePanel(){$('panel').hidden=true;$('shade').hidden=true;clearInterval(frameTimer);frameTimer=null;if(frameUrl){URL.revokeObjectURL(frameUrl);frameUrl=null;}current=null;}
+function closePanel(){if(panelBusy)return;$('panel').hidden=true;$('shade').hidden=true;clearInterval(frameTimer);frameTimer=null;if(frameUrl){URL.revokeObjectURL(frameUrl);frameUrl=null;}current=null;}
 $('close').onclick=closePanel;$('shade').onclick=closePanel;document.addEventListener('keydown',e=>{if(e.key==='Escape')closePanel();});
 async function save(){if(!current)return;const id=current.slot,currentProfile=current;const saved=await api('slots/'+id+'/profile','PUT',currentProfile);current=saved;const password=$('password').value;if(password){try{await api('slots/'+id+'/credentials','PUT',{password});}finally{$('password').value='';}}slots=await api('slots');render();}
-$('prepareP5').onclick=async()=>{clearError();try{await save();const review=await api('slots/'+current.slot+'/prepare-p5','POST');$('p5Review').textContent=JSON.stringify(review,null,2);}catch(e){report(e,'panelError');}};
-$('save').onclick=()=>{clearError();save().catch(e=>report(e,'panelError'));};$('start').onclick=async()=>{clearError();try{await save();await api('slots/'+current.slot+'/start','POST');slots=await api('slots');render();}catch(e){report(e,'panelError');}};$('stop').onclick=async()=>{clearError();try{await api('slots/'+current.slot+'/stop','POST');slots=await api('slots');render();}catch(e){report(e,'panelError');}};$('delete').onclick=async()=>{clearError();try{await api('slots/'+current.slot,'DELETE');closePanel();slots=await api('slots');render();}catch(e){report(e,'panelError');}};
+$('prepareP5').onclick=()=>panelAction($('prepareP5'),'Đang kiểm tra…',async()=>{await save();const review=await api('slots/'+current.slot+'/prepare-p5','POST');$('p5Review').textContent=JSON.stringify(review,null,2);});
+$('save').onclick=()=>panelAction($('save'),'Đang lưu…',save);
+$('start').onclick=()=>panelAction($('start'),'Đang khởi động…',async()=>{await save();await api('slots/'+current.slot+'/start','POST');slots=await api('slots');});
+$('stop').onclick=()=>panelAction($('stop'),'Đang dừng…',async()=>{await api('slots/'+current.slot+'/stop','POST');slots=await api('slots');});
+$('delete').onclick=()=>{if(!current||panelBusy||!confirm('Xoá ô '+current.slot+'? Cấu hình của ô sẽ bị xoá.'))return;let deleted=false;panelAction($('delete'),'Đang xoá…',async()=>{await api('slots/'+current.slot,'DELETE');deleted=true;slots=await api('slots');}).then(()=>{if(deleted)closePanel();});};
 function showGame(game){$('settings').hidden=game;$('game').hidden=!game;$('settingsTab').classList.toggle('selected',!game);$('gameTab').classList.toggle('selected',game);clearInterval(frameTimer);frameTimer=null;if(game){updateFrame();frameTimer=setInterval(updateFrame,500);}}
-async function updateFrame(){if(loadingFrame||!current)return;loadingFrame=true;const id=current.slot;try{const r=await fetch('/api/slots/'+id+'/frame',{headers:{Authorization:'Bearer '+token}});if(!r.ok)throw Error('Frame chưa có; hãy bắt đầu ô.');const blob=await r.blob();if(current?.slot!==id)return;const url=URL.createObjectURL(blob);$('gameFrame').src=url;if(frameUrl)URL.revokeObjectURL(frameUrl);frameUrl=url;}catch(e){$('gameFrame').alt=e.message;}finally{loadingFrame=false;}}
+async function updateFrame(){if(loadingFrame||!current)return;loadingFrame=true;const id=current.slot;try{const r=await fetch('/api/slots/'+id+'/frame',{headers:{Authorization:authHeader()}});if(!r.ok)throw Error('Frame chưa có; hãy bắt đầu ô.');const blob=await r.blob();if(current?.slot!==id)return;const url=URL.createObjectURL(blob);$('gameFrame').src=url;if(frameUrl)URL.revokeObjectURL(frameUrl);frameUrl=url;}catch(e){$('gameFrame').alt=e.message;}finally{loadingFrame=false;}}
 $('settingsTab').onclick=()=>showGame(false);$('gameTab').onclick=()=>showGame(true);
-async function proxyRows(){proxies=await api('proxies');const rows=$('proxyRows');rows.replaceChildren();for(const [id,p] of Object.entries(proxies)){const row=el('div',undefined,'proxy-row');row.append(el('span',id+' · '+p.host+':'+p.port+' · tối đa '+p.maxSlots+' ô'));const b=el('button','Xoá','danger');b.onclick=async()=>{try{await api('proxies/'+id,'DELETE');await proxyRows();render();}catch(e){report(e,'proxyError');}};row.append(b);rows.append(row);}}
-$('proxySettings').onclick=async()=>{try{await proxyRows();$('proxies').showModal();}catch(e){report(e);}};$('proxyClose').onclick=()=>$('proxies').close();$('proxyForm').onsubmit=async e=>{e.preventDefault();const form=e.target,p=new FormData(form),id=p.get('id');$('proxyError').textContent='';try{await api('proxies/'+id,'PUT',{host:p.get('host'),port:Number(p.get('port')),username:p.get('username'),maxSlots:Number(p.get('maxSlots'))});if(p.get('password'))await api('proxies/'+id+'/credentials','PUT',{password:p.get('password')});form.elements.password.value='';await proxyRows();render();}catch(err){report(err,'proxyError');}};
+async function proxyRows(){proxies=await api('proxies');const rows=$('proxyRows');rows.replaceChildren();for(const [id,p] of Object.entries(proxies)){const row=el('div',undefined,'proxy-row');row.append(el('span',id+' · '+p.host+':'+p.port+' · tối đa '+p.maxSlots+' ô'));const b=el('button','Xoá','danger');if(deletingProxies.has(id)){b.disabled=true;b.classList.add('busy');b.textContent='Đang xoá…';}b.onclick=()=>{if(deletingProxies.has(id)||!confirm('Xoá proxy '+id+'?'))return;deletingProxies.add(id);proxyTask(b,'Đang xoá…',async()=>{try{await api('proxies/'+id,'DELETE');}catch(e){report(e,'proxyError');}finally{deletingProxies.delete(id);}try{await proxyRows();render();}catch(e){report(e,'proxyError');}});};row.append(b);rows.append(row);}}
+/* The dialog stays open while a proxy request runs, so its result and errors are never shown into a closed dialog. */
+let proxyBusy=0;const deletingProxies=new Set();
+function proxyTask(button,label,fn){proxyBusy++;$('proxyClose').disabled=true;return busy(button,label,fn).finally(()=>{if(!--proxyBusy)$('proxyClose').disabled=false;});}
+$('proxies').addEventListener('cancel',e=>{if(proxyBusy)e.preventDefault();});
+$('proxySettings').onclick=()=>busy($('proxySettings'),'Đang tải…',async()=>{try{await proxyRows();$('proxies').showModal();}catch(e){report(e);}});$('proxyClose').onclick=()=>{if(!proxyBusy)$('proxies').close();};$('proxyForm').onsubmit=e=>{e.preventDefault();const form=e.target,p=new FormData(form),id=p.get('id');$('proxyError').textContent='';const submit=form.querySelector('button');proxyTask(submit,'Đang lưu…',async()=>{for(const input of form.elements)if(input!==submit)input.readOnly=true;try{await api('proxies/'+id,'PUT',{host:p.get('host'),port:Number(p.get('port')),username:p.get('username'),maxSlots:Number(p.get('maxSlots'))});if(p.get('password'))await api('proxies/'+id+'/credentials','PUT',{password:p.get('password')});form.elements.password.value='';await proxyRows();render();}catch(err){report(err,'proxyError');}finally{for(const input of form.elements)input.readOnly=false;}});};

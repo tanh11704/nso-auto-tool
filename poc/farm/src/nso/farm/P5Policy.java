@@ -27,11 +27,37 @@ public final class P5Policy {
         p.put("transport","DIRECT");p.put("approved",false);p.put("maxSeconds",3600);p.put("expiresAt","");
         return new P5Policy(p);
     }
+    /**
+     * Live mode: no approval file, window or slot scope. The endpoint is still pinned: a catalog server, resolved by the
+     * daemon to one literal IPv4 that the relay alone may reach; the worker keeps its OS INET deny and never does DNS.
+     */
+    public static P5Policy live(String slot,Map<String,Object> profile,Map<String,Object> server,String ip)throws Exception {
+        Profiles.id(slot);
+        if(!"shared".equals(Data.section(profile,"network").get("group")))throw new IllegalStateException("PROXY_GCF_NOT_READY");
+        Map<String,Object> p=new LinkedHashMap<>();p.put("schemaVersion",1);p.put("kind","live");p.put("slot",slot);p.put("server",server.get("name"));
+        p.put("host",server.get("host"));p.put("ip",ip);p.put("port",server.get("port"));p.put("serverIndex",server.get("index"));
+        p.put("profileSha256",hash(profile));p.put("gameSha256",NsoPoc.PINNED.get("game.jar"));p.put("profileApprovalRequired",false);
+        p.put("transport","DIRECT");p.put("approved",true);p.put("approvedAt",Instant.now().toString());
+        return new P5Policy(p);
+    }
+    public boolean live(){return "live".equals(data.get("kind"));}
+    /** The bundled, pinned server catalog entry for a profile's server name, or SERVER_NOT_IN_CATALOG. */
+    public static Map<String,Object> catalogServer(String name)throws Exception {
+        List<?> catalog=(List<?>)Data.parse(new String(P5Policy.class.getResourceAsStream("/farm/servers.json").readAllBytes(),StandardCharsets.UTF_8));
+        for(Object item:catalog){var server=Data.map(item);if(Objects.equals(name,server.get("name")))return server;}
+        throw new IllegalStateException("SERVER_NOT_IN_CATALOG");
+    }
     private void validate() {
         Data.integer(data,"schemaVersion",1,1);Profiles.id(Data.str(data,"slot"));
         if(!"DIRECT".equals(Data.str(data,"transport")))throw new IllegalArgumentException("P5_DIRECT_ONLY");
         if(!Data.str(data,"host").matches("[a-zA-Z0-9.-]{1,253}"))throw new IllegalArgumentException("INVALID_HOST");
         ipv4(Data.str(data,"ip"));Data.integer(data,"port",1,65535);Data.integer(data,"serverIndex",0,127);
+        if(data.containsKey("kind")&&!live())throw new IllegalArgumentException("INVALID_POLICY_KIND");
+        if(live()) {
+            for(String key:List.of("profileSha256","gameSha256"))if(!Data.str(data,key).matches("[a-f0-9]{64}"))throw new IllegalArgumentException("INVALID_HASH");
+            if(!Data.bool(data,"approved"))throw new IllegalArgumentException("INVALID_LIVE_POLICY");
+            return;
+        }
         int maxSeconds=Data.integer(data,"maxSeconds",1,3900);Data.bool(data,"approved");Data.str(data,"expiresAt");
         if(maxSeconds>3600) {
             int run=Data.integer(data,"testDurationSeconds",1,3600),setup=Data.integer(data,"setupGraceSeconds",0,300);
@@ -52,6 +78,7 @@ public final class P5Policy {
     }
     public void requireApproved() {
         if(!NsoPoc.PINNED.get("game.jar").equals(Data.str(data,"gameSha256")))throw new IllegalStateException("ARTIFACT_PIN_MISMATCH");
+        if(live())return;
         if(!host().equals(ip()))throw new IllegalStateException("P5_LITERAL_ENDPOINT_REQUIRED");
         if(!Data.bool(data,"approved"))throw new IllegalStateException("P5_NETWORK_APPROVAL_REQUIRED");
         if(!Instant.now().isBefore(deadline()))throw new IllegalStateException("P5_WINDOW_EXPIRED");
@@ -59,12 +86,17 @@ public final class P5Policy {
     }
     public void checkProfile(Map<String,Object> profile)throws Exception {
         requireApproved();
-        if(!allowedSlots().contains(profile.get("slot")))throw new IllegalStateException("P5_SINGLE_SLOT_ONLY");
-        if(profileApprovalRequired()&&!Data.str(data,"profileSha256").equals(hash(profile)))throw new IllegalStateException("P5_PROFILE_CHANGED");
-        if(!"shared".equals(Data.section(profile,"network").get("group")))throw new IllegalStateException("P5_DIRECT_ONLY");
-        var linkedSlots=new ArrayList<>(Profiles.targetSlots(profile));linkedSlots.add(Objects.toString(Data.section(profile,"party").get("leaderSlot"),""));
-        for(String linked:linkedSlots)
-            if(!linked.isEmpty()&&!allowedSlots().contains(linked))throw new IllegalStateException("P5_SINGLE_SLOT_ONLY");
+        if(live()) {
+            if(!slot().equals(profile.get("slot")))throw new IllegalStateException("LIVE_POLICY_SLOT_MISMATCH");
+            if(!"shared".equals(Data.section(profile,"network").get("group")))throw new IllegalStateException("PROXY_GCF_NOT_READY");
+        } else {
+            if(!allowedSlots().contains(profile.get("slot")))throw new IllegalStateException("P5_SINGLE_SLOT_ONLY");
+            if(profileApprovalRequired()&&!Data.str(data,"profileSha256").equals(hash(profile)))throw new IllegalStateException("P5_PROFILE_CHANGED");
+            if(!"shared".equals(Data.section(profile,"network").get("group")))throw new IllegalStateException("P5_DIRECT_ONLY");
+            var linkedSlots=new ArrayList<>(Profiles.targetSlots(profile));linkedSlots.add(Objects.toString(Data.section(profile,"party").get("leaderSlot"),""));
+            for(String linked:linkedSlots)
+                if(!linked.isEmpty()&&!allowedSlots().contains(linked))throw new IllegalStateException("P5_SINGLE_SLOT_ONLY");
+        }
         List<?> catalog=(List<?>)Data.parse(new String(P5Policy.class.getResourceAsStream("/farm/servers.json").readAllBytes(),StandardCharsets.UTF_8));
         boolean matches=false;
         for(Object item:catalog) {
@@ -89,7 +121,9 @@ public final class P5Policy {
     public void save(Path file)throws Exception { Data.save(file,Json.write(data)); }
     public Map<String,Object> data(){return Data.copy(data);}
     public String slot(){return Data.str(data,"slot");}public String host(){return Data.str(data,"host");}public String ip(){return Data.str(data,"ip");}
-    public int port(){return Data.integer(data,"port",1,65535);}public Instant deadline(){return Instant.parse(Data.str(data,"expiresAt"));}
+    public int port(){return Data.integer(data,"port",1,65535);}public Instant deadline(){return live()?NO_DEADLINE:Instant.parse(Data.str(data,"expiresAt"));}
+    /** Far enough to never fire, small enough that Duration.toMillis() and scheduler arithmetic cannot overflow. */
+    private static final Instant NO_DEADLINE=Instant.parse("9999-12-31T00:00:00Z");
     public int targetMap(){return data.containsKey("targetMap")?Data.integer(data,"targetMap",0,255):-1;}
     public boolean profileApprovalRequired(){return !data.containsKey("profileApprovalRequired")||Data.bool(data,"profileApprovalRequired");}
     public String osSandbox() {

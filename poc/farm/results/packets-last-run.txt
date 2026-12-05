@@ -8,6 +8,12 @@ PASS revive emits real legacy target packet for dead party member
 PASS party/target and cast telemetry reflect real packet sends without claiming server effects
 PASS deactivate clears all active modes
 PASS buffer map/zone travel descriptors resolve and same-destination requests never grind
+PASS follow binds visible target/learned range and never moves or grinds when already in range
+PASS station resolves the exact zone NPC13 and rejects unavailable NPC state15 in the real binary
+PASS station sends each explicitly selected buff once and waits at home after the burst
+PASS station watchdog disables buff and clears unexpected grinding even while waiting at home
+PASS shared coordinates cannot bypass visible character identity/freshness; replacement worker restores original home
+PASS two checked same-zone targets share a trip, cast counters are per target, duration is read from real option descriptors, and unchecked slots are refused
 PASS GRINDER activation enters real legacy w mode and deactivates cleanly
 PASS GRINDER retains explicit map 14 as legacy task destination for travel/reconnect
-TOTAL pass=12 fail=0
+TOTAL pass=18 fail=0

@@ -163,6 +163,8 @@ public final class SlotManager implements AutoCloseable {
     }
     public synchronized void stop(String id)throws Exception {
         Slot s=required(id);
+        // A repeated stop is a no-op and keeps an ERROR state visible instead of resetting it to CONFIGURED.
+        if(!s.desired&&s.worker==null)return;
         s.desired=false;
         s.state=State.STOPPING;
         if(s.worker!=null){

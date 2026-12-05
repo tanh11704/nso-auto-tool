@@ -16,6 +16,7 @@ public final class FarmDaemon implements AutoCloseable {
     private final String token,origin;
     private final boolean fake;
     private final P5Policy p5;
+    private final boolean live;
     private final ScheduledExecutorService supervisor=Executors.newSingleThreadScheduledExecutor();
     private final ExecutorService executor=new ThreadPoolExecutor(12,12,30,TimeUnit.SECONDS,new ArrayBlockingQueue<>(64));
     private final Semaphore streams=new Semaphore(4);
@@ -29,7 +30,31 @@ public final class FarmDaemon implements AutoCloseable {
         this(root,port,fake,secrets,null);
     }
     FarmDaemon(Path root,int port,boolean fake,Secrets secrets,Path approvedPolicyFile)throws Exception {
+        this(root,port,fake,secrets,approvedPolicyFile,false,LIVE_DNS);
+    }
+    /** Resolves a catalog host in the daemon, which owns the egress relay; workers stay INET-denied and never resolve. */
+    interface Resolver { String ipv4(String host)throws Exception; }
+    static final Resolver LIVE_DNS=host->{
+        try{
+            for(InetAddress a:InetAddress.getAllByName(host))if(a instanceof Inet4Address)return a.getHostAddress();
+        }catch(UnknownHostException failed){/* reported below */}
+        throw new IllegalStateException("SERVER_DNS_FAILED");
+    };
+    /** Re-pinned on every (re)start: catalog server only, direct only, credentials present. No approval file or window. */
+    static SlotManager.StartPolicy liveStartPolicy(Path dir,Secrets secrets,Resolver resolver) {
+        return profile->{
+            String slot=Data.str(profile,"slot");
+            Map<String,Object> server=P5Policy.catalogServer(Data.str(Data.section(profile,"account"),"server"));
+            if(!secrets.has("slot-"+slot))throw new IllegalStateException("CREDENTIALS_REQUIRED");
+            P5Policy policy=P5Policy.live(slot,profile,server,resolver.ipv4(Data.str(server,"host")));
+            policy.checkProfile(profile);
+            policy.save(dir.resolve("slot-"+slot+".json"));
+        };
+    }
+    FarmDaemon(Path root,int port,boolean fake,Secrets secrets,Path approvedPolicyFile,boolean live,Resolver resolver)throws Exception {
         this.fake=fake;
+        this.live=live&&!fake;
+        if(this.live&&approvedPolicyFile!=null)throw new IllegalArgumentException("LIVE_MODE_TAKES_NO_POLICY");
         p5=approvedPolicyFile==null?null:P5Policy.read(approvedPolicyFile);
         if(p5!=null)p5.requireApproved();
         Data.privateDir(root);
@@ -44,8 +69,11 @@ public final class FarmDaemon implements AutoCloseable {
         String namespace=HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(root.toAbsolutePath().toString().getBytes(StandardCharsets.UTF_8))).substring(0,10);
         Path work=Path.of("/private/tmp/nso-poc/farm-"+namespace);
         Data.privateDir(work);
-        manager=new SlotManager(root,id->new ProcessWorker(work.resolve(id),fake,p5!=null,approvedPolicyFile),secrets,fake,System::currentTimeMillis,profile->{
+        Path livePolicies=root.resolve("live-policy");
+        SlotManager.StartPolicy liveCheck=liveStartPolicy(livePolicies,secrets,resolver);
+        manager=new SlotManager(root,id->new ProcessWorker(work.resolve(id),fake,p5!=null||this.live,this.live?livePolicies.resolve("slot-"+id+".json"):approvedPolicyFile),secrets,fake,System::currentTimeMillis,profile->{
             if(fake)return;
+            if(this.live){liveCheck.check(profile);return;}
             if(p5==null)throw new IllegalStateException("NETWORK_GATE_P5");
             p5.checkProfile(profile);
             Map<String,Object> endpoint=Map.of("name",p5.data().get("server"),"host",p5.host(),"port",p5.port());
@@ -90,10 +118,10 @@ public final class FarmDaemon implements AutoCloseable {
                 break;
                 case "--mode":mode=args[++i];
                 break;
-                default:throw new IllegalArgumentException("usage: nso-farmd [--mode fake|offline|p5] [--policy FILE] [--state DIR] [--port 8787] [--prepare-p5 SLOT|--approve-p5 SLOT]");
+                default:throw new IllegalArgumentException("usage: nso-farmd [--mode fake|offline|live|p5] [--policy FILE] [--state DIR] [--port 8787] [--prepare-p5 SLOT|--approve-p5 SLOT]");
             }
         }
-        if(!Set.of("offline","fake","p5").contains(mode))throw new IllegalArgumentException("MODE_MUST_BE_fake_OR_offline_OR_p5");
+        if(!Set.of("offline","fake","live","p5").contains(mode))throw new IllegalArgumentException("MODE_MUST_BE_fake_OR_offline_OR_live_OR_p5");
         if(approveP5!=null) {
             try(var manager=new SlotManager(root,id->{throw new IllegalStateException("P5_REVIEW_CANNOT_START_WORKER");},new Secrets.Keychain(),false,System::currentTimeMillis)) {
                 Map<String,Object> review=manager.prepareP5(approveP5);
@@ -112,7 +140,7 @@ public final class FarmDaemon implements AutoCloseable {
         }
         if(mode.equals("p5")&&policyFile==null)throw new IllegalArgumentException("P5_POLICY_REQUIRED");
         if(!mode.equals("p5")&&policyFile!=null)throw new IllegalArgumentException("POLICY_REQUIRES_P5_MODE");
-        FarmDaemon daemon=new FarmDaemon(root,port,mode.equals("fake"),new Secrets.Keychain(),policyFile);
+        FarmDaemon daemon=new FarmDaemon(root,port,mode.equals("fake"),new Secrets.Keychain(),policyFile,mode.equals("live"),LIVE_DNS);
         Runtime.getRuntime().addShutdownHook(new Thread(()->{
             try{
                 daemon.close();
@@ -156,7 +184,7 @@ public final class FarmDaemon implements AutoCloseable {
                 return;
             }
             if(path.equals("/api/info")&&method.equals("GET")){
-                json(x,200,Map.of("mode",fake?"fake":p5==null?"offline":"p5","liveEnabled",p5!=null,"profileApprovalRequired",p5==null||p5.profileApprovalRequired(),"message",fake?"Mô phỏng offline; chưa kết nối game.":p5==null?"P5 chưa mở; cấu hình đang offline.":"P5: ô "+p5.slot()+" → "+p5.ip()+":"+p5.port()+"; hết hạn "+p5.deadline()));
+                json(x,200,Map.of("mode",fake?"fake":live?"live":p5==null?"offline":"p5","liveEnabled",live||p5!=null,"profileApprovalRequired",!live&&(p5==null||p5.profileApprovalRequired()),"message",fake?"Mô phỏng offline; chưa kết nối game.":live?"Chạy thật: mỗi ô kết nối trực tiếp tới server của nó; worker chỉ ra mạng qua relay đã ghim.":p5==null?"P5 chưa mở; cấu hình đang offline.":"P5: ô "+p5.slot()+" → "+p5.ip()+":"+p5.port()+"; hết hạn "+p5.deadline()));
                 return;
             }
             if(path.equals("/api/servers")&&method.equals("GET")){

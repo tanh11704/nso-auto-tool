@@ -15,6 +15,7 @@ run() {
   java -Djava.awt.headless=true -Dnso.poc.home="$here" -cp "$out/test-classes:$out/nso-poc.jar:$here/../NSO-CLI/lib/MICRO_NST.jar" nso.farm.BridgeTests "$out/nso-poc.jar" || return
   node --check "$here/farm/resources/farm/app.js" || return
   node "$here/farm/tests/UIVisitTests.js" || return
+  node "$here/farm/tests/UIAuthTests.js" || return
   after=$(shasum -a 256 "$here/build/nso-poc.jar")
   test "$before" = "$after" || return
   echo "PASS active daemon/worker JAR unchanged; isolated build: $out"
