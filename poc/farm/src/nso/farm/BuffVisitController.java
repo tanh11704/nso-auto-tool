@@ -1,0 +1,34 @@
+package nso.farm;
+
+import java.util.*;
+
+/** Buff trips have a fixed home, bounded duration and one cast per learned skill per trip. */
+public final class BuffVisitController {
+    public enum Phase { HOME, OUTBOUND, RETURNING }
+    private Phase phase=Phase.HOME;
+    private FollowController.Target home;
+    private long deadline;
+    private final Set<Integer> sent=new HashSet<>();
+    public void reset(){phase=Phase.HOME;home=null;deadline=0;sent.clear();}
+    public void home(FollowController.Target position){if(home==null)home=position;}
+    public FollowController.Target home(){return home;}
+    public Phase phase(){return phase;}
+    public boolean allowed(int learnedId){return !sent.contains(learnedId);}
+    public void cast(int learnedId){if(phase==Phase.OUTBOUND)sent.add(learnedId);}
+    public boolean canCast(){return phase==Phase.OUTBOUND;}
+    public String update(boolean atHome,boolean targetFresh,boolean ready,boolean travelling,long now) {
+        if(home==null)return "WAITING_ZONE_POLE";
+        if(phase==Phase.OUTBOUND&&(!targetFresh||!ready||now>=deadline))phase=Phase.RETURNING;
+        if(phase==Phase.RETURNING) {
+            if(atHome&&!travelling){phase=Phase.HOME;sent.clear();return "BUFF_HOME";}
+            return "BUFF_RETURNING";
+        }
+        if(phase==Phase.HOME) {
+            if(!atHome||travelling)return "BUFF_RETURNING";
+            if(!targetFresh)return "WAITING_SHARED_TARGET";
+            if(!ready)return "BUFF_WAITING_READY";
+            phase=Phase.OUTBOUND;deadline=now+90_000;sent.clear();
+        }
+        return "BUFF_OUTBOUND";
+    }
+}

@@ -1,0 +1,13 @@
+{
+  "command": [
+    "javac",
+    "--release",
+    "17",
+    "-d",
+    "/Users/tanh11704/Desktop/NSO/poc/apple/energy/build",
+    "/Users/tanh11704/Desktop/NSO/poc/apple/energy/src/EnergyHarness.java"
+  ],
+  "returncode": 0,
+  "stdout": "",
+  "stderr": ""
+}

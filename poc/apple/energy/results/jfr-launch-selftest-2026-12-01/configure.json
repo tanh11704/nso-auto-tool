@@ -1,0 +1,14 @@
+{
+  "command": [
+    "jfr",
+    "configure",
+    "--output",
+    "/Users/tanh11704/Desktop/NSO/poc/apple/energy/results/jfr-launch-selftest-2026-12-01/energy.jfc",
+    "jdk.InitialEnvironmentVariable#enabled=false",
+    "jdk.InitialSystemProperty#enabled=false",
+    "jdk.SystemProcess#enabled=false"
+  ],
+  "returncode": 0,
+  "stdout": "Configuration written successfully to:\n/Users/tanh11704/Desktop/NSO/poc/apple/energy/results/jfr-launch-selftest-2026-12-01/energy.jfc\n",
+  "stderr": ""
+}

@@ -1,0 +1,20 @@
+package com.arthenica.mobileffmpeg.util;
+
+/* JADX INFO: loaded from: /Users/tanh11704/Documents/Codex/2026-11-30/t-i-c-3-file-auto-2/work/input/android-wrapper.dex */
+public class Pair<A, B> {
+    protected A first;
+    protected B second;
+
+    public Pair(A a, B b) {
+        this.first = a;
+        this.second = b;
+    }
+
+    public A getFirst() {
+        return this.first;
+    }
+
+    public B getSecond() {
+        return this.second;
+    }
+}

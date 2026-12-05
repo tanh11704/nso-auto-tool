@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+
+tool_dir=$(CDPATH= cd "$(dirname "$0")" && pwd -P)
+classpath="$tool_dir/lib/nso-cli.jar:$tool_dir/lib/MICRO_NST.jar"
+
+exec java -Djava.awt.headless=true -cp "$classpath" NsoCli "$tool_dir/lib/game.jar" "$@"

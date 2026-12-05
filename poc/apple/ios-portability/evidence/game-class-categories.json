@@ -1,0 +1,629 @@
+{
+ "classes": 193,
+ "direct_platform_deps": {
+  "lcdui": 53,
+  "midlet": 19,
+  "thread": 25,
+  "rms": 5,
+  "net": 7,
+  "file": 1
+ },
+ "pure_direct": [
+  "A",
+  "G",
+  "H",
+  "P",
+  "Q",
+  "R",
+  "S",
+  "T",
+  "Y",
+  "Z",
+  "aA",
+  "aD",
+  "aG",
+  "aH",
+  "aI",
+  "aN",
+  "aO",
+  "aP",
+  "aQ",
+  "aR",
+  "aS",
+  "aU",
+  "aV",
+  "aW",
+  "aX",
+  "aZ",
+  "ad",
+  "ae",
+  "af",
+  "ag",
+  "ai",
+  "aj",
+  "am",
+  "an",
+  "ao",
+  "aq",
+  "ar",
+  "as",
+  "at",
+  "au",
+  "av",
+  "ax",
+  "ay",
+  "az",
+  "b",
+  "bI",
+  "bJ",
+  "bK",
+  "bM",
+  "bN",
+  "bQ",
+  "bU",
+  "bV",
+  "bX",
+  "ba",
+  "bb",
+  "bc",
+  "bd",
+  "be",
+  "bf",
+  "bg",
+  "bh",
+  "bi",
+  "bj",
+  "bk",
+  "bl",
+  "bm",
+  "bn",
+  "bo",
+  "bp",
+  "bq",
+  "bs",
+  "bt",
+  "bu",
+  "by",
+  "c",
+  "cA",
+  "cB",
+  "cD",
+  "cE",
+  "ca",
+  "cb",
+  "cc",
+  "cd",
+  "ce",
+  "cf",
+  "ck",
+  "cl",
+  "cm",
+  "cq",
+  "cs",
+  "ct",
+  "cu",
+  "cv",
+  "cw",
+  "cx",
+  "cy",
+  "cz",
+  "d",
+  "e",
+  "f",
+  "g",
+  "h",
+  "i",
+  "j",
+  "javax.wireless.messaging.Message",
+  "javax.wireless.messaging.TextMessage",
+  "m",
+  "o",
+  "p",
+  "q",
+  "r",
+  "s",
+  "t",
+  "u",
+  "v",
+  "w",
+  "x",
+  "z"
+ ],
+ "pure_transitive": [
+  "A",
+  "G",
+  "H",
+  "P",
+  "Q",
+  "R",
+  "S",
+  "T",
+  "Y",
+  "Z",
+  "aA",
+  "aD",
+  "aG",
+  "aH",
+  "aI",
+  "aN",
+  "aO",
+  "aP",
+  "aQ",
+  "aR",
+  "aS",
+  "aU",
+  "aV",
+  "aW",
+  "aX",
+  "aZ",
+  "ad",
+  "ae",
+  "af",
+  "ag",
+  "ai",
+  "aj",
+  "am",
+  "an",
+  "ao",
+  "aq",
+  "ar",
+  "as",
+  "at",
+  "au",
+  "av",
+  "ax",
+  "ay",
+  "az",
+  "b",
+  "bI",
+  "bJ",
+  "bM",
+  "bN",
+  "bQ",
+  "bU",
+  "bV",
+  "bX",
+  "ba",
+  "bb",
+  "bc",
+  "bd",
+  "be",
+  "bf",
+  "bg",
+  "bh",
+  "bi",
+  "bj",
+  "bk",
+  "bl",
+  "bm",
+  "bn",
+  "bo",
+  "bp",
+  "bq",
+  "bs",
+  "bt",
+  "by",
+  "c",
+  "cA",
+  "cB",
+  "cD",
+  "cE",
+  "ca",
+  "cb",
+  "cc",
+  "cd",
+  "ce",
+  "cf",
+  "ck",
+  "cl",
+  "cm",
+  "cq",
+  "cs",
+  "ct",
+  "cu",
+  "cw",
+  "cx",
+  "cy",
+  "cz",
+  "d",
+  "e",
+  "f",
+  "g",
+  "h",
+  "i",
+  "j",
+  "javax.wireless.messaging.Message",
+  "javax.wireless.messaging.TextMessage",
+  "m",
+  "o",
+  "p",
+  "q",
+  "r",
+  "s",
+  "t",
+  "u",
+  "v",
+  "w",
+  "x",
+  "z"
+ ],
+ "per_class": {
+  "A": [],
+  "B": [
+   "lcdui",
+   "midlet",
+   "thread"
+  ],
+  "B$1": [
+   "thread"
+  ],
+  "C": [
+   "lcdui",
+   "midlet"
+  ],
+  "D": [
+   "lcdui",
+   "midlet"
+  ],
+  "E": [
+   "lcdui",
+   "midlet"
+  ],
+  "F": [
+   "lcdui",
+   "midlet"
+  ],
+  "G": [],
+  "H": [],
+  "I": [
+   "lcdui",
+   "midlet"
+  ],
+  "J": [
+   "lcdui",
+   "midlet",
+   "rms"
+  ],
+  "K": [
+   "lcdui",
+   "midlet",
+   "rms"
+  ],
+  "L": [
+   "lcdui",
+   "midlet",
+   "rms"
+  ],
+  "M": [
+   "lcdui",
+   "midlet",
+   "rms"
+  ],
+  "N": [
+   "lcdui",
+   "midlet"
+  ],
+  "O": [
+   "thread"
+  ],
+  "P": [],
+  "Q": [],
+  "R": [],
+  "S": [],
+  "T": [],
+  "U": [
+   "thread"
+  ],
+  "V": [
+   "lcdui",
+   "midlet"
+  ],
+  "W": [
+   "lcdui",
+   "midlet"
+  ],
+  "X": [
+   "lcdui",
+   "midlet"
+  ],
+  "Y": [],
+  "Z": [],
+  "a": [
+   "lcdui",
+   "thread"
+  ],
+  "aA": [],
+  "aB": [
+   "lcdui"
+  ],
+  "aC": [
+   "lcdui"
+  ],
+  "aD": [],
+  "aE": [
+   "lcdui"
+  ],
+  "aF": [
+   "lcdui"
+  ],
+  "aG": [],
+  "aH": [],
+  "aI": [],
+  "aJ": [
+   "lcdui"
+  ],
+  "aK": [
+   "lcdui"
+  ],
+  "aL": [
+   "lcdui"
+  ],
+  "aM": [
+   "lcdui"
+  ],
+  "aN": [],
+  "aO": [],
+  "aP": [],
+  "aQ": [],
+  "aR": [],
+  "aS": [],
+  "aT": [
+   "lcdui"
+  ],
+  "aU": [],
+  "aV": [],
+  "aW": [],
+  "aX": [],
+  "aY": [
+   "lcdui"
+  ],
+  "aZ": [],
+  "aa": [
+   "thread"
+  ],
+  "ab": [
+   "thread"
+  ],
+  "ac": [
+   "lcdui",
+   "midlet"
+  ],
+  "ad": [],
+  "ae": [],
+  "af": [],
+  "ag": [],
+  "ah": [
+   "lcdui"
+  ],
+  "ai": [],
+  "aj": [],
+  "ak": [
+   "lcdui"
+  ],
+  "al": [
+   "lcdui"
+  ],
+  "am": [],
+  "an": [],
+  "ao": [],
+  "ap": [
+   "lcdui"
+  ],
+  "aq": [],
+  "ar": [],
+  "as": [],
+  "at": [],
+  "au": [],
+  "av": [],
+  "aw": [
+   "lcdui"
+  ],
+  "ax": [],
+  "ay": [],
+  "az": [],
+  "b": [],
+  "bA": [
+   "thread"
+  ],
+  "bB": [
+   "thread"
+  ],
+  "bC": [
+   "thread"
+  ],
+  "bD": [
+   "net",
+   "thread"
+  ],
+  "bE": [
+   "net",
+   "thread"
+  ],
+  "bF": [
+   "thread"
+  ],
+  "bG": [
+   "rms"
+  ],
+  "bH": [
+   "lcdui",
+   "thread"
+  ],
+  "bI": [],
+  "bJ": [],
+  "bK": [],
+  "bL": [
+   "lcdui"
+  ],
+  "bM": [],
+  "bN": [],
+  "bO": [
+   "lcdui"
+  ],
+  "bP": [
+   "lcdui"
+  ],
+  "bQ": [],
+  "bR": [
+   "lcdui"
+  ],
+  "bS": [
+   "lcdui",
+   "thread"
+  ],
+  "bT": [
+   "lcdui"
+  ],
+  "bU": [],
+  "bV": [],
+  "bW": [
+   "lcdui"
+  ],
+  "bX": [],
+  "bY": [
+   "lcdui"
+  ],
+  "bZ": [
+   "lcdui"
+  ],
+  "ba": [],
+  "bb": [],
+  "bc": [],
+  "bd": [],
+  "be": [],
+  "bf": [],
+  "bg": [],
+  "bh": [],
+  "bi": [],
+  "bj": [],
+  "bk": [],
+  "bl": [],
+  "bm": [],
+  "bn": [],
+  "bo": [],
+  "bp": [],
+  "bq": [],
+  "br": [
+   "lcdui"
+  ],
+  "bs": [],
+  "bt": [],
+  "bu": [],
+  "bv": [
+   "net",
+   "thread"
+  ],
+  "bw": [
+   "net",
+   "thread"
+  ],
+  "bx": [
+   "net",
+   "thread"
+  ],
+  "by": [],
+  "bz": [
+   "net",
+   "thread"
+  ],
+  "c": [],
+  "cA": [],
+  "cB": [],
+  "cC": [
+   "lcdui"
+  ],
+  "cD": [],
+  "cE": [],
+  "cF": [
+   "lcdui",
+   "thread"
+  ],
+  "ca": [],
+  "cb": [],
+  "cc": [],
+  "cd": [],
+  "ce": [],
+  "cf": [],
+  "cg": [
+   "lcdui"
+  ],
+  "ch": [
+   "lcdui"
+  ],
+  "ci": [
+   "lcdui"
+  ],
+  "cj": [
+   "lcdui"
+  ],
+  "ck": [],
+  "cl": [],
+  "cm": [],
+  "cn": [
+   "lcdui",
+   "midlet"
+  ],
+  "co": [
+   "lcdui",
+   "midlet"
+  ],
+  "cp": [
+   "lcdui"
+  ],
+  "cq": [],
+  "cr": [
+   "file",
+   "thread"
+  ],
+  "cs": [],
+  "ct": [],
+  "cu": [],
+  "cv": [],
+  "cw": [],
+  "cx": [],
+  "cy": [],
+  "cz": [],
+  "d": [],
+  "e": [],
+  "f": [],
+  "g": [],
+  "h": [],
+  "i": [],
+  "j": [],
+  "javax.wireless.messaging.Message": [],
+  "javax.wireless.messaging.MessageConnection": [
+   "net"
+  ],
+  "javax.wireless.messaging.TextMessage": [],
+  "k": [
+   "thread"
+  ],
+  "l": [
+   "thread"
+  ],
+  "m": [],
+  "n": [
+   "lcdui",
+   "midlet",
+   "thread"
+  ],
+  "nso.GameMidlet": [
+   "lcdui",
+   "midlet"
+  ],
+  "o": [],
+  "p": [],
+  "q": [],
+  "r": [],
+  "s": [],
+  "t": [],
+  "u": [],
+  "v": [],
+  "w": [],
+  "x": [],
+  "y": [
+   "thread"
+  ],
+  "z": []
+ }
+}

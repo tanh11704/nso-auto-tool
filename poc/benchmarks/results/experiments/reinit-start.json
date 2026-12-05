@@ -1,0 +1,1 @@
+{"rms_preflight":{"ok":true,"valid":0,"corrupt":[],"quarantined":[]},"ok":true,"pid":83720,"launcher_observed_startup_ms":767,"status":"{\"ok\":true,\"cmd\":\"status\",\"state\":\"READY\",\"pid\":83720,\"uptime_ms\":701,\"startup_ms\":640,\"frames\":0,\"failure\":null,\"net_attempts\":3,\"rms\":\"file\",\"user_home\":\"/private/tmp/nso-poc/exp-reinit/home\"}"}

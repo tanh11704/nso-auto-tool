@@ -1,0 +1,65 @@
+# macOS and editor-local files
+.DS_Store
+._*
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Generated Java / Apple builds (keep pinned jars in NSO-CLI/lib)
+/poc/build/
+/poc/build-*/
+/poc/apple/*/build/
+/poc/apple/ios-portability/tools/
+*.class
+DerivedData/
+xcuserdata/
+*.xcuserstate
+.build/
+
+# Download caches and Python bytecode
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+node_modules/
+
+# Runtime data, credentials and local configuration
+.env
+.env.*
+!.env.example
+!.env.sample
+*.local
+*.local.*
+*.key
+*.p12
+*.pfx
+token
+/state/
+/runtime/
+/nso-farm-demo/
+/poc/state/
+/poc/runtime/
+/poc/farm/state/
+/poc/farm/profiles/
+/poc/farm/p5-allowlist/
+/poc/farm/p5-evidence/
+.microemulator/
+
+# Transient logs and profiling recordings; retain documented test evidence
+*.log
+*.log.*
+*.pid
+*.sock
+*.jfr
+*.hprof
+hs_err_pid*
+replay_pid*
+/poc/apple/ios-portability/logs/
+
+# Legacy runtime's Windows-style scratch directory on macOS
+/D:/
+/poc/D:/

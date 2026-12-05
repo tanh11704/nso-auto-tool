@@ -1,0 +1,10 @@
+(version 1)
+; NSO PoC: allow everything except network. Deny is logged by Sandbox kernel ext.
+(allow default)
+(deny network-outbound)
+(deny network-inbound)
+(deny network-bind)
+; Allow only AF_UNIX sockets inside the PoC state directory (control channel).
+(allow network-outbound (regex #"^/private/tmp/nso-poc/") (regex #"^/tmp/nso-poc/"))
+(allow network-bind (regex #"^/private/tmp/nso-poc/") (regex #"^/tmp/nso-poc/"))
+(allow network-inbound (regex #"^/private/tmp/nso-poc/") (regex #"^/tmp/nso-poc/"))

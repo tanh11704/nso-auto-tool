@@ -1,0 +1,7 @@
+# Mọi khoảng thời gian đều tính bằng mili giây.
+wait 1000
+press 5
+wait 400
+press UP 200
+wait 400
+quit

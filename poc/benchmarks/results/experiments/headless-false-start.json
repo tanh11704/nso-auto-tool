@@ -1,0 +1,1 @@
+{"rms_preflight":{"ok":true,"valid":0,"corrupt":[],"quarantined":[]},"ok":true,"pid":83415,"launcher_observed_startup_ms":1615,"status":"{\"ok\":true,\"cmd\":\"status\",\"state\":\"READY\",\"pid\":83415,\"uptime_ms\":1548,\"startup_ms\":1530,\"frames\":1,\"failure\":null,\"net_attempts\":3,\"rms\":\"file\",\"user_home\":\"/private/tmp/nso-poc/exp-headless-false/home\"}"}

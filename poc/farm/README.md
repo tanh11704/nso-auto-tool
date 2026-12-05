@@ -1,0 +1,178 @@
+# Auto farm / Quạt buff — adapter offline và gate P5
+
+Triển khai theo [plan](../../docs/roadmap/auto-grind-buff-plan.md). Mapping ALL_BUFF, login/select/activate và kiểm thử packet PC đã có. **P5 direct đã được người dùng duyệt và bắt đầu ngày 05/12/2026; login thật thành công. Chưa nghiệm thu trọn gate 1 giờ/buff/proxy. Mặc định vẫn offline.** Không sửa binary/source trong `legacy/` hay `NSO-CLI/`.
+
+## Chạy dashboard
+
+JDK 21, macOS; không tải dependency. Dừng daemon/worker đang dùng build cũ bằng Ctrl+C trước khi rebuild.
+
+```sh
+poc/build.sh
+poc/nso-farmd --mode fake --state /private/tmp/nso-farm-demo --port 8787
+```
+
+Mở `http://127.0.0.1:8787`, nhập nội dung file `/private/tmp/nso-farm-demo/token`. Token chỉ ở bộ nhớ trang; không vào URL/localStorage. State mặc định khi không có `--state`: `~/Library/Application Support/NSO/farm`.
+
+- Ô 01: Đánh quái, tên tài khoản giả; Lưu → Bắt đầu.
+- Ô 02: Quạt buff; Nhóm / Buff → Trưởng nhóm → ô 01; Lưu → Bắt đầu.
+- Màn hình ghi **MÔ PHỎNG OFFLINE**; frame/EXP/yên/skill demo đều giả. Không cần mật khẩu thật.
+- IP riêng cho phép cấu hình/chọn/tự gán proxy còn chỗ. Worker giả không kết nối Internet qua proxy.
+- `account.characterName` là tên nhân vật cần chọn. Bản profile cũ thiếu field này được bổ sung giá trị rỗng khi đọc. Nếu tài khoản chỉ có một nhân vật, adapter tự chọn; nhiều nhân vật phải chỉ định tên, không chọn bừa.
+
+`--mode offline` chỉ quản lý cấu hình và chuẩn bị gate. Start game thật vẫn trả `NETWORK_GATE_P5`. Chế độ `p5` yêu cầu policy đã được duyệt, còn hạn và khớp chính xác profile; không tự khởi động ô khi mở daemon.
+
+## ALL_BUFF
+
+`LegacyGamePort` đọc **skill đã học** từ `aM.y:Lcu;`, template `bj.a:Lbt;`, thuộc nhân vật class `aM.a:Lbe;` với `be.E=6`. Dữ liệu lấy từ model do parser `bH` cập nhật:
+
+| Field | Ý nghĩa |
+|---|---|
+| `bt.B:B`, `bj.O:S` | ID skill template và ID skill đã học |
+| `bt.n:Ljava/lang/String;`, `bt.ao:I` | Tên do server gửi và loại skill |
+| `bj.fk:I`, `bj.fi:I` | MP và cooldown (ms) |
+| `bj.dr:I`, `bj.ds:I`, `bj.aH:J` | Tầm ngang/dọc và lần dùng gần nhất |
+
+Scheduler chọn type **2** (hỗ trợ/buff) và **4** (hồi sinh); không bỏ ID 67–72 như `d.F()` legacy. Chỉ chọn từ danh sách đã học của nhân vật, không hardcode tên/cấp học. Có selection theo ID; ID chưa học bị từ chối. Duyệt luân phiên để không bỏ đói các skill phía sau.
+
+- Buff người còn sống; hồi sinh chỉ người đã chết và thuộc nhóm, khi tùy chọn tương ứng bật.
+- LEADER lấy trưởng nhóm thật từ `bP.L`; BY_NAME tìm người đang hiện diện trong `bP.R`. Không dùng party reference cũ để coi người khác map là đang ở cạnh.
+- Kiểm tra cooldown, tầm, HP bản thân, MP trước/sau trừ chi phí; giữ `mpReserve`. Giữa hai lần gửi tối thiểu một giây.
+- Gửi bằng API packet PC sẵn có: `bK.G(int)` (select skill, command 41), `bK.dp()` (buff, command 74), `bK.X(int)` (hồi sinh đồng đội). Cập nhật timestamp/cờ cooldown trong learned instance sau khi enqueue.
+- BUFFER xoá legacy task `B.c` và không chạy Tàn sát. Khi xuất hiện task legacy ngoài dự kiến, scheduler tắt và báo watchdog.
+- Tên, MP, cooldown, range và packet đã kiểm bằng **world/skill/socket giả trong game.jar thật**, không đồng nghĩa hiệu lực/đối tượng buff đã được server thật xác nhận. P5 phải đối chiếu loại mục tiêu và hiệu ứng thật.
+- Chưa di chuyển đuổi theo người ngoài tầm; chờ `WAITING_SKILL_RANGE`. Far buff/revive chưa được bật vì chưa xác minh semantics.
+
+## Login / activate
+
+`LoginController` là state machine không blocking; supervisor là nơi duy nhất retry/backoff:
+
+`CONNECTING → WAITING_CHARACTERS → WAITING_MAP → IN_GAME` hoặc `ERROR`.
+
+1. Bridge preflight descriptor, pin danh sách server, ghi đè NJlink, chọn host/port/sub-index và `indServer`. Kiểm tra lại pin ngay trước connect/login.
+2. Guard agent thay **trong bộ nhớ** body `bv.s()Ljava/lang/String;` thành trả null trước HTTP/DNS. JAR gốc giữ nguyên; hash lệch/mapping lệch thì từ chối hoặc kết thúc worker.
+3. Tắt reconnect loop legacy. Đọc mật khẩu từ Keychain, gửi một lần qua UDS; gọi trực tiếp `bK.b(String,String,String)` với version `2.5.1`. Không đi qua UI login có thao tác lưu `bW.o`/RMS `pass`; dọn store `vjpass` cũ trong worker.
+4. Chờ watermark char-list `bB.t(0)` thay đổi. Chọn bằng **`bK.J(String)`** với đúng tên nhân vật; overload `J(int)` không phải chọn nhân vật.
+5. Chờ watermark map `bB.t(1)` mới, socket/stream sống, current screen là `bP` và tên nhân vật khớp. Daemon giữ LOGGING_IN trong các bước này; không restart chỉ vì chưa vào game.
+6. Activate sau IN_GAME: grinder dùng `B.e(-1,map)` và `B.J()` vào mode `w`; buffer dùng scheduler riêng. Deactivate xoá task/mode. Lỗi terminal không retry.
+
+Deadline connect 15 s, char-list 25 s, map 15 s. Tài khoản bị khoá, sai mật khẩu, bảo trì, từ chối login và xác minh thủ công kết thúc lượt; không giải CAPTCHA. Unknown/no response timeout được supervisor xử lý theo retry budget.
+
+Worker farm tắt stdout/stderr thô của binary và giữ logger lifecycle/audit riêng; không ghi password vào args/log/profile JSON. Keychain backend có read/write/delete; test dùng kho Memory. Đã kiểm metadata credential của ô thử tồn tại trong Keychain thật; Sau quyết định P5, credential đã được đọc nội bộ để login đúng Bisento thành công; không xuất secret. Worker farm theo dõi PID + start instant của daemon để tự kết thúc khi chủ sở hữu thoát. Mỗi worker là một JVM, UDS private, RMS riêng.
+
+## Gate P5: bước hiện tại
+
+Trong panel cài đặt chọn **Chuẩn bị gate P5 (offline)** sau khi lưu profile. Hoặc:
+
+```sh
+poc/nso-farmd --state /private/tmp/nso-farm-demo --prepare-p5 01
+```
+
+Endpoint: `POST /api/slots/01/prepare-p5` (cần bearer token). Tạo file 0600 `p5-review/slot-01.json` dưới state, gồm:
+
+- Slot, vai trò, server/host/port/index chính xác, nhóm mạng.
+- Tài khoản/tên nhân vật và boolean đã lưu credential, **không có mật khẩu**.
+- Hash profile và game, các blocker, kế hoạch một ô/60 phút có người giám sát.
+- `networkEnabled=false`, `networkPolicy=deny-all`, `AWAITING_P5_DECISION`.
+- Policy dự thảo `p5-allowlist/slot-01.json` có `approved=false` và sandbox `.sb`; chuẩn bị không cấp quyền chạy.
+- Xác nhận endpoint/tài khoản phụ nằm riêng trong `p5-evidence/operator.json`; không thay đổi provenance của catalog và không đồng nghĩa duyệt mở mạng.
+
+Chuẩn bị hồ sơ **không** spawn worker, kiểm tra mạng, resolve host hay login. Ngày 05/12/2026 người dùng xác nhận endpoint Bisento `27.0.12.11:14444`, credential đã lưu, tài khoản phụ ở ô 01; nhân vật trong profile là `phanhbuff`. Sau đó người dùng đã đồng ý mở lượt P5 ô 01 tới đúng endpoint trong tối đa 60 phút có giám sát. Policy được duyệt lúc 15:51:03, hết hạn 16:51:03 ngày 05/12/2026 (Asia/Ho_Chi_Minh); không gia hạn khi đổi map/rebuild.
+
+Đường mạng P5 đã triển khai và kiểm cục bộ:
+
+`game GCF socket đúng URI → UDS riêng → relay trong daemon → một IP:port cố định`
+
+- Worker vẫn bị OS chặn **toàn bộ INET**, kể cả TCP trực tiếp tới đích được duyệt; chỉ UDS được phép. Seatbelt trên máy thử từ chối filter TCP theo IP literal, nên không nới thành mọi host cùng port.
+- GCF chỉ nhận đúng `socket://IP:port`, không alias/path/HTTP/datagram. DNS vẫn deny. Relay dùng numeric address, `Proxy.NO_PROXY`, không nhận đích từ payload, tối đa hai kết nối; không ghi payload hay secret.
+- Policy gắn slot/game hash/server catalog/cửa sổ; chỉ shared/direct, một ô, không leaderSlot. Theo yêu cầu bỏ duyệt lặp, policy mới có `profileApprovalRequired=false`: đổi account/role/tùy chọn trong cùng ô/server dùng lại cửa sổ; profile hash giữ làm audit. Cấu hình vẫn qua schema và kiểm tính năng hỗ trợ. Relay, socket wrapper và worker có hạn độc lập; hết hạn đóng kết nối/process, supervisor ngừng retry.
+- Test dùng hai TCP server loopback (được phép/bị cấm), raw NIO bypass, DNS, expiry và worker thật không login. Kết quả: [P5 local network](results/p5-network-last-run.txt). Không coi đây là P5 live đạt.
+
+**Chỉ sau khi người dùng duyệt lượt cụ thể**, dừng daemon offline, cấp cửa sổ và mở daemon P5:
+
+```sh
+poc/nso-farmd --state /private/tmp/nso-farm-demo --approve-p5 01
+poc/nso-farmd --mode p5 --state /private/tmp/nso-farm-demo --port 8787 --policy /private/tmp/nso-farm-demo/p5-allowlist/slot-01.json
+```
+
+Lệnh duyệt kiểm lại preflight và tính hạn tối đa 3600 giây từ lúc duyệt; chưa connect. Daemon P5 vẫn chờ Bắt đầu ô 01. Dừng bằng nút Dừng hoặc Ctrl+C; daemon thoát sẽ dừng worker/relay. Sau khi khởi động lại, đọc token mới từ file. Đã chạy với profile thật sau quyết định P5; đây là các lệnh cho một lượt mới, không chạy lại để gia hạn lượt đang có. Proxy GCF/proxy-only OS policy chưa hoàn tất; lượt đầu shared/direct, lượt proxy trong plan vẫn còn mở.
+
+Danh sách 14 server/pin nằm tại `resources/farm/servers.json` và `.sha256`. Đây là catalog theo client/plan, chưa xác minh hiện trạng qua Internet. Bốn server IP trần giữ cờ catalog chưa xác minh. Prepare chỉ bỏ blocker tương ứng khi có xác nhận endpoint chính xác của người dùng trong evidence riêng.
+
+## Phạm vi đã có và giới hạn
+
+- Profile/schema strict, chống vòng leader/cùng server, BUFFER loại trừ Tàn sát, tối đa 16 ô, giới hạn/tự gán proxy, atomic 0600/0700 store.
+- Supervisor retry 5 lần, backoff 2–32 s, stop có xác nhận process chết; delete dọn state/ref. Desired RUNNING không tự phục hồi khi mở daemon.
+- HTTP loopback + token/Host/Origin/CSP; SSE mỗi giây, tối đa 4 stream; card/panel/tab, PNG 2 fps và pool proxy.
+- Snapshot/readback, năm mảng server trùng tên khác descriptor, frame PNG và key input.
+- Chưa mở các tùy chọn chưa map: thức ăn/mua đồ, lọc loot/quái riêng, đan/phân thân, far buff, tự cộng điểm, remap và các engine P7. Activate thật từ chối cấu hình đó thay vì lặng lẽ bỏ qua.
+- `B.aY()` trong grinder không kiểm cờ tắt HP/MP; cấu hình muốn tắt hồi HP/MP bị từ chối khi activate grinder. Buffer dùng cờ idle và ngưỡng đã map.
+- Proxy SOCKS5 transport được thử bằng proxy local (auth + ATYP DOMAIN + tunnel); chưa nối GCF game, chưa có cam kết chống rò IP khi chạy live.
+- UI được kiểm tra JS/static assets/API/SSE/PNG; chưa kiểm tra trực quan do browser access host không khả dụng trong phiên trước.
+
+## Kiểm tra offline
+
+```sh
+poc/farm/test-mapping.sh         # scheduler / login state machine / error codes
+poc/farm/test-packets.sh         # game.jar thật, world/socket/packet queue giả, OS deny-all
+poc/farm/test-bridge.sh          # worker UDS thật, guard, config/readback/PNG, credential canary
+poc/farm/test.sh                 # profile / daemon / JVM / UDS / HTTP / gate P5
+poc/farm/test-p5-network.sh      # relay + sandbox + GCF + expiry, chỉ TCP loopback giả
+poc/scripts/run-tests.sh all     # regression lifecycle/RMS/network PoC
+node --check poc/farm/resources/farm/app.js
+python3 tooling/audit_snapshot.py --check
+python3 tooling/check_docs.py --matrix
+```
+
+Kết quả farm/bridge/mapping/packet được lưu tại `results/`. Test packet không chứa server game giả nghe TCP: packet được kiểm trong outgoing queue và socket bộ nhớ, bên ngoài vẫn deny-all. Original game SHA-256: `aaf40eba6793fd1ad23c0acf81e73cd7b2fc5eca98ecc85b1a3677c06057d3de`.
+
+## Quan sát P5 live 05/12/2026 — đang nghiệm thu
+
+- Ô 01/GRINDER đăng nhập Bisento, chọn đúng `phanhbuff` level 39; retry đầu do chờ char-list hết hạn, lượt sau vào game. Snapshot có learned support Suishou (ID47/type2/MP30/cooldown12s/range110), Kusenmono (ID49/type4/MP200/cooldown100s/range80). Chưa thử cast bằng scheduler BUFFER với mục tiêu thật.
+- Người dùng yêu cầu map14/khu tự chọn. `targetMap=14` lưu trong policy của lượt; ProcessWorker truyền vào task `B.e(-1,map)` và giữ đích khi reconnect, không đổi hash profile/host/port/expiry. Đã kiểm task F=14 bằng packet fixture thật và quan sát game tới map14. Không khai báo hỗ trợ engine remap P7 từ việc này.
+- Đã thấy EXP tăng 169; có HP về 0 rồi phục hồi, yên giảm 10.000. Chưa suy ra rate/hiệu quả farm từ mẫu ngắn.
+- Tìm được lỗi ảnh đứng: `J2SEMutableImage.getData()` tái dùng PixelGrabber đã hoàn tất. Adapter đổi sang getRGB mới qua FramePixels cho PNG/CRC; test repaint hai màu kiểm ảnh cập nhật và buffer capture độc lập. Không sửa MicroEmulator/JAR gốc.
+- Có dừng/rebuild để thêm map đích và sửa frame; chưa đạt một giờ liên tục. Hiệu ứng buff và lượt proxy còn mở.
+
+Quan sát phần thời gian còn lại (chỉ đọc; không tự start/login/approve/gia hạn):
+
+```sh
+python3 poc/farm/monitor-p5.py --state /private/tmp/nso-farm-demo --port 8787
+```
+
+Ghi file private `p5-evidence/monitor-observations.jsonl`, `monitor-summary.json`, `frame-latest.png`; lấy snapshot mỗi 5 giây, metrics/network audit/frame mỗi phút. Summary tự cập nhật và ghi trạng thái kết thúc khi hết policy/dừng/lỗi; không tự cấp verdict P5 PASS. Các ảnh trước khi sửa frame chỉ phản ánh lần capture đầu của worker, không dùng làm bằng chứng biến động chỉ số.
+
+## Bỏ duyệt lặp theo profile (05/12/2026)
+
+Theo yêu cầu trực tiếp của người dùng, lượt đang mở đã chuyển `profileApprovalRequired=false`. Chỉ cần Lưu → Bắt đầu sau khi chọn tài khoản/vai trò/tùy chọn hợp lệ. Khi đổi account/role/network/party của ô đang chạy vẫn cần Dừng trước, rồi Lưu/Bắt đầu; đây là giới hạn reconfigure của worker, không phải duyệt lại.
+
+UI ẩn nút chuẩn bị/hồ sơ kỹ thuật trong chế độ P5 dùng lại cửa sổ. Preflight API vẫn có để chẩn đoán: không ghi đè policy đã duyệt và không gia hạn; trả P5_READY khi cấu hình hợp lệ. Tùy chọn chưa hỗ trợ (như farBuff/farRevive) chỉ báo lỗi cấu hình, không thu hồi quyền mạng hoặc yêu cầu xác nhận lại tài khoản phụ. Trong mode offline, kể cả có policy được duyệt, preflight không bật mạng. Policy cũ thiếu field vẫn giữ khóa profile cho tương thích; lượt này đã được chuyển rõ ràng theo yêu cầu người dùng.
+
+Hồ sơ dự thảo do UI ghi đè được khôi phục về cửa sổ đã duyệt ban đầu, giữ nguyên 16:51:03, Bisento, slot01 và map14. Không tự đăng nhập profile Quạt buff mới khi nâng cấp daemon. Cấu hình người dùng bật Buff xa/Hồi sinh xa được giữ nguyên để tự điều chỉnh; adapter hiện từ chối hai tùy chọn đó và UI giải thích bằng tiếng Việt. Test hồi quy profile edit/preflight/expiry tại FarmTests và P5NetworkTests.
+
+## Bài thử 1 giờ auto nhóm + buff (05/12/2026)
+
+Người dùng yêu cầu bài thử mới một giờ liên tục, chỉ định phanh117/map15 và đồng ý tạm tắt farBuff/farRevive. Profile gốc được sao lưu private trước khi tắt đúng hai mục xa. Cửa sổ mới cho phép tối đa300s chuẩn bị +3600s đo (`maxSeconds=3900`, bắt buộc `setupGraceSeconds<=300` và `testDurationSeconds<=3600`, tổng khớp); đây là quyết định mới, không gia hạn ngầm lượt cũ.
+
+Adapter thêm telemetry `partyMembers`, `partyCycles`, `buffCastsSent`, `reviveCastsSent`, `lastCastAt/SkillId`, vị trí và HP mục tiêu. Counters xác nhận packet được enqueue, không tự gán hiệu ứng server cho từng packet. Travel BUFFER dùng Runnable `ab(map)`/`aa(zone)` sẵn có của client, không kích hoạt task Tàn sát; descriptor và same-destination/no-grind đã kiểm offline. Script thử chỉ chuyển map/khu bình thường đến mục tiêu nhìn thấy, tuân thủ tầm thật.
+
+Đã quan sát nhóm có phanh117, tới map15/khu5 và gửi buff. Đo bắt đầu 16:35:40 (Asia/Ho_Chi_Minh), dự kiến đủ giờ 17:35:40. Kết quả hiện tại chưa phải verdict hoàn tất. Tệp `p5-evidence/buff-hour-current.txt` trong state trỏ tới thư mục run riêng có `summary.json`, `samples.jsonl`, `frame-latest.png`; script tạm `/private/tmp/nso-buff-hour-runner.py` tự dừng sau đủ giờ/thiếu điều kiện/lỗi và ghi kết quả. Hạn cứng của cửa sổ là17:39:34. Theo dõi chỉ số continuity tách khỏi thời gian chuẩn bị; nếu mất kết nối sẽ ghi và đo lại đoạn liên tục trong giới hạn còn lại, không tự gia hạn.
+
+## Bám theo mục tiêu — đã cập nhật sau khi dừng bài thử theo yêu cầu
+
+Theo quyết định của người dùng, chuẩn bị phần bám theo trong khi bài thử gốc tiếp tục. `buff.followTarget` mặc định false, `followZoneCount` mặc định30 (1–128), `followMap=-1` giữ map hiện tại hoặc chọn map0–255; profile cũ được bổ sung giá trị mặc định, GRINDER tự bỏ follow. UI bản chuẩn bị có mục “Bám mục tiêu: tự tìm khu và đi vào tầm buff”. Sau khi người dùng yêu cầu dừng bài thử và sửa auto buff, bản này được cập nhật vào build chạy; cấu hình ô01 bật followTarget, followMap15, targetName phanh117. Ô vẫn dừng, không tự chạy lại bài thử.
+
+`FollowController` chỉ dùng target hiện diện đúng tên/map/khu. Mất mục tiêu chờ3s rồi tìm khu vừa thấy gần đây rồi quét vòng xáo trộn, mỗi khu một lần trong lượt quét để tránh cùng nhịp với mục tiêu; mỗi request cách tối thiểu6s, chờ ack tối đa12s; chưa xác định được khu từ party reference cũ. Đổi map/khu dùng API client hiện có. Tiếp cận dùng `aM.h(II)Z`, mỗi bước tối đa300px và cách ít nhất1.5s, không di chuyển khi chết/đang chuyển khu/thiếu skill hợp lệ. Sau tiếp cận, SkillScheduler vẫn kiểm tầm thật, MP, cooldown, loại skill và party hồi sinh. Không gửi buff xuyên khu hoặc dựng tầm vô hạn.
+
+Lệnh legacy `bux` tại B.e(String) gọi task `d` với map/khu hiện tại; d.F di chuyển tới target rồi cast và quay lại. Nhãn “Buff Xa” không chứng minh buff xuyên khu. Với người chơi liên tục nhảy khu, tìm lần lượt có thể bỏ lỡ mục tiêu; cần nghiệm thu live và không cam kết bắt kịp mọi lần chuyển.
+
+Kiểm thử an toàn khi có daemon đang chạy:
+
+```sh
+poc/farm/test-follow.sh
+```
+
+Script luôn build riêng dưới `/private/tmp/nso-poc/build-follow-*` qua `NSO_POC_BUILD_OUT`, kiểm hash JAR active trước/sau, không rebuild `poc/build`. Follow14 + mapping10 + farm21 + packet13 + bridge9 PASS trong build riêng (67 kiểm tra). Packet fixture chờ Display startup và capture transaction dưới lock queue để không lẫn keepalive từ game thread. Kết quả tại `results/follow-last-run.txt`; phần tìm khu/tới map dùng API đã quan sát live; bám theo tự động và tiếp cận mới vẫn cần quan sát vận hành thực tế, chưa chạy lại test live sau lệnh dừng.
+
+Người dùng dừng bài thử tại33 lần gửi buff và chấp nhận kết quả chức năng, nhận định server lag gây văng. Evidence giữ `operatorAcceptance.accepted=true` cùng nhận định do người dùng cung cấp; số đo thực tế dài nhất33m30s, có4 lần retry, không sửa thành số liệu một giờ liên tục. Bộ quan sát/hẹn giờ cũ đã thoát, không thể dừng nhầm lần chạy tiếp.
+
+Bản bám theo giữ tầm/MP/cooldown thật, đợi300ms sau lần di chuyển client nhận trước khi cast, không bật task Tàn sát. Dashboard hiển thị nhóm, số lần gửi buff/hồi sinh và các trạng thái tìm khu/tiếp cận/trong tầm bằng tiếng Việt. Không có thông tin khu trực tiếp của người chơi ngoài tool thì phải dò; không cam kết bắt kịp mọi lần đổi khu.

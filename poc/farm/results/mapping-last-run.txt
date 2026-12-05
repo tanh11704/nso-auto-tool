@@ -1,0 +1,11 @@
+PASS ALL_BUFF includes learned IDs 67 and 72, no attack or unknown skills
+PASS explicit selection must be learned support and is respected
+PASS MP reserve includes cast cost / cooldown / cast interval
+PASS revive requires dead target in party and revive enabled
+PASS target/range/class validity
+PASS login waits for fresh character/map signals, selects by name, wipes password
+PASS ambiguous account requires explicit character selection
+PASS terminal login failure does not send more credentials or select
+PASS login timeout / disconnect
+PASS server error classification returns only codes
+TOTAL pass=10 fail=0

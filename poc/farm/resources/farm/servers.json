@@ -1,0 +1,100 @@
+[
+  {
+    "name": "Bokken",
+    "host": "nj1.teamobi.com",
+    "port": 14444,
+    "index": 0,
+    "verified": true
+  },
+  {
+    "name": "Shuriken",
+    "host": "nj2.teamobi.com",
+    "port": 14444,
+    "index": 0,
+    "verified": true
+  },
+  {
+    "name": "Tessen",
+    "host": "nj2.teamobi.com",
+    "port": 14444,
+    "index": 1,
+    "verified": true
+  },
+  {
+    "name": "Kunai",
+    "host": "nj4.teamobi.com",
+    "port": 14444,
+    "index": 0,
+    "verified": true
+  },
+  {
+    "name": "Katana",
+    "host": "nj3.teamobi.com",
+    "port": 14444,
+    "index": 0,
+    "verified": true
+  },
+  {
+    "name": "Tone",
+    "host": "nj5.teamobi.com",
+    "port": 14444,
+    "index": 0,
+    "verified": true
+  },
+  {
+    "name": "Sanzu",
+    "host": "nj5.teamobi.com",
+    "port": 14444,
+    "index": 1,
+    "verified": true
+  },
+  {
+    "name": "Fukiya",
+    "host": "nj5.teamobi.com",
+    "port": 14444,
+    "index": 3,
+    "verified": true
+  },
+  {
+    "name": "Hirosaki",
+    "host": "nj6.teamobi.com",
+    "port": 14444,
+    "index": 0,
+    "verified": true
+  },
+  {
+    "name": "Haruna",
+    "host": "nj8.teamobi.com",
+    "port": 14444,
+    "index": 0,
+    "verified": true
+  },
+  {
+    "name": "Sensha",
+    "host": "27.0.14.122",
+    "port": 14444,
+    "index": 0,
+    "verified": false
+  },
+  {
+    "name": "Tekkan",
+    "host": "27.0.12.108",
+    "port": 14445,
+    "index": 0,
+    "verified": false
+  },
+  {
+    "name": "Daisho",
+    "host": "27.0.12.8",
+    "port": 14444,
+    "index": 0,
+    "verified": false
+  },
+  {
+    "name": "Bisento",
+    "host": "27.0.12.11",
+    "port": 14444,
+    "index": 0,
+    "verified": false
+  }
+]

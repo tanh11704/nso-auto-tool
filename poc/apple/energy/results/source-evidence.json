@@ -1,0 +1,307 @@
+{
+  "captured_at": "2026-12-01T11:34:11.224758+00:00",
+  "sources": {
+    "legacy/NST_PC_V1/game/a.java": {
+      "sha256": "531eb6a415c6970fddd75a8a339af131cdb489d30bc41bc1b3711c0858c754a0",
+      "lines": 2424,
+      "excerpts": [
+        {
+          "first": 883,
+          "last": 1008,
+          "text": "883:    public final void run() {\n884:       if ($op_uWqHxk != $op_uWqHxk) {\n885:          int var10000 = $op_uWqHxk;\n886:       }\n887: \n888:       try {\n889:          Thread.sleep(10L);\n890:       } catch (InterruptedException var12) {\n891:       }\n892: \n893:       k = (boolean)$np_A4sa1G[0];\n894: \n895:       while(k) {\n896:          try {\n897:             if (C > 0 && (d = System.currentTimeMillis()) - e >= 1000L) {\n898:                if ((C -= $np_A4sa1G[0]) == 0) {\n899:                   cr.ap($s_ZcTagB);\n900:                   Z.s($np_A4sa1G[2]);\n901:                   bA.J();\n902:                }\n903: \n904:                e = d;\n905:             }\n906: \n907:             long var1;\n908:             if ((var1 = System.currentTimeMillis()) - a >= 780L && !o) {\n909:                a = var1;\n910:                o = (boolean)$np_A4sa1G[0];\n911:             } else {\n912:                o = (boolean)$np_A4sa1G[2];\n913:             }\n914: \n915:             if (var1 - b >= 7800L && !p) {\n916:                b = var1;\n917:                p = (boolean)$np_A4sa1G[0];\n918:             } else {\n919:                p = (boolean)$np_A4sa1G[2];\n920:             }\n921: \n922:             if (g > 0) {\n923:                g -= $np_A4sa1G[0];\n924:             }\n925: \n926:             if ((cq.Z += $np_A4sa1G[0]) >= $np_A4sa1G[10]) {\n927:                cq.Z = $np_A4sa1G[2];\n928:             }\n929: \n930:             if ((f += $np_A4sa1G[0]) > $np_A4sa1G[11]) {\n931:                if (System.currentTimeMillis() - c > 20000L && a == a) {\n932:                   GameMidlet.a.notifyDestroyed();\n933:                }\n934: \n935:                f = $np_A4sa1G[2];\n936:             }\n937: \n938:             if (bv.az()) {\n939:                bv.cI();\n940:                a = null;\n941:                String var3;\n942:                if ((var3 = bv.r()) != null) {\n943:                   e(var3);\n944:                } else {\n945:                   a.a(bM.ht, (bZ)null, new bZ(bM.aS, a, $np_A4sa1G[12], (Object)null), (bZ)null);\n946:                   a = a;\n947:                }\n948:             }\n949: \n950:             if (a != null) {\n951:                if (a != null) {\n952:                   a.bN();\n953:                } else if (a.a) {\n954:                   a.id();\n955:                   a.ic();\n956:                }\n957: \n958:                if (!e) {\n959:                   a.dH();\n960:                }\n961: \n962:                a.dI();\n963:             }\n964: \n965:             long var14 = System.currentTimeMillis();\n966:             if (b.b && var14 > b.f) {\n967:                b.b = (boolean)$np_A4sa1G[2];\n968: \n969:                try {\n970:                   if (b.E > 0) {\n971:                      bP.a().a(b.E, (Object)null);\n972:                   }\n973:                } catch (Exception var11) {\n974:                   var11.printStackTrace();\n975:                }\n976:             }\n977: \n978:             if (cd.bR > 0 && (cd.bR -= $np_A4sa1G[0]) == 0) {\n979:                cd.ib();\n980:             }\n981: \n982:             if (this.s) {\n983:                this.d();\n984:             }\n985: \n986:             cj.a.repaint();\n987:             cj.a.serviceRepaints();\n988:             long var5 = System.currentTimeMillis() - var1;\n989: \n990:             try {\n991:                long var7 = (long)B.aJ;\n992:                if (var5 < var7) {\n993:                   Thread.sleep(var7 - var5);\n994:                } else {\n995:                   Thread.sleep(1L);\n996:                }\n997:             } catch (InterruptedException var10) {\n998:             }\n999:          } catch (Exception var13) {\n1000:             try {\n1001:                Thread.sleep(1000L);\n1002:             } catch (InterruptedException var9) {\n1003:                var9.printStackTrace();\n1004:             }\n1005: \n1006:             var13.printStackTrace();\n1007:          }\n1008:       }"
+        }
+      ]
+    },
+    "legacy/NST_PC_V1/game/B.case.java": {
+      "sha256": "96827972aed6587e5f8aad385ff25eb6e56fbeb01c1458456bbf25c259a2498c",
+      "lines": 4537,
+      "excerpts": [
+        {
+          "first": 1684,
+          "last": 1708,
+          "text": "1684:    public void run() {\n1685:       if ($op_NcATdl != $op_NcATdl) {\n1686:          int var10000 = $op_NcATdl;\n1687:       }\n1688: \n1689:       while(ac) {\n1690:          try {\n1691:             long var1 = System.currentTimeMillis();\n1692:             if (an) {\n1693:                an = (boolean)$np_R33OHJ[1];\n1694:                long var16 = 3000L + (long)(Math.random() * (double)2000.0F);\n1695:                System.out.println($s_8jL14g + var16 + \"ms\");\n1696:                y.b(var16);\n1697:             } else {\n1698:                if (c != null) {\n1699:                   if (am && !(c instanceof t) && !(c instanceof f) && !(c instanceof h) && aM.f().at * 100L / bP.c[aM.f().cw] >= ac.ah) {\n1700:                      t.b = c;\n1701:                      a.ac();\n1702:                      a((c)a);\n1703:                      continue;\n1704:                   }\n1705: \n1706:                   if (aM > 0 && aM.f().q >= aM && System.currentTimeMillis() - this.q >= 1200L && a($np_R33OHJ[36]) != null) {\n1707:                      this.q = System.currentTimeMillis();\n1708:                      bK.a().F(a($np_R33OHJ[36]).eQ);"
+        },
+        {
+          "first": 1940,
+          "last": 1952,
+          "text": "1940:                Z.bm();\n1941:                if (System.currentTimeMillis() - this.O >= 600000L) {\n1942:                   this.O = System.currentTimeMillis();\n1943:                   cc.a($s_YIYjCy, $np_R33OHJ[41], aK.d);\n1944:                   ad.a().a(bM.aS[$np_R33OHJ[1]], $s_gb1HJR, $s_YIYjCy);\n1945:                }\n1946: \n1947:                long var13;\n1948:                Thread.sleep((var13 = System.currentTimeMillis() - var1) < 100L ? 100L - var13 : 1L);\n1949:             }\n1950:          } catch (Exception var12) {\n1951:          }\n1952:       }"
+        },
+        {
+          "first": 2670,
+          "last": 2738,
+          "text": "2670: \n2671:                   return (boolean)$np_R33OHJ[2];\n2672:                } else if (!var17.equals($s_WLzWMh)) {\n2673:                   if (var17.equals($s_Vi9kwl)) {\n2674:                      ba();\n2675:                      return (boolean)$np_R33OHJ[2];\n2676:                   } else if (var17.equals(\"gm\")) {\n2677:                      (new Thread(new ab(var1))).start();\n2678:                      return (boolean)$np_R33OHJ[2];\n2679:                   } else if (!var17.equals(\"p\") && !var17.equals(\"e\")) {\n2680:                      if (var17.equals(\"k\")) {\n2681:                         (new Thread(new aa(var1))).start();\n2682:                         return (boolean)$np_R33OHJ[2];\n2683:                      } else if (var17.equals(\"nm\")) {\n2684:                         m($s_qBZaMc.concat(String.valueOf(var1)));\n2685:                         cF.m(var1, $np_R33OHJ[0]);\n2686:                         return (boolean)$np_R33OHJ[2];\n2687:                      } else if (var17.equals($s_Kmc7n4)) {\n2688:                         if (var1 < cD.a.length) {\n2689:                            m($s_SQrTun + cD.a[var1].C);\n2690:                            bP.aD(var1);\n2691:                         }\n2692: \n2693:                         return (boolean)$np_R33OHJ[2];\n2694:                      } else if (var17.equals(\"hs\")) {\n2695:                         m($s_IHLY0U);\n2696:                         (new Thread(new ab($np_R33OHJ[2]))).start();\n2697:                         return (boolean)$np_R33OHJ[2];\n2698:                      } else if (var17.equals(\"hr\")) {\n2699:                         m($s_gg6ZGD);\n2700:                         (new Thread(new ab($np_R33OHJ[49]))).start();\n2701:                         return (boolean)$np_R33OHJ[2];\n2702:                      } else if (var17.equals(\"oz\")) {\n2703:                         m($s_IOwYXi);\n2704:                         (new Thread(new ab($np_R33OHJ[50]))).start();\n2705:                         return (boolean)$np_R33OHJ[2];\n2706:                      } else if (var17.equals(\"kj\")) {\n2707:                         m($s_Sx5Fq8);\n2708:                         (new Thread(new ab($np_R33OHJ[29]))).start();\n2709:                         return (boolean)$np_R33OHJ[2];\n2710:                      } else if (var17.equals(\"sz\")) {\n2711:                         m($s_C418du);\n2712:                         (new Thread(new ab($np_R33OHJ[51]))).start();\n2713:                         return (boolean)$np_R33OHJ[2];\n2714:                      } else if (var17.equals(\"tn\")) {\n2715:                         m($s_biaChD);\n2716:                         (new Thread(new ab($np_R33OHJ[10]))).start();\n2717:                         return (boolean)$np_R33OHJ[2];\n2718:                      } else if (var17.equals(\"lc\")) {\n2719:                         m($s_Clhpol);\n2720:                         (new Thread(new ab($np_R33OHJ[13]))).start();\n2721:                         return (boolean)$np_R33OHJ[2];\n2722:                      } else if (var17.equals(\"ck\")) {\n2723:                         m($s_AMUb0A);\n2724:                         (new Thread(new ab($np_R33OHJ[44]))).start();\n2725:                         return (boolean)$np_R33OHJ[2];\n2726:                      } else if (var17.equals(\"eg\")) {\n2727:                         m($s_qJAw36);\n2728:                         (new Thread(new ab($np_R33OHJ[52]))).start();\n2729:                         return (boolean)$np_R33OHJ[2];\n2730:                      } else if (var17.equals(\"os\")) {\n2731:                         m($s_nfmV2T);\n2732:                         (new Thread(new ab($np_R33OHJ[42]))).start();\n2733:                         return (boolean)$np_R33OHJ[2];\n2734:                      } else if (var17.equals($s_5whk97)) {\n2735:                         m($s_kfRTfl);\n2736:                         bn var9;\n2737:                         if ((var9 = aM.a($np_R33OHJ[1])) != null) {\n2738:                            (new Thread(new ab(var9.bS))).start();"
+        }
+      ]
+    },
+    "legacy/NST_PC_V1/game/bC.case.java": {
+      "sha256": "df9a4e6081106d5d0c7237ccacfe7bbeb12e4d18c08354162c3dd126b6c78722",
+      "lines": 106,
+      "excerpts": [
+        {
+          "first": 45,
+          "last": 67,
+          "text": "45:    public final void run() {\n46:       if ($op_hUfvrs != $op_hUfvrs) {\n47:          int var10000 = $op_hUfvrs;\n48:       }\n49: \n50:       while(this.c.e) {\n51:          try {\n52:             if (this.c.cm) {\n53:                while(bD.a(this.c).size() > 0) {\n54:                   by var1 = (by)bD.a(this.c).elementAt($np_HgEsd1[0]);\n55:                   bD.a(this.c).removeElementAt($np_HgEsd1[0]);\n56:                   bD.a(this.c, var1);\n57:                }\n58:             }\n59: \n60:             try {\n61:                Thread.sleep(10L);\n62:             } catch (InterruptedException var2) {\n63:             }\n64:          } catch (Exception var3) {\n65:             var3.printStackTrace();\n66:          }\n67:       }"
+        }
+      ]
+    },
+    "legacy/NST_PC_V1/game/bD.case.java": {
+      "sha256": "9d0725f585a230ec4b449e58a1ee57641c61c44b1fdf48872b3c55caa8a64299",
+      "lines": 365,
+      "excerpts": [
+        {
+          "first": 129,
+          "last": 194,
+          "text": "129:    private void cV() {\n130:       if ($op_KaoZU7 != $op_KaoZU7) {\n131:          int var10000 = $op_KaoZU7;\n132:       }\n133: \n134:       this.l = null;\n135:       this.D = (byte)$np_2hJSCu[0];\n136:       this.E = (byte)$np_2hJSCu[0];\n137:       this.cm = (boolean)$np_2hJSCu[0];\n138:       this.e = (boolean)$np_2hJSCu[0];\n139:       this.f = (boolean)$np_2hJSCu[0];\n140:       this.G.removeAllElements();\n141: \n142:       try {\n143:          if (this.a != null) {\n144:             this.a.close();\n145:             this.a = null;\n146:          }\n147: \n148:          if (this.b != null) {\n149:             this.b.close();\n150:             this.b = null;\n151:          }\n152: \n153:          if (this.c != null) {\n154:             this.c.close();\n155:             this.c = null;\n156:          }\n157: \n158:          if (this.f != null) {\n159:             if (this.f.isAlive()) {\n160:                this.f.interrupt();\n161:             }\n162: \n163:             this.f = null;\n164:          }\n165: \n166:          if (this.g != null) {\n167:             if (this.g.isAlive()) {\n168:                this.g.interrupt();\n169:             }\n170: \n171:             this.g = null;\n172:          }\n173: \n174:          if (this.d != null) {\n175:             if (this.d.isAlive()) {\n176:                this.d.interrupt();\n177:             }\n178: \n179:             this.d = null;\n180:          }\n181: \n182:          if (this.e != null) {\n183:             if (this.e.isAlive()) {\n184:                this.e.interrupt();\n185:             }\n186: \n187:             this.e = null;\n188:          }\n189: \n190:          System.gc();\n191:       } catch (Exception var1) {\n192:          var1.printStackTrace();\n193:       }\n194:    }"
+        },
+        {
+          "first": 212,
+          "last": 255,
+          "text": "212:    private synchronized void i(by var1) {\n213:       if ($op_KaoZU7 != $op_KaoZU7) {\n214:          int var10000 = $op_KaoZU7;\n215:       }\n216: \n217:       byte[] var2 = var1.a();\n218: \n219:       try {\n220:          if (this.cm) {\n221:             byte var3 = this.a(var1.C);\n222:             this.b.writeByte(var3);\n223:          } else {\n224:             this.b.writeByte(var1.C);\n225:          }\n226: \n227:          (new StringBuffer($s_u4u9gW)).append(var1.C);\n228:          if (var2 == null) {\n229:             this.b.writeShort($np_2hJSCu[0]);\n230:             this.bZ += $np_2hJSCu[1];\n231:          } else {\n232:             int var6 = var2.length;\n233:             if (var1.C != $np_2hJSCu[2] && this.cm) {\n234:                byte var4 = this.a((byte)(var6 >> $np_2hJSCu[3]));\n235:                this.b.writeByte(var4);\n236:                var4 = this.a((byte)var6);\n237:                this.b.writeByte(var4);\n238:             } else {\n239:                this.b.writeShort(var6);\n240:             }\n241: \n242:             if (this.cm) {\n243:                for(int var8 = $np_2hJSCu[0]; var8 < var2.length; ++var8) {\n244:                   var2[var8] = this.a(var2[var8]);\n245:                }\n246:             }\n247: \n248:             this.b.write(var2);\n249:             this.bZ += $np_2hJSCu[1] + var2.length;\n250:          }\n251: \n252:          this.b.flush();\n253:       } catch (IOException var5) {\n254:          var5.printStackTrace();\n255:       }"
+        }
+      ]
+    },
+    "legacy/NST_PC_V1/game/bz.java": {
+      "sha256": "da7d7740bf176aeec8730bff9171a22489852280447fa816ce5d3d2a05fabfbd",
+      "lines": 194,
+      "excerpts": [
+        {
+          "first": 107,
+          "last": 175,
+          "text": "107:    public final void run() {\n108:       if ($op_lTm7FN != $op_lTm7FN) {\n109:          int var10000 = $op_lTm7FN;\n110:       }\n111: \n112:       while(true) {\n113:          try {\n114:             if (!this.b.aE()) {\n115:                break;\n116:             }\n117: \n118:             bz var1 = this;\n119:             byte var2 = this.b.c.readByte();\n120:             if (this.b.cm) {\n121:                var2 = bD.a(this.b, var2);\n122:             }\n123: \n124:             int var3;\n125:             if (var2 == $np_dGqDOU[0]) {\n126:                var2 = this.b.c.readByte();\n127:                if (this.b.cm) {\n128:                   var2 = bD.a(this.b, var2);\n129:                }\n130: \n131:                byte var4 = bD.a(this.b, this.b.c.readByte());\n132:                byte var5 = bD.a(this.b, this.b.c.readByte());\n133:                byte var6 = bD.a(this.b, this.b.c.readByte());\n134:                byte var7 = bD.a(this.b, this.b.c.readByte());\n135:                var3 = (var4 & $np_dGqDOU[1]) << $np_dGqDOU[2] | (var5 & $np_dGqDOU[1]) << $np_dGqDOU[3] | (var6 & $np_dGqDOU[1]) << $np_dGqDOU[4] | var7 & $np_dGqDOU[1];\n136:             } else if (this.b.cm) {\n137:                byte var12 = this.b.c.readByte();\n138:                byte var13 = this.b.c.readByte();\n139:                var3 = (bD.a(this.b, var12) & $np_dGqDOU[1]) << $np_dGqDOU[4] | bD.a(this.b, (byte)var13) & $np_dGqDOU[1];\n140:             } else {\n141:                var3 = this.b.c.readUnsignedShort();\n142:             }\n143: \n144:             byte[] var8 = new byte[var3];\n145:             int var14 = $np_dGqDOU[5];\n146:             int var15 = $np_dGqDOU[5];\n147: \n148:             while(var14 != $np_dGqDOU[6] && var15 < var3) {\n149:                if ((var14 = var1.b.c.read(var8, var15, var3 - var15)) > 0) {\n150:                   var15 += var14;\n151:                   bD var17 = var1.b;\n152:                   var17.bV += var15 + $np_dGqDOU[7];\n153:                }\n154:             }\n155: \n156:             if (var1.b.cm) {\n157:                for(int var16 = $np_dGqDOU[5]; var16 < var8.length; ++var16) {\n158:                   var8[var16] = bD.a(var1.b, var8[var16]);\n159:                }\n160:             }\n161: \n162:             by var9 = new by(var2, var8);\n163: \n164:             try {\n165:                if (var9.C == $np_dGqDOU[8]) {\n166:                   this.g(var9);\n167:                } else {\n168:                   this.b.a.l(var9);\n169:                }\n170:             } catch (Exception var10) {\n171:                var10.printStackTrace();\n172:             }\n173:          } catch (Exception var11) {\n174:             break;\n175:          }"
+        }
+      ]
+    },
+    "legacy/NST_PC_V1/game/cv.java": {
+      "sha256": "b0287f7bdc46dc5bb01047a07088c90b28edf0e3982312a2388d997b38eff260",
+      "lines": 290,
+      "excerpts": [
+        {
+          "first": 22,
+          "last": 57,
+          "text": "22:    public static byte[] a(by var0) {\n23:       if ($op_dsR4FR != $op_dsR4FR) {\n24:          int var10000 = $op_dsR4FR;\n25:       }\n26: \n27:       try {\n28:          byte[] var1 = new byte[var0.a().readInt()];\n29:          var0.a().read(var1);\n30:          return var1;\n31:       } catch (Exception var2) {\n32:          var2.printStackTrace();\n33:          return null;\n34:       }\n35:    }\n36: \n37:    public static int w(int var0) {\n38:       if ($op_dsR4FR != $op_dsR4FR) {\n39:          int var10000 = $op_dsR4FR;\n40:       }\n41: \n42:       return a.nextInt(var0);\n43:    }\n44: \n45:    public static byte[] a(DataInputStream var0) {\n46:       if ($op_dsR4FR != $op_dsR4FR) {\n47:          int var10000 = $op_dsR4FR;\n48:       }\n49: \n50:       try {\n51:          byte[] var1 = new byte[var0.readInt()];\n52:          var0.read(var1);\n53:          return var1;\n54:       } catch (Exception var2) {\n55:          var2.printStackTrace();\n56:          return null;\n57:       }"
+        }
+      ]
+    },
+    "legacy/NST_PC_V1/game/i.java": {
+      "sha256": "ad661db9e5480844b014e1afe6b109f77f5d771ca8c98d9d005a4099ff9d4af6",
+      "lines": 175,
+      "excerpts": [
+        {
+          "first": 125,
+          "last": 154,
+          "text": "125:          if (bP.du) {\n126:             int var3 = B.f(this.S) >= $np_Q6HR4c[0] ? $np_Q6HR4c[0] : B.f(this.S);\n127:             bP.a().fR = $np_Q6HR4c[1];\n128:             aT[] var1;\n129:             bP.I = var1 = this.a(var3, this.S);\n130:             bK.a().a($np_Q6HR4c[1], bP.I);\n131:             bP.a().fP = $np_Q6HR4c[3];\n132:             long var4 = System.currentTimeMillis();\n133: \n134:             while(System.currentTimeMillis() - var4 < 1000L) {\n135:                y.b(100L);\n136:                if (!bP.du) {\n137:                   return;\n138:                }\n139:             }\n140: \n141:             bK.a().dh();\n142:             bP.a().fP = $np_Q6HR4c[3];\n143:             System.currentTimeMillis();\n144: \n145:             for(int var6 = $np_Q6HR4c[1]; var6 < $np_Q6HR4c[0]; ++var6) {\n146:                if (var1[var6] != null) {\n147:                   int var7 = var1[var6].eQ;\n148:                   aM.f().b[var7] = null;\n149:                }\n150:             }\n151: \n152:             while(bP.du) {\n153:                y.b(200L);\n154:             }"
+        }
+      ]
+    },
+    "legacy/NST_PC_V1/game/y.java": {
+      "sha256": "152705e6999bbdaa94a0092d3060bdd80c1b53b2f776c7c01c8dfdb3c62a46c0",
+      "lines": 384,
+      "excerpts": [
+        {
+          "first": 343,
+          "last": 352,
+          "text": "343:    public static void b(long var0) {\n344:       if ($op_v8xdRq != $op_v8xdRq) {\n345:          int var10000 = $op_v8xdRq;\n346:       }\n347: \n348:       try {\n349:          Thread.sleep(var0);\n350:       } catch (Exception var2) {\n351:       }\n352:    }"
+        }
+      ]
+    },
+    "legacy/NST_PC_V1/game/bv.java": {
+      "sha256": "2a22fda3fdf7aa8a6e93037729f1045f7f5f8a16b038ab1e659522f059559d45",
+      "lines": 324,
+      "excerpts": [
+        {
+          "first": 236,
+          "last": 274,
+          "text": "236:    static String s() {\n237:       if ($op_mTYzaY != $op_mTYzaY) {\n238:          int var10000 = $op_mTYzaY;\n239:       }\n240: \n241:       HttpURLConnection var0 = null;\n242:       BufferedReader var1 = null;\n243:       boolean var11 = false;\n244: \n245:       String var4;\n246:       label133: {\n247:          try {\n248:             var11 = true;\n249:             (var0 = (HttpURLConnection)(new URL($s_JRJ2xf)).openConnection()).setConnectTimeout($np_kGAAXw[0]);\n250:             var0.setReadTimeout($np_kGAAXw[1]);\n251:             var1 = new BufferedReader(new InputStreamReader(var0.getInputStream(), $s_a3nLBI));\n252:             StringBuilder var2 = new StringBuilder();\n253: \n254:             String var3;\n255:             while((var3 = var1.readLine()) != null) {\n256:                var2.append(var3);\n257:             }\n258: \n259:             var4 = var2.toString();\n260:             var11 = false;\n261:             break label133;\n262:          } catch (Exception var15) {\n263:             var11 = false;\n264:          } finally {\n265:             if (var11) {\n266:                if (var1 != null) {\n267:                   try {\n268:                      var1.close();\n269:                   } catch (Exception var12) {\n270:                   }\n271:                }\n272: \n273:                if (var0 != null) {\n274:                   var0.disconnect();"
+        }
+      ]
+    },
+    "legacy/NST_PC_V1/game/J.case.java": {
+      "sha256": "24329629e30551be524dd7b6e03613e940ce5039765214541f50c1d6cdafe03b",
+      "lines": 343,
+      "excerpts": [
+        {
+          "first": 213,
+          "last": 233,
+          "text": "213:    private static void a(int var0, String var1) {\n214:       if ($op_nML3hh != $op_nML3hh) {\n215:          int var10000 = $op_nML3hh;\n216:       }\n217: \n218:       try {\n219:          RecordStore var2;\n220:          int var3;\n221:          if ((var3 = (var2 = RecordStore.openRecordStore($s_v6rtE5, (boolean)$np_qGGxax[1])).getNumRecords()) <= 0) {\n222:             byte[] var4 = new byte[$np_qGGxax[4]];\n223: \n224:             for(int var5 = $np_qGGxax[4]; var5 < $np_qGGxax[1] - var3; ++var5) {\n225:                var2.addRecord(var4, $np_qGGxax[4], $np_qGGxax[4]);\n226:             }\n227:          }\n228: \n229:          byte[] var7 = var1.getBytes($s_uC5u74);\n230:          var2.setRecord($np_qGGxax[1], var7, $np_qGGxax[4], var7.length);\n231:       } catch (Exception var6) {\n232:       }\n233:    }"
+        }
+      ]
+    },
+    "legacy/NST_PC_V1/game/ap.java": {
+      "sha256": "86c81eca0884f6c69974c00e19a39690658c8f04ed12ca72bb27b793a9740f35",
+      "lines": 346,
+      "excerpts": [
+        {
+          "first": 126,
+          "last": 147,
+          "text": "126:    public final void bN() {\n127:       if ($op_i3dj9U != $op_i3dj9U) {\n128:          int var10000 = $op_i3dj9U;\n129:       }\n130: \n131:       try {\n132:          a[this.a] = (am)b.get(String.valueOf(this.a));\n133:          if (a[this.a] == null) {\n134:             a[this.a] = new am();\n135:             b.put(String.valueOf(this.a), a[this.a]);\n136:             this.a().am = System.currentTimeMillis();\n137:             bK.a().a((byte)$np_jBgSKi[1], this.a);\n138:          } else if (this.a().e == null && System.currentTimeMillis() - this.a().am > 3000L) {\n139:             this.a().am = System.currentTimeMillis();\n140:             bK.a().a((byte)$np_jBgSKi[1], this.a);\n141:          }\n142: \n143:          if (this.a().e != null) {\n144:             this.a = (aE)a.get(String.valueOf(this.a));\n145:             if (this.a == null) {\n146:                this.a = new aE();\n147:                a.put(String.valueOf(this.a), this.a);"
+        },
+        {
+          "first": 262,
+          "last": 285,
+          "text": "262: \n263:    private am a() {\n264:       if ($op_i3dj9U != $op_i3dj9U) {\n265:          int var10000 = $op_i3dj9U;\n266:       }\n267: \n268:       return a[this.a];\n269:    }\n270: \n271:    public static void b() {\n272:       if ($op_i3dj9U != $op_i3dj9U) {\n273:          int var10000 = $op_i3dj9U;\n274:       }\n275: \n276:       try {\n277:          Enumeration var0 = a.keys();\n278: \n279:          while(var0.hasMoreElements()) {\n280:             String var1 = (String)var0.nextElement();\n281:             aE var2 = (aE)a.get(var1);\n282:             if (System.currentTimeMillis() - var2.aq > 60000L) {\n283:                a.remove(var1);\n284:             }\n285:          }"
+        },
+        {
+          "first": 320,
+          "last": 341,
+          "text": "320:             return new String(var2, 0, var1, \"UTF-8\");\n321:          } catch (Exception var8) {\n322:             return \"\";\n323:          }\n324:       }\n325:    }\n326: \n327:    public static void c() {\n328:       if ($op_i3dj9U != $op_i3dj9U) {\n329:          int var10000 = $op_i3dj9U;\n330:       }\n331: \n332:       try {\n333:          Enumeration var0 = b.keys();\n334: \n335:          while(var0.hasMoreElements()) {\n336:             String var1 = (String)var0.nextElement();\n337:             am var2 = (am)b.get(var1);\n338:             if (System.currentTimeMillis() - var2.an > 600000L) {\n339:                b.remove(var1);\n340:             }\n341:          }"
+        }
+      ]
+    },
+    "legacy/NST_PC_V1/game/bJ.case.java": {
+      "sha256": "8b71ff02fdadae6ff2351b9def28cd4d11e51f8bdbb86895aa59d3f708270cec",
+      "lines": 206,
+      "excerpts": [
+        {
+          "first": 123,
+          "last": 145,
+          "text": "123:                   if (var10 >= 0) {\n124:                      short var11 = (short)var2;\n125:                      int var12 = $np_8rz5z0[1];\n126: \n127:                      cp var13;\n128:                      while(true) {\n129:                         if (var12 >= bP.I.size()) {\n130:                            var13 = null;\n131:                            break;\n132:                         }\n133: \n134:                         cp var14;\n135:                         if ((var14 = (cp)bP.I.elementAt(var12)) != null && var14.b == var11) {\n136:                            var13 = var14;\n137:                            break;\n138:                         }\n139: \n140:                         ++var12;\n141:                      }\n142: \n143:                      cp var31 = var13;\n144:                      if (var13 == null) {\n145:                         var31 = new cp(var11, var3, (long)var10, var9, (byte)var4);"
+        }
+      ]
+    },
+    "legacy/NST_PC_V1/game/av.java": {
+      "sha256": "ddd1eed8efc647c150a31734a14eb2968931d1db2f368e5f00d5daea20d9f7f1",
+      "lines": 350,
+      "excerpts": [
+        {
+          "first": 186,
+          "last": 202,
+          "text": "186:             while(true) {\n187:                int var16 = $np_5dFZk0[1];\n188:                if (var12 != 0) {\n189:                   var16 = var45 - $np_5dFZk0[11] + cw.A($np_5dFZk0[10]);\n190:                }\n191: \n192:                var16 = cw.z(var16);\n193:                int var13 = var31 * var12 * cw.y(var16) >> $np_5dFZk0[10];\n194:                int var14 = -(var31 * var12 * cw.x(var16)) >> $np_5dFZk0[10];\n195:                aR var21 = new aR(var11 + var13, var17 + var14, var26++);\n196:                this.c[var34].addElement(var21);\n197:                if (cw.a(var11, var17, var11 + var13, var17 + var14) >= cw.a(var11, var17, var46.E, var46.bR) - $np_5dFZk0[12]) {\n198:                   break;\n199:                }\n200: \n201:                ++var12;\n202:             }"
+        }
+      ]
+    },
+    "legacy/NST_PC_V1/microemu/org/microemu/app/ui/noui/NoUiDisplayComponent.java": {
+      "sha256": "59db28aeefc01715ec2cd421919fdc798da089b4227bd49bb54f2ef8612f3469",
+      "lines": 63,
+      "excerpts": [
+        {
+          "first": 34,
+          "last": 62,
+          "text": "34:    public void repaintRequest(int var1, int var2, int var3, int var4) {\n35:       MIDletAccess var5;\n36:       if ((var5 = MIDletBridge.getMIDletAccess()) != null) {\n37:          DisplayAccess var8;\n38:          if ((var8 = var5.getDisplayAccess()) != null) {\n39:             if (var8.getCurrent() != null) {\n40:                Device var9;\n41:                if ((var9 = DeviceFactory.getDevice()) != null) {\n42:                   if (this.a == null) {\n43:                      this.a = new J2SEMutableImage(var9.getDeviceDisplay().getFullWidth(), var9.getDeviceDisplay().getFullHeight());\n44:                   }\n45: \n46:                   Graphics var6 = this.a.getImage().getGraphics();\n47:                   J2SEDeviceDisplay var10;\n48:                   if (!(var10 = (J2SEDeviceDisplay)var9.getDeviceDisplay()).isFullScreenMode()) {\n49:                      var10.paintControls(var6);\n50:                   }\n51: \n52:                   var10.paintDisplayable(var6, var1, var2, var3, var4);\n53:                   J2SEMutableImage var7 = this.a;\n54:                   if (this.b != null) {\n55:                      this.b.repaintInvoked(var7);\n56:                   }\n57:                }\n58: \n59:             }\n60:          }\n61:       }\n62:    }"
+        }
+      ]
+    },
+    "legacy/NST_PC_V1/microemu/org/microemu/device/j2se/J2SEDisplayGraphics.java": {
+      "sha256": "411c85dc8d9987723dac373d2602ef57577a6059d1299cacd28abf60c90caa29",
+      "lines": 430,
+      "excerpts": [
+        {
+          "first": 19,
+          "last": 25,
+          "text": "19: public class J2SEDisplayGraphics extends Graphics implements DisplayGraphics {\n20:    private static HashMap a = new HashMap();\n21:    private Graphics2D b;\n22:    private MutableImage c;\n23:    private int d = 0;\n24:    private Rectangle e;\n25:    private Font f = Font.getDefaultFont();"
+        },
+        {
+          "first": 67,
+          "last": 81,
+          "text": "67:    public void setColor(int var1) {\n68:       this.d = var1;\n69:       Color var2;\n70:       if ((var2 = (Color)a.get(var1)) == null) {\n71:          if (this.g != null) {\n72:             var2 = new Color(this.g.filterRGB(0, 0, this.d));\n73:          } else {\n74:             var2 = new Color(var1);\n75:          }\n76: \n77:          a.put(var1, var2);\n78:       }\n79: \n80:       this.b.setColor(var2);\n81:    }"
+        }
+      ]
+    },
+    "legacy/NST_PC_V1/microemu/org/microemu/app/util/FileRecordStoreManager.java": {
+      "sha256": "6cf89f12a04868c89f9d9ff5ae3740e19938214d3a7f81f1d20a86a47cd1cca9",
+      "lines": 265,
+      "excerpts": [
+        {
+          "first": 149,
+          "last": 152,
+          "text": "149:    public void saveChanges(RecordStoreImpl var1) {\n150:       File var2 = new File(this.getSuiteFolder(), b(var1.getName()));\n151:       this.a(var2, var1);\n152:    }"
+        },
+        {
+          "first": 237,
+          "last": 251,
+          "text": "237:    public static void a(FileRecordStoreManager var0, File var1, RecordStoreImpl var2) {\n238:       File var10000 = var1;\n239:       RecordStoreImpl var5 = var2;\n240:       File var4 = var10000;\n241:       if (!var10000.getParentFile().exists() && !var4.getParentFile().mkdirs()) {\n242:          throw new RecordStoreException(\"Unable to create recordStore directory\");\n243:       } else {\n244:          try {\n245:             DataOutputStream var6 = new DataOutputStream(new BufferedOutputStream(new FileOutputStream(var4)));\n246:             var5.write(var6);\n247:             var6.close();\n248:          } catch (IOException var3) {\n249:             Logger.error(\"RecordStore.saveToDisk: ERROR writting object to \" + var4.getName(), (Throwable)var3);\n250:             throw new RecordStoreException(var3.getMessage());\n251:          }"
+        }
+      ]
+    },
+    "legacy/NST_PC_V1/microemu/org/microemu/util/RecordStoreImpl.java": {
+      "sha256": "a87ea6e7bf9a663965f7c4b85fcc0fbf160140c98bace5f734a98c984f1f58b5",
+      "lines": 324,
+      "excerpts": [
+        {
+          "first": 176,
+          "last": 198,
+          "text": "176:    public int addRecord(byte[] var1, int var2, int var3) {\n177:       if (!this.e) {\n178:          throw new RecordStoreNotOpenException();\n179:       } else if (var1 == null && var3 > 0) {\n180:          throw new NullPointerException();\n181:       } else if (var3 > this.f.getSizeAvailable(this)) {\n182:          throw new RecordStoreFullException();\n183:       } else {\n184:          byte[] var4 = new byte[var3];\n185:          if (var1 != null) {\n186:             System.arraycopy(var1, var2, var4, 0, var3);\n187:          }\n188: \n189:          int var6;\n190:          synchronized(this) {\n191:             this.records.put(this.d, var4);\n192:             ++this.b;\n193:             var6 = this.d++;\n194:             this.c = System.currentTimeMillis();\n195:          }\n196: \n197:          this.f.saveChanges(this);\n198:          this.a(1, var6);"
+        },
+        {
+          "first": 257,
+          "last": 277,
+          "text": "257:    public void setRecord(int var1, byte[] var2, int var3, int var4) {\n258:       if (!this.e) {\n259:          throw new RecordStoreNotOpenException();\n260:       } else if (var4 > this.f.getSizeAvailable(this)) {\n261:          throw new RecordStoreFullException();\n262:       } else {\n263:          byte[] var5 = new byte[var4];\n264:          System.arraycopy(var2, var3, var5, 0, var4);\n265:          synchronized(this) {\n266:             Integer var7 = var1;\n267:             if (this.records.remove(var7) == null) {\n268:                throw new InvalidRecordIDException();\n269:             }\n270: \n271:             this.records.put(var7, var5);\n272:             ++this.b;\n273:             this.c = System.currentTimeMillis();\n274:          }\n275: \n276:          this.f.saveChanges(this);\n277:          this.a(3, var1);"
+        }
+      ]
+    },
+    "legacy/NST_PC_V1/microemu/org/microemu/midp/media/audio/PCTone.java": {
+      "sha256": "a03a79452995882fcd940ae3569c9039851ba3b103be7ce6c1fce98a96c18295",
+      "lines": 46,
+      "excerpts": [
+        {
+          "first": 10,
+          "last": 32,
+          "text": "10: public class PCTone {\n11:    private static final AudioFormat a = new AudioFormat(16000.0F, 16, 1, true, true);\n12:    private static final DataLine.Info b;\n13:    private final byte[] c = new byte['切'];\n14:    private static Class d;\n15: \n16:    public void play(double var1, double var3, double var5) {\n17:       try {\n18:          ByteArrayInputStream var17 = new ByteArrayInputStream(this.c);\n19:          AudioInputStream var18 = new AudioInputStream(var17, a, (long)('切' / a.getFrameSize()));\n20:          SourceDataLine var6 = (SourceDataLine)AudioSystem.getLine(b);\n21:          int var15 = (int)((double)16000.0F * (var3 / (double)1000.0F) / (double)2.0F);\n22: \n23:          for(int var4 = 0; var4 < var15; ++var4) {\n24:             double var12 = (double)var4 / (double)16000.0F;\n25:             Math.sin(var1 * (Math.PI * 2D) * var12);\n26:          }\n27: \n28:          .cd var16 = PCToneRunnablePoolFactory.getInstance(var6, var18, a, 64000);\n29:          (new Thread(var16)).start();\n30:       } catch (Exception var14) {\n31:          var14.printStackTrace();\n32:       }"
+        }
+      ]
+    },
+    "legacy/NST_PC_V1/microemu/org/microemu/midp/media/audio/PCTonePlayer.java": {
+      "sha256": "ff760249cfbfd8c877b22bde8fddb48b56d7f9a52b559d1972ab14a1e6869e11",
+      "lines": 119,
+      "excerpts": [
+        {
+          "first": 23,
+          "last": 43,
+          "text": "23:    public void close() {\n24:    }\n25: \n26:    public String getContentType() {\n27:       return null;\n28:    }\n29: \n30:    public synchronized void start() {\n31:       try {\n32:          (new Thread(this)).start();\n33:          super.start();\n34:       } catch (Exception var2) {\n35:          var2.printStackTrace();\n36:       }\n37:    }\n38: \n39:    public synchronized void stop() {\n40:       try {\n41:          this.setRunning(false);\n42:       } catch (Exception var2) {\n43:          var2.printStackTrace();"
+        }
+      ]
+    },
+    "NSO-CLI/src/NsoCli.java": {
+      "sha256": "3d9cb3e30fae3c7a57ebbdc6350224e72c0a76dee3543e859915c02e0b483a38",
+      "lines": 273,
+      "excerpts": [
+        {
+          "first": 207,
+          "last": 262,
+          "text": "207:             if (entry == null || entry.lastIndexOf(',') < 0) {\n208:                 throw new IOException(\"Không tìm thấy MIDlet-1 trong \" + game);\n209:             }\n210:             String className = entry.substring(entry.lastIndexOf(',') + 1).trim();\n211:             if (className.isEmpty()) {\n212:                 throw new IOException(\"MIDlet-1 thiếu tên lớp trong \" + game);\n213:             }\n214:             return className;\n215:         }\n216:     }\n217: \n218:     private static MIDletAccess awaitDisplay(String className) throws InterruptedException {\n219:         long started = System.nanoTime();\n220:         do {\n221:             MIDlet current = MIDletBridge.getCurrentMIDlet();\n222:             if (current != null && current.getClass().getName().equals(className)) {\n223:                 MIDletAccess midlet = MIDletBridge.getMIDletAccess(current);\n224:                 if (midlet != null && midlet.getDisplayAccess() != null\n225:                         && midlet.getDisplayAccess().getCurrent() != null) {\n226:                     return midlet;\n227:                 }\n228:             }\n229:             Thread.sleep(25);\n230:         } while (System.nanoTime() - started < TimeUnit.MILLISECONDS.toNanos(DISPLAY_TIMEOUT_MILLIS));\n231:         throw new IllegalStateException(\"Game chưa mở được màn hình để nhận phím.\");\n232:     }\n233: \n234:     private static void execute(List<Step> steps, MIDletAccess midlet) throws InterruptedException {\n235:         for (Step step : steps) {\n236:             switch (step.operation) {\n237:                 case PRESS:\n238:                     System.out.printf(\"Dòng %d  press %s %d ms%n\", step.line, step.keyName, step.millis);\n239:                     if (MIDletBridge.getCurrentMIDlet() != midlet.midlet) {\n240:                         throw new IllegalStateException(\"Game đã đóng trước dòng \" + step.line + \".\");\n241:                     }\n242:                     press(midlet.getDisplayAccess(), step.keyCode, step.millis);\n243:                     break;\n244:                 case WAIT:\n245:                     System.out.printf(\"Dòng %d  wait %d ms%n\", step.line, step.millis);\n246:                     Thread.sleep(step.millis);\n247:                     break;\n248:                 case QUIT:\n249:                     System.out.printf(\"Dòng %d  quit%n\", step.line);\n250:                     return;\n251:             }\n252:         }\n253:     }\n254: \n255:     private static void press(DisplayAccess display, int keyCode, long holdMillis) throws InterruptedException {\n256:         display.keyPressed(keyCode);\n257:         try {\n258:             awaitDisplayEvents(display);\n259:             Thread.sleep(holdMillis);\n260:         } finally {\n261:             display.keyReleased(keyCode);\n262:         }"
+        }
+      ]
+    },
+    "poc/runtime-launcher/src/nso/poc/launcher/Bench.java": {
+      "sha256": "26456e503d1276ade32b96608c9655b19327246dfeec0a4d8307b86835c3b747",
+      "lines": 125,
+      "excerpts": [
+        {
+          "first": 14,
+          "last": 44,
+          "text": "14: \n15:     static final String[] COLS = {\"uptime_ms\", \"frames\", \"heap_used\", \"heap_committed\", \"nonheap_used\", \"threads_live\",\n16:         \"threads_daemon\", \"threads_game\", \"gc_count\", \"gc_time_ms\", \"process_cpu_ms\", \"process_cpu_load\", \"fd_open\", \"rss_kb\", \"net_attempts\"};\n17: \n18:     static Map<String, Object> sample(NsoPoc.Runtime r, NsoPoc.Config c) throws Exception {\n19:         Path out = c.outFile != null ? c.outFile : c.state.resolve(\"samples.csv\");\n20:         Files.createDirectories(out.getParent());\n21:         Files.deleteIfExists(out);\n22:         NsoPoc.append(out, \"wall_ms,\" + String.join(\",\", COLS) + \",parent_rss_kb,parent_cpu_pct\");\n23:         long end = System.currentTimeMillis() + c.durationS * 1000;\n24:         int n = 0, errors = 0;\n25:         while (System.currentTimeMillis() < end) {\n26:             long t = System.currentTimeMillis();\n27:             try {\n28:                 String resp = ControlClient.call(c.socket(), \"metrics\", 10000);\n29:                 Map<String, String> m = Json.readFlat(Json.readFlat(resp).get(\"metrics\"));\n30:                 StringBuilder sb = new StringBuilder().append(t);\n31:                 for (String k : COLS) sb.append(',').append(m.getOrDefault(k, \"\"));\n32:                 String[] ps = psRssCpu(r.livePid().map(ProcessHandle::pid).orElse(-1L));\n33:                 sb.append(',').append(ps[0]).append(',').append(ps[1]);\n34:                 NsoPoc.append(out, sb.toString());\n35:                 n++;\n36:             } catch (Exception e) {\n37:                 errors++;\n38:                 if (!r.livePid().isPresent()) break;\n39:             }\n40:             long sleep = c.intervalMs - (System.currentTimeMillis() - t);\n41:             if (sleep > 0) Thread.sleep(sleep);\n42:         }\n43:         Map<String, Object> m = new LinkedHashMap<>();\n44:         m.put(\"ok\", errors == 0);"
+        }
+      ]
+    },
+    "poc/runtime-adapter/src/nso/poc/worker/WorkerMain.java": {
+      "sha256": "3c186ce838031c234e68f4bd103f839237e84fbe744e5ce1550779d26fcfcf33",
+      "lines": 759,
+      "excerpts": [
+        {
+          "first": 485,
+          "last": 537,
+          "text": "485:     // ---------------------------------------------------------------- metrics\n486: \n487:     static Map<String, Object> metrics() {\n488:         Map<String, Object> m = new LinkedHashMap<>();\n489:         MemoryMXBean mem = ManagementFactory.getMemoryMXBean();\n490:         ThreadMXBean th = ManagementFactory.getThreadMXBean();\n491:         m.put(\"uptime_ms\", ms());\n492:         m.put(\"frames\", FRAMES.get());\n493:         m.put(\"heap_used\", mem.getHeapMemoryUsage().getUsed());\n494:         m.put(\"heap_committed\", mem.getHeapMemoryUsage().getCommitted());\n495:         m.put(\"heap_max\", mem.getHeapMemoryUsage().getMax());\n496:         m.put(\"nonheap_used\", mem.getNonHeapMemoryUsage().getUsed());\n497:         m.put(\"threads_live\", th.getThreadCount());\n498:         m.put(\"threads_daemon\", th.getDaemonThreadCount());\n499:         m.put(\"threads_peak\", th.getPeakThreadCount());\n500:         m.put(\"threads_game\", gameThreads().size());\n501:         long gcCount = 0, gcTime = 0;\n502:         for (GarbageCollectorMXBean gc : ManagementFactory.getGarbageCollectorMXBeans()) {\n503:             gcCount += Math.max(0, gc.getCollectionCount());\n504:             gcTime += Math.max(0, gc.getCollectionTime());\n505:         }\n506:         m.put(\"gc_count\", gcCount);\n507:         m.put(\"gc_time_ms\", gcTime);\n508:         java.lang.management.OperatingSystemMXBean os = ManagementFactory.getOperatingSystemMXBean();\n509:         if (os instanceof com.sun.management.OperatingSystemMXBean) {\n510:             com.sun.management.OperatingSystemMXBean s = (com.sun.management.OperatingSystemMXBean) os;\n511:             m.put(\"process_cpu_ms\", s.getProcessCpuTime() / 1_000_000);\n512:             m.put(\"process_cpu_load\", s.getProcessCpuLoad());\n513:         }\n514:         if (os instanceof com.sun.management.UnixOperatingSystemMXBean) {\n515:             m.put(\"fd_open\", ((com.sun.management.UnixOperatingSystemMXBean) os).getOpenFileDescriptorCount());\n516:         }\n517:         m.put(\"rss_kb\", rssKb());\n518:         m.put(\"net_attempts\", NetAudit.attempts());\n519:         try { m.put(\"awt_windows\", java.awt.Window.getWindows().length); } catch (Throwable e) { m.put(\"awt_windows\", \"error:\" + e); }\n520:         return m;\n521:     }\n522: \n523:     static long rssKb() {\n524:         try {\n525:             Path status = Paths.get(\"/proc/self/status\");\n526:             if (Files.exists(status)) {\n527:                 for (String l : Files.readAllLines(status)) {\n528:                     if (l.startsWith(\"VmRSS:\")) return Long.parseLong(l.replaceAll(\"[^0-9]\", \"\"));\n529:                 }\n530:             }\n531:             Process p = new ProcessBuilder(\"ps\", \"-o\", \"rss=\", \"-p\", String.valueOf(ProcessHandle.current().pid()))\n532:                 .redirectErrorStream(true).start();\n533:             String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8).trim();\n534:             p.waitFor(2, TimeUnit.SECONDS);\n535:             return Long.parseLong(out);\n536:         } catch (Exception e) {\n537:             return -1;"
+        }
+      ]
+    },
+    "docs/reverse-engineering/game-loop-analysis.md": {
+      "sha256": "5ac71eb6fbaeb16c2c4ce42023b22a18ac357ac6ed8043850a363d8cde9d31c8",
+      "lines": 44,
+      "excerpts": []
+    },
+    "docs/discovery/repository-audit.md": {
+      "sha256": "8d5bf3d8234a19a6701e372eb74c13a72e198a07026e99a18f07617314100643",
+      "lines": 42,
+      "excerpts": []
+    },
+    "docs/reliability/resource-management.md": {
+      "sha256": "de6976a332e89e5f52ced4dcf41335ccc7611580e4bdc65c1a2992342fbba729",
+      "lines": 24,
+      "excerpts": []
+    },
+    "docs/poc/headless-experiment-report.md": {
+      "sha256": "d229e04802e57c8d64f8063403832ef72bec7e7b16dff80f089f65332501207d",
+      "lines": 55,
+      "excerpts": []
+    }
+  }
+}

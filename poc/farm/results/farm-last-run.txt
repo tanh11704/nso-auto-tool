@@ -1,0 +1,22 @@
+PASS frame pixels reflect subsequent repaints instead of cached first capture
+PASS json strict nested roundtrip / duplicates / trailing garbage
+PASS profile types, ranges and unknown fields
+PASS no plaintext credentials in profiles
+PASS secret store clears caller buffer and deletes reference
+PASS BUFFER clears grinding, requires BY_NAME target
+PASS leader validation: self, cycle, server, missing
+PASS proxy capacity counts configured assignments
+PASS automatic proxy assignment selects first available endpoint
+PASS buff waits for external target / low MP / watchdog
+PASS buff waits when leader offline or changes map / zone
+PASS persist 0600, reload CONFIGURED, no desired auto-resume
+PASS real mode never enters simulated RUNNING
+PASS supervisor retry budget / backoff / terminal login errors
+PASS separate JVM workers / leader first / watchdog / stop
+PASS HTTP auth, origin, loopback host, profile, secrets redaction, SSE, frame
+PASS fake worker crash reconnects and delete purges private state
+PASS real-adapter lifecycle waits for login and sends credentials once, terminal errors stop
+PASS P5 review is private, exact, redacted and never starts or enables a worker
+PASS SOCKS remote DNS and auth via local fake proxy, no direct fallback
+PASS P5 profile edits and repeated preflight preserve the approved window without spawning
+TOTAL pass=21 fail=0

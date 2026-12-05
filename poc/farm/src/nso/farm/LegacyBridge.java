@@ -1,0 +1,233 @@
+package nso.farm;
+import java.lang.reflect.*;
+import java.nio.file.Path;
+import java.util.*;
+import nso.poc.launcher.NsoPoc;
+/** PC-only reflection boundary. Always resolve by BOTH name and descriptor. */
+public final class LegacyBridge {
+    private final ClassLoader loader;
+    private final LegacyAccess access;
+    private final LegacyGamePort port;
+    private final LoginController login;
+    private final boolean gameplayAllowed;
+    private Map<String,Object> profile;
+    public LegacyBridge(Path game,ClassLoader loader) throws Exception {
+        this(game,loader,false);
+    }
+    public LegacyBridge(Path game,ClassLoader loader,boolean gameplayAllowed) throws Exception {
+        if(!NsoPoc.PINNED.get("game.jar").equals(NsoPoc.sha256(game)))throw new IllegalStateException("UNSUPPORTED_GAME_HASH");
+        this.loader=loader;
+        this.gameplayAllowed=gameplayAllowed;
+        access=new LegacyAccess(loader);port=new LegacyGamePort(access);login=new LoginController(port);
+    }
+    private Class<?> cls(String s) throws Exception{
+        return Class.forName(s,true,loader);
+    }
+    private Field field(String c,String n,Class<?> type) throws Exception {
+        for(Field f:cls(c).getDeclaredFields())if(f.getName().equals(n)&&f.getType()==type){
+            f.setAccessible(true);
+            return f;
+        }
+        throw new NoSuchFieldException("MAPPING_MISMATCH: "+c+"."+n+":"+type.getTypeName());
+    }
+    private Object get(String c,String n,Class<?> t,Object obj)throws Exception{
+        return field(c,n,t).get(obj);
+    }
+    private void set(String c,String n,Class<?> t,Object v)throws Exception{
+        field(c,n,t).set(null,v);
+        if(!Objects.deepEquals(get(c,n,t,null),v))throw new IllegalStateException("READBACK_FAILED");
+    }
+    private Object call(String c,String n,Class<?> ret,Class<?>[] types,Object... args)throws Exception {
+        for(Method m:cls(c).getDeclaredMethods())if(m.getName().equals(n)&&m.getReturnType()==ret&&Arrays.equals(m.getParameterTypes(),types)){
+            m.setAccessible(true);
+            return m.invoke(null,args);
+        }
+        throw new NoSuchMethodException("MAPPING_MISMATCH: "+c+"."+n);
+    }
+    public Map<String,Object> apply(Map<String,Object> p) throws Exception {
+        // Offline config only. Activating gameplay is gated until P5 and complete skill mapping.
+        var support=Data.section(p,"support");
+        var combat=Data.section(p,"combat");
+        var buff=Data.section(p,"buff");
+        var party=Data.section(p,"party");
+        Map<String,Object> writes=new LinkedHashMap<>();
+        writes.put("aM.bq",Data.bool(Data.section(support,"autoHp"),"enabled"));
+        writes.put("aM.br",Data.bool(Data.section(support,"autoMp"),"enabled"));
+        writes.put("aM.dn",Data.integer(Data.section(support,"autoHp"),"belowPercent",1,100));
+        writes.put("aM.do",Data.integer(Data.section(support,"autoMp"),"belowPercent",1,100));
+        writes.put("B.aF",Data.integer(combat,"attackRange",0,2000));
+        writes.put("B.aI",Data.integer(Data.section(p,"loot"),"range",0,2000));
+        // B.at exists with descriptors I and Z. Never use getDeclaredField(name).
+        set("B","as",boolean.class,false);
+        // do not activate auto during offline configuration
+        set("B","at",boolean.class,Data.bool(buff,"buff"));
+        set("B","au",boolean.class,Data.bool(buff,"revive"));
+        set("B","aL",int.class,"BY_NAME".equals(buff.get("target"))?1:0);
+        set("B","l",String.class,Data.str(buff,"targetName"));
+        set("B","ae",boolean.class,Data.bool(party,"autoParty"));
+        set("B","at",int.class,"REQUEST".equals(party.get("role"))?1:0);
+        set("B","i",String.class,Data.str(party,"leaderName"));
+        // Preflight every scalar descriptor before the batch to detect an incompatible mapping.
+        for(var e:writes.entrySet()){
+            String[] k=e.getKey().split("\\.");
+            field(k[0],k[1],e.getValue() instanceof Boolean?boolean.class:int.class);
+        }
+        for(var e:writes.entrySet()){
+            String[] k=e.getKey().split("\\.");
+            set(k[0],k[1],e.getValue() instanceof Boolean?boolean.class:int.class,e.getValue());
+        }
+        call("B","aQ",void.class,new Class<?>[0]);
+        return Map.of("configurationOnly",true,"activated",false,"readback",configuration(),"pending",List.of("configuration-only: call activate after confirmed in-game login","combat target filters","food/loot filter mapping","P5 login gate"));
+    }
+    public Map<String,Object> configuration()throws Exception {
+        Map<String,Object> m=new LinkedHashMap<>();
+        for(String name:List.of("as","at","au","ae"))m.put("B."+name+":Z",get("B",name,boolean.class,null));
+        for(String name:List.of("aF","aI","aL","at"))m.put("B."+name+":I",get("B",name,int.class,null));
+        m.put("B.l",get("B","l",String.class,null));
+        m.put("B.i",get("B","i",String.class,null));
+        for(String name:List.of("dn","do"))m.put("aM."+name,get("aM",name,int.class,null));
+        for(String name:List.of("bq","br"))m.put("aM."+name,get("aM",name,boolean.class,null));
+        return m;
+    }
+    public Map<String,Object> setServers(List<?> rows)throws Exception {
+        int size=rows.size();
+        if(size<1||size>32)throw new IllegalArgumentException("INVALID_SERVERS");
+        String[] names=new String[size],hosts=new String[size];
+        short[] ports=new short[size];
+        byte[] indexes=new byte[size];
+        int[] order=new int[size];
+        for(int i=0;i<size;i++){
+            var r=Data.map(rows.get(i));
+            names[i]=Data.str(r,"name");
+            hosts[i]=Data.str(r,"host");
+            if(!hosts[i].matches("[a-zA-Z0-9.-]+")||names[i].isBlank())throw new IllegalArgumentException("INVALID_SERVER");
+            ports[i]=(short)Data.integer(r,"port",1,65535);
+            indexes[i]=(byte)Data.integer(r,"index",0,127);
+            order[i]=i;
+        }
+        set("nso.GameMidlet","a",String[].class,names);
+        set("nso.GameMidlet","b",String[].class,hosts);
+        set("nso.GameMidlet","a",short[].class,ports);
+        set("nso.GameMidlet","a",byte[].class,indexes);
+        set("nso.GameMidlet","a",int[].class,order);
+        call("nso.GameMidlet","a",void.class,new Class<?>[0]);
+        // replace NJlink, including any stale third-party list
+        return Map.of("count",size,"names",List.of(names),"hosts",List.of(hosts));
+    }
+    public Map<String,Object> snapshot()throws Exception {
+        if(gameplayAllowed)tick();
+        Object ch=call("aM","f",cls("aM"),new Class<?>[0]);
+        Map<String,Object> m=new LinkedHashMap<>();
+        String name=ch==null?null:(String)get("aM","s",String.class,ch);
+        Object session=call("bD","a",cls("bD"),new Class<?>[0]);
+        boolean connected=get("bD","a",cls("javax.microedition.io.SocketConnection"),session)!=null
+            && get("bD","c",java.io.DataInputStream.class,session)!=null;
+        boolean inGame=port.inGame();
+        m.put("connected",connected);
+        m.put("inGame",inGame);
+        m.put("characterName",inGame?name:"");
+        m.put("map",get("cF","W",short.class,null));
+        m.put("zone",get("cF","Y",byte.class,null));
+        if(inGame){
+            for(var e:Map.of("hp","cz","maxHp","cB","mp","cx","maxMp","cy","level","cw","yen","de").entrySet())m.put(e.getKey(),get("aM",e.getValue(),int.class,ch));
+            m.put("exp",get("aM","ar",long.class,ch));
+        }
+        m.put("loginPhase",login.phase().name());
+        if(!login.error().isEmpty())m.put("fatalError",login.error());
+        m.put("visibleCharacters",port.visibleNames());
+        m.put("buffReason",port.buffReason());
+        m.put("grindActive",port.grindActive());
+        m.put("buffEnabled",port.buffActive());
+        m.put("buffActive",port.buffActive());
+        m.put("skills",skills(ch));
+        m.putAll(port.telemetry(profile));
+        return m;
+    }
+    private List<Object> skills(Object ch)throws Exception {
+        if(ch==null)return List.of();
+        Object list=get("aM","y",cls("cu"),ch);
+        if(list==null)return List.of();
+        return new ArrayList<>(port.skillSnapshot());
+    }
+
+    public Map<String,Object> configure(Map<String,Object> p)throws Exception {
+        port.preflight();
+        if(gameplayAllowed) { cls("bv"); LegacyGuardAgent.require(); }
+        List<?> servers=(List<?>)Data.parse(new String(LegacyBridge.class.getResourceAsStream("/farm/servers.json").readAllBytes(),java.nio.charset.StandardCharsets.UTF_8));
+        String server=Data.str(Data.section(p,"account"),"server");Map<String,Object> selected=null;
+        for(int n=0;n<servers.size();n++)if(server.equals(Data.str(Data.map(servers.get(n)),"name"))) {
+            selected=Data.copy(Data.map(servers.get(n)));selected.put("position",n);
+        }
+        if(selected==null)throw new IllegalArgumentException("UNKNOWN_SERVER");
+        setServers(servers);port.configureServer(selected);profile=Data.copy(p);
+        apply(profile);
+        return Map.of("configured",true,"guarded",LegacyGuardAgent.blocked(),"gameplayAllowed",gameplayAllowed);
+    }
+    public Map<String,Object> login(String username,char[] password)throws Exception {
+        try {
+            requireGameplay();
+            if(profile==null)throw new IllegalStateException("CONFIGURE_REQUIRED");
+            if(!username.equals(Data.str(Data.section(profile,"account"),"username")))throw new IllegalArgumentException("ACCOUNT_MISMATCH");
+            login.begin(username,password,Objects.toString(Data.section(profile,"account").get("characterName"),""),System.currentTimeMillis());
+            return Map.of("loginPhase",login.phase().name());
+        } finally { Arrays.fill(password,'\0'); }
+    }
+    private void requireGameplay() {
+        if(!gameplayAllowed)throw new IllegalStateException("NETWORK_GATE_P5");
+        LegacyGuardAgent.require();
+    }
+    public Map<String,Object> travel(int map)throws Exception {
+        requireGameplay();
+        if(profile==null||!"BUFFER".equals(profile.get("role")))throw new IllegalStateException("BUFFER_ROLE_REQUIRED");
+        return port.travel(map);
+    }
+    public Map<String,Object> changeZone(int zone)throws Exception {
+        requireGameplay();
+        if(profile==null||!"BUFFER".equals(profile.get("role")))throw new IllegalStateException("BUFFER_ROLE_REQUIRED");
+        return port.changeZone(zone);
+    }
+    public Map<String,Object> coordination(Map<String,Object> target,Map<String,Object> home)throws Exception {
+        requireGameplay();
+        if(profile==null||!"BUFFER".equals(profile.get("role")))throw new IllegalStateException("BUFFER_ROLE_REQUIRED");
+        port.coordination(profile,target,home);return Map.of("updated",true);
+    }
+    public Map<String,Object> activate(Map<String,Object> p,boolean buffActive)throws Exception {
+        requireGameplay();
+        if(profile==null)throw new IllegalStateException("CONFIGURE_REQUIRED");
+        for(String key:List.of("account","network","role","party"))
+            if(!Objects.equals(profile.get(key),p.get(key)))throw new IllegalStateException("RECONFIGURE_REQUIRED");
+        validateActivation(p);
+        try {
+            apply(p);profile=Data.copy(p);
+            return port.activate(profile,buffActive);
+        }catch(Exception failed){port.deactivate();throw failed;}
+    }
+    public static void validateActivation(Map<String,Object> p) {
+        var support=Data.section(p,"support");var combat=Data.section(p,"combat");var buff=Data.section(p,"buff");
+        for(String field:List.of("useSupportSkill","changeMapWhenNoBoss","remap","suicideWhenOutOfMp","autoBuyFood","antiPkAtMapEntry"))
+            if(Data.bool(support,field))throw new IllegalArgumentException("UNSUPPORTED_SETTING");
+        if(Data.bool(Data.section(support,"autoFood"),"enabled"))throw new IllegalArgumentException("UNSUPPORTED_FOOD_SETTING");
+        for(String field:List.of("huntTatl","followParty","dodgePk","usePill","useClone","autoHsl"))
+            if(Data.bool(combat,field))throw new IllegalArgumentException("UNSUPPORTED_COMBAT_SETTING");
+        if(!"BUFFER".equals(p.get("role"))) {
+            for(String field:List.of("normal","elite","leader"))if(!Data.bool(combat,field))throw new IllegalArgumentException("UNSUPPORTED_MOB_FILTER");
+            if(!Data.bool(Data.section(support,"autoHp"),"enabled")||!Data.bool(Data.section(support,"autoMp"),"enabled"))
+                throw new IllegalArgumentException("LEGACY_RECOVERY_CANNOT_BE_DISABLED");
+        }
+        if(Data.bool(buff,"farBuff")||Data.bool(buff,"farRevive"))throw new IllegalArgumentException("UNSUPPORTED_FAR_BUFF");
+        if(!((List<?>)Data.section(p,"loot").get("filter")).isEmpty())throw new IllegalArgumentException("UNSUPPORTED_LOOT_FILTER");
+        for(Object value:Data.section(p,"points").values())if(Boolean.TRUE.equals(value))throw new IllegalArgumentException("UNSUPPORTED_POINTS_SETTING");
+    }
+    public Map<String,Object> tick()throws Exception {
+        login.tick(System.currentTimeMillis());
+        if(profile!=null && port.inGame()) {
+            if(!port.grindActive())port.tickParty();
+            port.tickFollow(profile,System.currentTimeMillis());
+            if(port.buffActive()&&port.followSettled(System.currentTimeMillis()))return port.tickBuff(profile,System.currentTimeMillis());
+        }
+        return Map.of("reason",port.buffReason());
+    }
+    public Map<String,Object> deactivate()throws Exception {
+        login.close();port.deactivate();return Map.of("activated",false,"buffActive",false,"grindActive",false);
+    }
+}

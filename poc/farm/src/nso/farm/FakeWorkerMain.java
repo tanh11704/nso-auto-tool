@@ -1,0 +1,121 @@
+package nso.farm;
+import java.net.*;
+import java.nio.*;
+import java.nio.channels.*;
+import java.nio.file.*;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+import nso.poc.common.Json;
+/** Deterministic offline peer, in a separate JVM per slot. Never opens an Internet socket. */
+public final class FakeWorkerMain {
+    public static void main(String[] a)throws Exception {
+        Path socket=Path.of(a[0]);
+        long parent=Long.parseLong(a[1]);
+        Files.deleteIfExists(socket);
+        Thread watchdog=new Thread(()->{
+            try{
+                while(ProcessHandle.of(parent).map(ProcessHandle::isAlive).orElse(false))Thread.sleep(1000);
+            }catch(InterruptedException ignored){
+            }
+            System.exit(0);
+        });
+        watchdog.setDaemon(true);
+        watchdog.start();
+        try(ServerSocketChannel server=ServerSocketChannel.open(StandardProtocolFamily.UNIX)) {
+            server.bind(UnixDomainSocketAddress.of(socket));
+            var permissions=java.nio.file.attribute.PosixFilePermissions.fromString("rw-------");
+            Files.setPosixFilePermissions(socket,permissions);
+            Map<String,Object> profile=null,sharedTarget=Map.of(),homeAnchor=Map.of();
+            boolean buff=false,inGame=true,watchdogOff=false;
+            int map=1,zone=0,mp=100;
+            long started=System.currentTimeMillis();
+            String name="";
+            Runtime.getRuntime().addShutdownHook(new Thread(()->{
+                try{
+                    Files.deleteIfExists(socket);
+                }catch(Exception ignored){
+                }
+            }));
+            while(true)try(SocketChannel ch=server.accept()) {
+                ByteBuffer b=ByteBuffer.allocate(65536);
+                while(b.hasRemaining()){
+                    int n=ch.read(b);
+                    if(n<0||b.position()>0&&b.get(b.position()-1)=='\n')break;
+                }
+                b.flip();
+                Map<String,Object> cmd=Data.object(StandardCharsets.UTF_8.decode(b).toString().trim());
+                Object result;
+                switch(Data.str(cmd,"cmd")) {
+                    case "ping":result=Map.of("ready",true);
+                    break;
+                    case "configure": profile=Data.section(cmd,"profile");
+                    name=Data.str(Data.section(profile,"account"),"characterName");
+                    if(name.isBlank())name=Data.str(Data.section(profile,"account"),"username");
+                    result=Map.of("configured",true);
+                    break;
+                    case "snapshot":
+                    Map<String,Object> snap=new LinkedHashMap<>();
+                    snap.put("inGame",inGame);
+                    snap.put("characterName",name);
+                    snap.put("map",map);
+                    snap.put("zone",zone);
+                    snap.put("selfX",100);snap.put("selfY",100);snap.put("characterId",Integer.parseInt(Data.str(profile,"slot")));
+                    snap.put("sharedTarget",sharedTarget);snap.put("homeAnchor",homeAnchor);
+                    snap.put("hp",100);
+                    snap.put("maxHp",100);
+                    snap.put("mp",mp);
+                    snap.put("maxMp",100);
+                    snap.put("level",50);
+                    snap.put("exp",(System.currentTimeMillis()-started)/1000);
+                    snap.put("yen",(System.currentTimeMillis()-started)/100);
+                    snap.put("buffActive",buff);
+                    snap.put("buffEnabled",buff);
+                    snap.put("skills",List.of(Map.of("id",10,"name","Skill buff mô phỏng","type",2,"cooldownMs",10000,"mp",5)));
+                    snap.put("visibleCharacters",List.of("external"));
+                    result=snap;
+                    break;
+                    case "applyConfig":if(profile==null)throw new IllegalStateException();
+                    buff=Boolean.TRUE.equals(cmd.get("buffActive"))&&!watchdogOff;
+                    result=Map.of("buffActive",buff,"grindActive",!"BUFFER".equals(profile.get("role"))&&List.of("normal","elite","leader","huntTatl").stream().anyMatch(k->Boolean.TRUE.equals(Data.section(Data.section(cmd,"profile"),"combat").get(k))));
+                    break;
+                    case "coordination":sharedTarget=Data.copy(Data.section(cmd,"target"));homeAnchor=Data.copy(Data.section(cmd,"home"));
+                    result=Map.of("updated",true);break;
+                    case "frame":result=Base64.getEncoder().encodeToString(frame(name));
+                    break;
+                    case "simulate":if(cmd.containsKey("inGame"))inGame=Data.bool(cmd,"inGame");
+                    if(cmd.containsKey("map"))map=Data.integer(cmd,"map",0,999);
+                    if(cmd.containsKey("zone"))zone=Data.integer(cmd,"zone",0,127);
+                    if(cmd.containsKey("mp"))mp=Data.integer(cmd,"mp",0,100);
+                    if(cmd.containsKey("watchdogOff")){
+                        watchdogOff=Data.bool(cmd,"watchdogOff");
+                        if(watchdogOff)buff=false;
+                    }
+                    result=Map.of("updated",true);
+                    break;
+                    case "stop":System.exit(0);
+                    return;
+                    case "crash":Runtime.getRuntime().halt(9);
+                    return;
+                    default:throw new IllegalArgumentException("UNKNOWN_COMMAND");
+                }
+                ByteBuffer out=StandardCharsets.UTF_8.encode(Json.write(Map.of("ok",true,"result",result))+"\n");
+                while(out.hasRemaining())ch.write(out);
+            }
+        }
+    }
+    private static byte[] frame(String name)throws Exception {
+        var image=new java.awt.image.BufferedImage(240,320,java.awt.image.BufferedImage.TYPE_INT_RGB);
+        var g=image.createGraphics();
+        g.setColor(new java.awt.Color(15,23,42));
+        g.fillRect(0,0,240,320);
+        g.setColor(new java.awt.Color(52,211,153));
+        g.drawString("NSO · FAKE WORKER",35,120);
+        g.setColor(java.awt.Color.WHITE);
+        g.drawString(name,35,150);
+        g.drawString("Offline simulation",35,180);
+        g.dispose();
+        var out=new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(image,"png",out);
+        return out.toByteArray();
+    }
+}

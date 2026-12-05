@@ -1,0 +1,18 @@
+package org.microemu.util;
+
+import javax.microedition.rms.RecordListener;
+import javax.microedition.rms.RecordStore;
+
+public interface ExtendedRecordListener extends RecordListener {
+   int RECORD_ADD = 1;
+   int RECORD_READ = 2;
+   int RECORD_CHANGE = 3;
+   int RECORD_DELETE = 4;
+   int RECORDSTORE_OPEN = 8;
+   int RECORDSTORE_CLOSE = 9;
+   int RECORDSTORE_DELETE = 10;
+
+   void recordEvent(int var1, long var2, RecordStore var4, int var5);
+
+   void recordStoreEvent(int var1, long var2, String var4);
+}

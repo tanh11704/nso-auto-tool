@@ -1,0 +1,22 @@
+PASS prepared policy cannot enable network without approval
+PASS account/role edits reuse the window; other server, proxy and extra slot remain denied
+PASS sandbox address is a validated literal IPv4, no DNS or injected policy text
+PASS wrong slot, endpoint, server index, game hash and expired window fail closed
+PASS one-hour run permits at most five minutes setup; missing or excessive grace is rejected
+{"event":"net.attempt","seq":1,"layer":"relay","kind":"tcp:allowed","target_sha256_12":"80248ddab12d","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
+{"event":"net.attempt","seq":2,"layer":"relay","kind":"tcp:allowed","target_sha256_12":"80248ddab12d","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
+PASS GCF exact allowlisted URI reaches fake server through private fixed-target relay
+PASS GCF denies other port, host alias, path, HTTP and datagram
+PASS OS sandbox blocks raw NIO bypass to a listening forbidden port
+PASS OS sandbox denies direct TCP even to approved target; egress requires private relay
+PASS DNS remains denied while game TCP is allowlisted
+PASS expiry closes established socket and forbids subsequent connects
+PASS allow/deny attempts remain in redacted network audit
+TOTAL child pass=7 fail=0
+PASS forbidden local server received zero connections
+PASS real guarded worker boots with P5 relay/hooks, stays offline and cleans up on stop
+{"event":"net.attempt","seq":3,"layer":"relay","kind":"tcp:allowed","target_sha256_12":"80248ddab12d","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
+PASS relay independently expires existing TCP/UDS sessions and removes its listener
+{"event":"net.attempt","seq":4,"layer":"relay","kind":"tcp:closed-or-failed","target_sha256_12":"80248ddab12d","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
+PASS worker and relay do not renew the approved window
+TOTAL parent pass=9 fail=0

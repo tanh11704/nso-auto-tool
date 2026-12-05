@@ -1,0 +1,1 @@
+{"ok":true,"cmd":"health","state":"READY","health":{"state":"READY","event_thread_responsive":true,"event_thread_latency_ms":12,"frames_progress":14,"game_threads":1,"liveness":true,"readiness_offline_display":true,"progress":true}}

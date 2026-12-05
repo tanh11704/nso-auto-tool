@@ -1,0 +1,692 @@
+{
+  "busy": {
+    "all_correct": true,
+    "process_cpu_seconds": {
+      "n": 3,
+      "median": 0.563458,
+      "min": 0.387532,
+      "max": 0.57415,
+      "range": 0.18661800000000006,
+      "stdev": 0.1047938883904973
+    },
+    "wall_seconds": {
+      "n": 3,
+      "median": 0.299828917,
+      "min": 0.296167541,
+      "max": 0.299854333,
+      "range": 0.0036867919999999943,
+      "stdev": 0.0021212714519715102
+    },
+    "latency_p50_ms": {
+      "n": 3,
+      "median": 4.880167,
+      "min": 3.900667,
+      "max": 5.042208,
+      "range": 1.1415409999999997,
+      "stdev": 0.6176289865771629
+    },
+    "latency_p95_ms": {
+      "n": 3,
+      "median": 5.108,
+      "min": 5.069,
+      "max": 5.134042,
+      "range": 0.06504200000000004,
+      "stdev": 0.03273542303580837
+    },
+    "latency_max_ms": {
+      "n": 3,
+      "median": 5.118875,
+      "min": 5.078959,
+      "max": 5.144875,
+      "range": 0.06591599999999964,
+      "stdev": 0.03320192291620053
+    },
+    "sampled_heap_peak_bytes": {
+      "n": 3,
+      "median": 3179016,
+      "min": 3179016,
+      "max": 3179016,
+      "range": 0,
+      "stdev": 0.0
+    },
+    "sampled_heap_mean_bytes": {
+      "n": 3,
+      "median": 3179016,
+      "min": 3179016,
+      "max": 3179016,
+      "range": 0,
+      "stdev": 0.0
+    },
+    "timed_wait_calls": {
+      "n": 3,
+      "median": 0,
+      "min": 0,
+      "max": 0,
+      "range": 0,
+      "stdev": 0.0
+    },
+    "empty_polls": {
+      "n": 3,
+      "median": 9944463,
+      "min": 9190250,
+      "max": 10561857,
+      "range": 1371607,
+      "stdev": 686939.8764392218
+    },
+    "consumer_allocated_bytes": {
+      "n": 3,
+      "median": 8456,
+      "min": 8392,
+      "max": 8488,
+      "range": 96,
+      "stdev": 48.880807412862296
+    },
+    "gc_collections": {
+      "n": 3,
+      "median": 0,
+      "min": 0,
+      "max": 0,
+      "range": 0,
+      "stdev": 0.0
+    },
+    "gc_ms": {
+      "n": 3,
+      "median": 0,
+      "min": 0,
+      "max": 0,
+      "range": 0,
+      "stdev": 0.0
+    },
+    "whole_child_peak_rss_bytes": {
+      "n": 3,
+      "median": 75284480,
+      "min": 66961408,
+      "max": 79609856,
+      "range": 12648448,
+      "stdev": 6428655.14535329
+    },
+    "sampled_whole_child_mean_rss_bytes": {
+      "n": 3,
+      "median": 52124089.972791106,
+      "min": 49958395.94712676,
+      "max": 53649177.49558895,
+      "range": 3690781.5484621897,
+      "stdev": 1854633.4320408108
+    }
+  },
+  "fixed": {
+    "all_correct": true,
+    "process_cpu_seconds": {
+      "n": 3,
+      "median": 0.006981,
+      "min": 0.005767,
+      "max": 0.008375,
+      "range": 0.002608,
+      "stdev": 0.0013050348654346366
+    },
+    "wall_seconds": {
+      "n": 3,
+      "median": 0.302465667,
+      "min": 0.298523917,
+      "max": 0.302845375,
+      "range": 0.004321458,
+      "stdev": 0.002392926049614006
+    },
+    "latency_p50_ms": {
+      "n": 3,
+      "median": 7.664333,
+      "min": 5.712083,
+      "max": 8.2885,
+      "range": 2.576417000000001,
+      "stdev": 1.3440479321982288
+    },
+    "latency_p95_ms": {
+      "n": 3,
+      "median": 11.241042,
+      "min": 10.474791,
+      "max": 11.293833,
+      "range": 0.8190419999999996,
+      "stdev": 0.4583952592915856
+    },
+    "latency_max_ms": {
+      "n": 3,
+      "median": 11.25775,
+      "min": 10.48625,
+      "max": 11.313333,
+      "range": 0.827083,
+      "stdev": 0.46230725871761946
+    },
+    "sampled_heap_peak_bytes": {
+      "n": 3,
+      "median": 3179016,
+      "min": 3179016,
+      "max": 3179016,
+      "range": 0,
+      "stdev": 0.0
+    },
+    "sampled_heap_mean_bytes": {
+      "n": 3,
+      "median": 3179016,
+      "min": 3179016,
+      "max": 3179016,
+      "range": 0,
+      "stdev": 0.0
+    },
+    "timed_wait_calls": {
+      "n": 3,
+      "median": 49,
+      "min": 49,
+      "max": 49,
+      "range": 0,
+      "stdev": 0.0
+    },
+    "empty_polls": {
+      "n": 3,
+      "median": 49,
+      "min": 49,
+      "max": 49,
+      "range": 0,
+      "stdev": 0.0
+    },
+    "consumer_allocated_bytes": {
+      "n": 3,
+      "median": 8232,
+      "min": 8232,
+      "max": 8232,
+      "range": 0,
+      "stdev": 0.0
+    },
+    "gc_collections": {
+      "n": 3,
+      "median": 0,
+      "min": 0,
+      "max": 0,
+      "range": 0,
+      "stdev": 0.0
+    },
+    "gc_ms": {
+      "n": 3,
+      "median": 0,
+      "min": 0,
+      "max": 0,
+      "range": 0,
+      "stdev": 0.0
+    },
+    "whole_child_peak_rss_bytes": {
+      "n": 3,
+      "median": 49283072,
+      "min": 48726016,
+      "max": 49987584,
+      "range": 1261568,
+      "stdev": 632218.628311441
+    },
+    "sampled_whole_child_mean_rss_bytes": {
+      "n": 3,
+      "median": 44772969.9411444,
+      "min": 41431543.3271525,
+      "max": 44808004.74043232,
+      "range": 3376461.413279824,
+      "stdev": 1939366.345365676
+    }
+  },
+  "adaptive": {
+    "all_correct": true,
+    "process_cpu_seconds": {
+      "n": 3,
+      "median": 0.00487,
+      "min": 0.004751,
+      "max": 0.00533,
+      "range": 0.0005789999999999997,
+      "stdev": 0.00030577824208621055
+    },
+    "wall_seconds": {
+      "n": 3,
+      "median": 0.311473208,
+      "min": 0.309734333,
+      "max": 0.3129535,
+      "range": 0.0032191670000000228,
+      "stdev": 0.0016113134830927133
+    },
+    "latency_p50_ms": {
+      "n": 3,
+      "median": 12.784958,
+      "min": 12.725917,
+      "max": 13.666458,
+      "range": 0.9405409999999996,
+      "stdev": 0.5268056982673973
+    },
+    "latency_p95_ms": {
+      "n": 3,
+      "median": 22.292042,
+      "min": 21.441458,
+      "max": 24.398792,
+      "range": 2.9573339999999995,
+      "stdev": 1.5224822435260124
+    },
+    "latency_max_ms": {
+      "n": 3,
+      "median": 22.303125,
+      "min": 21.460041,
+      "max": 24.415458,
+      "range": 2.9554170000000006,
+      "stdev": 1.522455854742265
+    },
+    "sampled_heap_peak_bytes": {
+      "n": 3,
+      "median": 3179016,
+      "min": 3179016,
+      "max": 3179016,
+      "range": 0,
+      "stdev": 0.0
+    },
+    "sampled_heap_mean_bytes": {
+      "n": 3,
+      "median": 3179016,
+      "min": 3179016,
+      "max": 3179016,
+      "range": 0,
+      "stdev": 0.0
+    },
+    "timed_wait_calls": {
+      "n": 3,
+      "median": 52,
+      "min": 51,
+      "max": 52,
+      "range": 1,
+      "stdev": 0.5773502691896257
+    },
+    "empty_polls": {
+      "n": 3,
+      "median": 52,
+      "min": 51,
+      "max": 52,
+      "range": 1,
+      "stdev": 0.5773502691896257
+    },
+    "consumer_allocated_bytes": {
+      "n": 3,
+      "median": 8232,
+      "min": 8232,
+      "max": 8232,
+      "range": 0,
+      "stdev": 0.0
+    },
+    "gc_collections": {
+      "n": 3,
+      "median": 0,
+      "min": 0,
+      "max": 0,
+      "range": 0,
+      "stdev": 0.0
+    },
+    "gc_ms": {
+      "n": 3,
+      "median": 0,
+      "min": 0,
+      "max": 0,
+      "range": 0,
+      "stdev": 0.0
+    },
+    "whole_child_peak_rss_bytes": {
+      "n": 3,
+      "median": 49283072,
+      "min": 48709632,
+      "max": 49971200,
+      "range": 1261568,
+      "stdev": 631652.2509271485
+    },
+    "sampled_whole_child_mean_rss_bytes": {
+      "n": 3,
+      "median": 44846327.08759442,
+      "min": 42509726.544374205,
+      "max": 44911144.15287224,
+      "range": 2401417.608498037,
+      "stdev": 1368131.9308295688
+    }
+  },
+  "event": {
+    "all_correct": true,
+    "process_cpu_seconds": {
+      "n": 3,
+      "median": 0.004865,
+      "min": 0.004277,
+      "max": 0.005159,
+      "range": 0.000882,
+      "stdev": 0.0004490924181056723
+    },
+    "wall_seconds": {
+      "n": 3,
+      "median": 0.299834709,
+      "min": 0.299068833,
+      "max": 0.299859125,
+      "range": 0.0007902920000000258,
+      "stdev": 0.000449392855917114
+    },
+    "latency_p50_ms": {
+      "n": 3,
+      "median": 5.028541,
+      "min": 4.47825,
+      "max": 5.0415,
+      "range": 0.56325,
+      "stdev": 0.32151689506203757
+    },
+    "latency_p95_ms": {
+      "n": 3,
+      "median": 5.104458,
+      "min": 5.08275,
+      "max": 5.108875,
+      "range": 0.026125000000000398,
+      "stdev": 0.013983697520088849
+    },
+    "latency_max_ms": {
+      "n": 3,
+      "median": 5.110416,
+      "min": 5.095416,
+      "max": 5.120541,
+      "range": 0.025125000000000064,
+      "stdev": 0.012641078870096502
+    },
+    "sampled_heap_peak_bytes": {
+      "n": 3,
+      "median": 3179016,
+      "min": 3179016,
+      "max": 3179016,
+      "range": 0,
+      "stdev": 0.0
+    },
+    "sampled_heap_mean_bytes": {
+      "n": 3,
+      "median": 3179016,
+      "min": 3179016,
+      "max": 3179016,
+      "range": 0,
+      "stdev": 0.0
+    },
+    "timed_wait_calls": {
+      "n": 3,
+      "median": 0,
+      "min": 0,
+      "max": 0,
+      "range": 0,
+      "stdev": 0.0
+    },
+    "empty_polls": {
+      "n": 3,
+      "median": 0,
+      "min": 0,
+      "max": 0,
+      "range": 0,
+      "stdev": 0.0
+    },
+    "consumer_allocated_bytes": {
+      "n": 3,
+      "median": 8648,
+      "min": 8648,
+      "max": 8648,
+      "range": 0,
+      "stdev": 0.0
+    },
+    "gc_collections": {
+      "n": 3,
+      "median": 0,
+      "min": 0,
+      "max": 0,
+      "range": 0,
+      "stdev": 0.0
+    },
+    "gc_ms": {
+      "n": 3,
+      "median": 0,
+      "min": 0,
+      "max": 0,
+      "range": 0,
+      "stdev": 0.0
+    },
+    "whole_child_peak_rss_bytes": {
+      "n": 3,
+      "median": 49872896,
+      "min": 48627712,
+      "max": 49889280,
+      "range": 1261568,
+      "stdev": 723683.3386613237
+    },
+    "sampled_whole_child_mean_rss_bytes": {
+      "n": 3,
+      "median": 44662571.85474626,
+      "min": 40559642.48482683,
+      "max": 45044107.27757814,
+      "range": 4484464.792751305,
+      "stdev": 2486296.548779896
+    }
+  },
+  "render": {
+    "all_correct": true,
+    "process_cpu_seconds": {
+      "n": 3,
+      "median": 0.007504,
+      "min": 0.007427,
+      "max": 0.009114,
+      "range": 0.001687000000000001,
+      "stdev": 0.0009525402878618839
+    },
+    "wall_seconds": {
+      "n": 3,
+      "median": 0.300041083,
+      "min": 0.296091708,
+      "max": 0.300081833,
+      "range": 0.003990125000000011,
+      "stdev": 0.00229202679480956
+    },
+    "latency_p50_ms": {
+      "n": 3,
+      "median": 5.100667,
+      "min": 2.521625,
+      "max": 5.140292,
+      "range": 2.618667,
+      "stdev": 1.5005801453259113
+    },
+    "latency_p95_ms": {
+      "n": 3,
+      "median": 5.287833,
+      "min": 5.284667,
+      "max": 5.35975,
+      "range": 0.07508300000000023,
+      "stdev": 0.042464760555076794
+    },
+    "latency_max_ms": {
+      "n": 3,
+      "median": 5.340667,
+      "min": 5.309709,
+      "max": 5.448792,
+      "range": 0.1390830000000003,
+      "stdev": 0.07302225035106324
+    },
+    "sampled_heap_peak_bytes": {
+      "n": 3,
+      "median": 3179016,
+      "min": 3179016,
+      "max": 4227592,
+      "range": 1048576,
+      "stdev": 605395.635865781
+    },
+    "sampled_heap_mean_bytes": {
+      "n": 3,
+      "median": 3179016,
+      "min": 3179016,
+      "max": 4146932,
+      "range": 967916,
+      "stdev": 558826.5631529458
+    },
+    "timed_wait_calls": {
+      "n": 3,
+      "median": 0,
+      "min": 0,
+      "max": 0,
+      "range": 0,
+      "stdev": 0.0
+    },
+    "empty_polls": {
+      "n": 3,
+      "median": 0,
+      "min": 0,
+      "max": 0,
+      "range": 0,
+      "stdev": 0.0
+    },
+    "consumer_allocated_bytes": {
+      "n": 3,
+      "median": 163544,
+      "min": 163544,
+      "max": 163544,
+      "range": 0,
+      "stdev": 0.0
+    },
+    "gc_collections": {
+      "n": 3,
+      "median": 0,
+      "min": 0,
+      "max": 0,
+      "range": 0,
+      "stdev": 0.0
+    },
+    "gc_ms": {
+      "n": 3,
+      "median": 0,
+      "min": 0,
+      "max": 0,
+      "range": 0,
+      "stdev": 0.0
+    },
+    "whole_child_peak_rss_bytes": {
+      "n": 3,
+      "median": 50282496,
+      "min": 49807360,
+      "max": 50331648,
+      "range": 524288,
+      "stdev": 289553.6923565875
+    },
+    "sampled_whole_child_mean_rss_bytes": {
+      "n": 3,
+      "median": 45485282.27705106,
+      "min": 45053797.39988962,
+      "max": 45611663.2023863,
+      "range": 557865.8024966791,
+      "stdev": 292508.00305372843
+    }
+  },
+  "no-render": {
+    "all_correct": true,
+    "process_cpu_seconds": {
+      "n": 3,
+      "median": 0.005574,
+      "min": 0.005063,
+      "max": 0.006775,
+      "range": 0.001712,
+      "stdev": 0.0008788691597729437
+    },
+    "wall_seconds": {
+      "n": 3,
+      "median": 0.29973925,
+      "min": 0.299683125,
+      "max": 0.299784291,
+      "range": 0.00010116599999998588,
+      "stdev": 5.0684098199856644e-05
+    },
+    "latency_p50_ms": {
+      "n": 3,
+      "median": 4.063209,
+      "min": 3.131458,
+      "max": 4.729875,
+      "range": 1.598417,
+      "stdev": 0.8028636649981946
+    },
+    "latency_p95_ms": {
+      "n": 3,
+      "median": 5.12,
+      "min": 5.109583,
+      "max": 7.472667,
+      "range": 2.3630840000000006,
+      "stdev": 1.3613300186358195
+    },
+    "latency_max_ms": {
+      "n": 3,
+      "median": 5.127042,
+      "min": 5.121542,
+      "max": 7.500167,
+      "range": 2.3786250000000004,
+      "stdev": 1.3717148273997528
+    },
+    "sampled_heap_peak_bytes": {
+      "n": 3,
+      "median": 3179016,
+      "min": 3179016,
+      "max": 3179016,
+      "range": 0,
+      "stdev": 0.0
+    },
+    "sampled_heap_mean_bytes": {
+      "n": 3,
+      "median": 3179016,
+      "min": 3179016,
+      "max": 3179016,
+      "range": 0,
+      "stdev": 0.0
+    },
+    "timed_wait_calls": {
+      "n": 3,
+      "median": 0,
+      "min": 0,
+      "max": 0,
+      "range": 0,
+      "stdev": 0.0
+    },
+    "empty_polls": {
+      "n": 3,
+      "median": 0,
+      "min": 0,
+      "max": 0,
+      "range": 0,
+      "stdev": 0.0
+    },
+    "consumer_allocated_bytes": {
+      "n": 3,
+      "median": 8648,
+      "min": 8648,
+      "max": 8680,
+      "range": 32,
+      "stdev": 18.475208614068023
+    },
+    "gc_collections": {
+      "n": 3,
+      "median": 0,
+      "min": 0,
+      "max": 0,
+      "range": 0,
+      "stdev": 0.0
+    },
+    "gc_ms": {
+      "n": 3,
+      "median": 0,
+      "min": 0,
+      "max": 0,
+      "range": 0,
+      "stdev": 0.0
+    },
+    "whole_child_peak_rss_bytes": {
+      "n": 3,
+      "median": 49168384,
+      "min": 48824320,
+      "max": 49872896,
+      "range": 1048576,
+      "stdev": 534513.6141103735
+    },
+    "sampled_whole_child_mean_rss_bytes": {
+      "n": 3,
+      "median": 44142832.28598923,
+      "min": 41992614.20409121,
+      "max": 44805221.912801534,
+      "range": 2812607.7087103203,
+      "stdev": 1470428.5056022757
+    }
+  }
+}

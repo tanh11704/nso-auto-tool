@@ -1,0 +1,26 @@
+package com.vodafone.v10.graphics.j3d;
+
+import defpackage.Yt;
+
+/* JADX INFO: loaded from: /Users/tanh11704/Documents/Codex/2026-11-30/t-i-c-3-file-auto-2/work/input/android-wrapper.dex */
+public class Util3D {
+    public static int cos(int i) {
+        return sin(i + 1024);
+    }
+
+    public static int sin(int i) {
+        double d = i;
+        Double.isNaN(d);
+        return (int) Math.round(Math.sin((d * 3.141592653589793d) / 2048.0d) * 4096.0d);
+    }
+
+    public static int sqrt(int i) {
+        if (i == 0) {
+            return 0;
+        }
+        if (i >= 0) {
+            return (int) Math.round(Math.sqrt(i));
+        }
+        throw new IllegalArgumentException(Yt.c(i, "Negative arg="));
+    }
+}

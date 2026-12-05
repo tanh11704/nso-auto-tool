@@ -1,0 +1,113 @@
+package nso.farm;
+import java.nio.file.*;
+import java.util.*;
+import java.util.concurrent.TimeUnit;
+import nso.poc.common.*;
+import nso.poc.launcher.NsoPoc;
+/** Both peers use JSON-line UDS. Real configure/login/activation remain gated. */
+public final class ProcessWorker implements Worker {
+    private final Path dir;
+    private final boolean fake;
+    private final boolean activationAllowed;
+    private final Path networkPolicy;
+    private Process process;
+    private NsoPoc.Runtime runtime;
+    private GameEgressRelay relay;
+    public ProcessWorker(Path dir,boolean fake){
+        this(dir,fake,false);
+    }
+    public ProcessWorker(Path dir,boolean fake,boolean activationAllowed){
+        this(dir,fake,activationAllowed,null);
+    }
+    public ProcessWorker(Path dir,boolean fake,boolean activationAllowed,Path networkPolicy){
+        this.networkPolicy=networkPolicy;
+        this.activationAllowed=activationAllowed;
+        this.dir=dir;
+        this.fake=fake;
+    }
+    public void start()throws Exception {
+        Data.privateDir(dir);
+        if(fake){
+            // A stale fake endpoint is never reused; workers terminate when their owning daemon exits.
+            Files.deleteIfExists(dir.resolve("control.sock"));
+            String cp=System.getProperty("java.class.path");
+            process=new ProcessBuilder(Path.of(System.getProperty("java.home"),"bin/java").toString(),"-Djava.awt.headless=true","-cp",cp,FakeWorkerMain.class.getName(),dir.resolve("control.sock").toString(),Long.toString(ProcessHandle.current().pid())).redirectOutput(ProcessBuilder.Redirect.DISCARD).redirectError(ProcessBuilder.Redirect.DISCARD).start();
+            long deadline=System.nanoTime()+5_000_000_000L;
+            boolean ready=false;
+            while(process.isAlive()&&System.nanoTime()<deadline) {
+                if(Files.exists(dir.resolve("control.sock")))try {
+                    request(Map.of("cmd","ping"));
+                    ready=true;
+                    break;
+                }catch(java.io.IOException transientBindRace) {
+                    /* bind creates a path before listen is ready */
+                }
+                Thread.sleep(10);
+            }
+            if(!ready)throw new IllegalStateException("WORKER_START_TIMEOUT");
+        } else {
+            NsoPoc.Config config=NsoPoc.Config.parse(new String[]{
+            },0);
+            config.state=dir;
+            config.farmGuard=true;
+            if(networkPolicy!=null) {
+                P5Policy policy=P5Policy.read(networkPolicy);policy.requireApproved();
+                relay=new GameEgressRelay(policy,dir.resolve("egress.sock"));relay.start();
+                config.extraProps.add("nso.farm.relaySocket="+relay.socket());
+                Path sandbox=dir.resolve("p5-network.sb");Data.save(sandbox,policy.osSandbox());config.sandboxProfile=sandbox;
+                config.extraProps.add("nso.farm.networkPolicy="+networkPolicy.toAbsolutePath());
+                if(policy.targetMap()>=0)config.extraProps.add("nso.farm.targetMap="+policy.targetMap());
+            }
+            config.extraProps.add("nso.farm.guard=true");
+            if(activationAllowed)config.extraProps.add("nso.farm.activation=true");
+            config.extraProps.add("nso.farm.ownerPid="+ProcessHandle.current().pid());
+            config.extraProps.add("nso.farm.ownerStart="+ProcessHandle.current().info().startInstant().orElseThrow());
+            if(!config.sandbox)throw new IllegalStateException("OS_NETWORK_DENY_REQUIRED");
+            runtime=new NsoPoc.Runtime(config);
+            if(!Boolean.TRUE.equals(runtime.probe().get("ok")))throw new IllegalStateException("ARTIFACT_PIN_MISMATCH");
+            if(!Boolean.TRUE.equals(runtime.start().get("ok")))throw new IllegalStateException("WORKER_START_FAILED");
+        }
+    }
+    public boolean alive(){
+        try{
+            return fake?process!=null&&process.isAlive():runtime!=null&&runtime.livePid().isPresent();
+        }catch(java.io.IOException e){
+            return false;
+        }
+    }
+    public Map<String,Object> request(Map<String,Object> command)throws Exception {
+        Map<String,Object> wire=command;
+        if(!fake&&"applyConfig".equals(command.get("cmd"))) {
+            wire=new LinkedHashMap<>(command);wire.put("cmd","activate");
+        }
+        var response=Data.object(ControlClient.call(dir.resolve("control.sock"),Json.write(wire),6000));
+        if(!Boolean.TRUE.equals(response.get("ok"))){
+            String code=Objects.toString(response.get("error"),"WORKER_COMMAND_FAILED");
+            throw new IllegalStateException(code.matches("[A-Z][A-Z0-9_]{0,60}")?code:"WORKER_COMMAND_FAILED");
+        }
+        return Map.of("result",response.get("result"));
+    }
+    public void close()throws Exception {
+        try {
+        if(fake&&process!=null){
+            process.destroy();
+            if(!process.waitFor(2,TimeUnit.SECONDS)){
+                process.destroyForcibly();
+                if(!process.waitFor(2,TimeUnit.SECONDS))throw new IllegalStateException("STOP_FAILED");
+            }
+        }
+        else if(runtime!=null){
+            if(!Boolean.TRUE.equals(runtime.stop().get("ok")))throw new IllegalStateException("STOP_FAILED");
+        }
+        }finally{if(relay!=null)relay.close();}
+    }
+    public void purge()throws Exception {
+        if(alive())throw new IllegalStateException("WORKER_STILL_ALIVE");
+        if(Files.exists(dir))try(var files=Files.walk(dir)){
+            for(Path path:files.sorted(Comparator.reverseOrder()).toList())Files.delete(path);
+        }
+    }
+    public static Object result(Map<String,Object> response){
+        return response.get("result");
+    }
+}

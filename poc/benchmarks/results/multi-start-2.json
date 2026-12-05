@@ -1,0 +1,1 @@
+{"rms_preflight":{"ok":true,"valid":0,"corrupt":[],"quarantined":[]},"ok":true,"pid":91788,"launcher_observed_startup_ms":591,"status":"{\"ok\":true,\"cmd\":\"status\",\"state\":\"READY\",\"pid\":91788,\"uptime_ms\":518,\"startup_ms\":494,\"frames\":1,\"failure\":null,\"net_attempts\":3,\"rms\":\"file\",\"user_home\":\"/private/tmp/nso-poc/bench-multi-2/home\"}"}

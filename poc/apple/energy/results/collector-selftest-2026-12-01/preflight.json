@@ -1,0 +1,181 @@
+{
+  "schema": 1,
+  "captured_at": "2026-12-01T11:43:42.434975+00:00",
+  "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+  "machine": "arm64",
+  "euid": 501,
+  "tools": {
+    "java": "/Users/tanh11704/.local/share/mise/installs/java/temurin-21/bin/java",
+    "javac": "/Users/tanh11704/.local/share/mise/installs/java/temurin-21/bin/javac",
+    "jcmd": "/Users/tanh11704/.local/share/mise/installs/java/temurin-21/bin/jcmd",
+    "jstack": "/Users/tanh11704/.local/share/mise/installs/java/temurin-21/bin/jstack",
+    "jfr": "/Users/tanh11704/.local/share/mise/installs/java/temurin-21/bin/jfr",
+    "top": "/usr/bin/top",
+    "ps": "/bin/ps",
+    "sample": "/usr/bin/sample",
+    "vm_stat": "/usr/bin/vm_stat",
+    "powermetrics": "/usr/bin/powermetrics",
+    "xcrun": "/usr/bin/xcrun",
+    "swiftc": "/usr/bin/swiftc",
+    "clang": "/usr/bin/clang",
+    "nettop": "/usr/bin/nettop",
+    "iostat": "/usr/sbin/iostat"
+  },
+  "checks": [
+    {
+      "command": [
+        "uname",
+        "-sm"
+      ],
+      "returncode": 0,
+      "stdout": "Darwin arm64\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "sw_vers"
+      ],
+      "returncode": 0,
+      "stdout": "ProductName:\t\tmacOS\nProductVersion:\t\t26.6.2\nBuildVersion:\t\t25G83\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "java",
+        "-version"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "stderr": "openjdk version \"21.0.13\" 2026-10-20 LTS\nOpenJDK Runtime Environment Temurin-21.0.13+9 (build 21.0.13+9-LTS)\nOpenJDK 64-Bit Server VM Temurin-21.0.13+9 (build 21.0.13+9-LTS, mixed mode, sharing)\n"
+    },
+    {
+      "command": [
+        "javac",
+        "-version"
+      ],
+      "returncode": 0,
+      "stdout": "javac 21.0.13\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "ps",
+        "-p",
+        "12760",
+        "-o",
+        "pid=,pcpu=,rss=,etime="
+      ],
+      "returncode": null,
+      "error": "[Errno 1] Operation not permitted: 'ps'"
+    },
+    {
+      "command": [
+        "ps",
+        "-A",
+        "-o",
+        "pid=,pcpu=,comm="
+      ],
+      "returncode": null,
+      "error": "[Errno 1] Operation not permitted: 'ps'"
+    },
+    {
+      "command": [
+        "sysctl",
+        "hw.model",
+        "hw.memsize",
+        "machdep.cpu.brand_string"
+      ],
+      "returncode": 1,
+      "stdout": "",
+      "stderr": "sysctl: sysctl fmt -1 1024 1: Operation not permitted\n"
+    },
+    {
+      "command": [
+        "vm_stat"
+      ],
+      "returncode": 0,
+      "stdout": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                                     5376.\nPages active:                                  79660.\nPages inactive:                                76720.\nPages speculative:                              2559.\nPages throttled:                                   0.\nPages wired down:                             103726.\nPages purgeable:                                   2.\n\"Translation faults\":                     4845497898.\nPages copy-on-write:                        85298488.\nPages zero filled:                        1052382359.\nPages reactivated:                        1577363864.\nPages purged:                               53171732.\nFile-backed pages:                             60767.\nAnonymous pages:                               98172.\nPages stored in compressor:                  1104110.\nPages occupied by compressor:                 220234.\nDecompressions:                           2233808023.\nCompressions:                             2393250461.\nPageins:                                   335984348.\nPageouts:                                    2136753.\nSwapins:                                    43781436.\nSwapouts:                                   48335381.\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "xcode-select",
+        "-p"
+      ],
+      "returncode": 0,
+      "stdout": "/Library/Developer/CommandLineTools\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "xcrun",
+        "--find",
+        "xctrace"
+      ],
+      "returncode": 72,
+      "stdout": "",
+      "stderr": "xcrun: error: unable to find utility \"xctrace\", not a developer tool or in PATH\n"
+    },
+    {
+      "command": [
+        "xcrun",
+        "--find",
+        "swiftc"
+      ],
+      "returncode": 0,
+      "stdout": "/Library/Developer/CommandLineTools/usr/bin/swiftc\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "powermetrics",
+        "--help"
+      ],
+      "returncode": 0,
+      "stdout": "Usage: powermetrics [-i sample_interval] [-r order] [-t wakeup_cost]\n\n  Gather and display CPU usage statistics (divided into time spent in\n  user mode and supervisor mode), timer and interrupt wakeup frequency\n  (total and, for near-idle workloads, those that resulted in package\n  C-state exits), and on supported platforms, interrupt frequencies\n  (categorized by CPU number), package C-state statistics (an indication\n  of the time the core complex + integrated graphics, if any, were in\n  low-power idle states), CPU frequency distribution during the sample.\n  The tool may also display estimated power consumed by various SoC subsystems,\n  such as CPU, GPU, ANE (Apple Neural Engine). \n  Note: Average power values reported by powermetrics are estimated and may be \n  inaccurate - hence they should not be used for any comparison between devices,\n  but can be used to help optimize apps for energy efficiency.\n\nThe following command-line options are supported:\n\n    -h | --help                  show this message\n\n    -A | --show-all              Enables all samplers and displays all the\n                                 available information for each sampler.\n\n    -a | --poweravg <N>          display poweravg every N samples (0=disabled) [default: 10]\n    -b | --buffer-size <size>    set output buffer size (0=none, 1=line)\n    -f | --format <format>       display data in specified format [default: text]\n    -i | --sample-rate <N>       sample every N ms (0=disabled) [default: 5000ms]\n    -n | --sample-count <N>      obtain N periodic samples (-1=infinite) [default: -1]\n    -o | --output-file <file>    output to file [default: stdout]\n    -r | --order <method>        order process list using specified method [default: composite]\n    -s | --samplers <samplers>   comma separated list of samplers and sampler groups\n    -t | --wakeup-cost <N>       assume package idle wakeups have a CPU time\n                                 cost of N us when using hybrid sort orders\n                                 using idle wakeups with time-based metrics\n\n\n    --show-initial-usage         print initial sample for entire uptime\n    --show-usage-summary         print final usage summary when exiting\n\n    --show-extra-power-info      unsupported power info (may change between releases)\n\n    --show-pstates               show pstate distribution (XCPM only)\n    --show-plimits               cpu limiting information\n    --show-cpu-qos               show per cpu QOS breakdowns\n    --show-cpu-scalability       show per cpu workload scalability\n    --show-hwp-capability        show per cpu-thread HWP estimated efficient and guarateed frequencies (instantaneous)\n    --show-process-coalition     group processes by coalitions and show per coalition information\n    --show-process-wait-times    show per-process sfi wait time info\n    --show-process-qos-tiers     show per-process QOS latency and throughput tiers\n    --show-process-io            show per-process io information\n    --show-process-gpu           show per-process gpu time\n    --show-process-netstats      show per-process network information\n    --show-process-qos           show QOS times aggregated by process\n    --show-process-amp           show per-process AMP information\n    --show-process-ipc           show per-process ipc, use with --show-process-amp to show cluster stats\n    --show-process-energy        show per-process energy impact number\n                                 This implicitly enables sampling of all the\n                                 above per-process statistics.\n    --show-process-samp-norm     show CPU time normailzed by the sample window.\n    --handle-invalid-values      powermetrics will output invalid=true rather\n                                 than abort when it sees invalid values.\n    --hide-cpu-duty-cycle        hide CPU duty cycle data\n    --unhide-info <samplers>     comma separated list of samplers to unhide (backwards compatibility)\n\nThe following sort orders are supported by --order:\n\n    pid         process identifier\n    wakeups     total package idle wakeups         (alias: -W)\n    cputime     total CPU time used                (alias: -C)\n    composite   weighted hybrid of package idle\n                wakeups and CPU time used          (alias: -O)\n\nThe following output formats are supported by --format:\n\n    text        human-readable text output\n    plist       machine-readable property list, NUL-separated\n\nThis tool also implements special behavior upon receipt of certain signals\nto aid with the automated collection of data:\n\n    SIGINFO                 take an immediate sample\n    SIGIO                   flush any buffered output\n    SIGINT/SIGTERM/SIGHUP   stop sampling and exit\n\nThe following samplers are supported by --samplers:\n\n    tasks             per task cpu usage and wakeup stats\n    battery           battery and backlight info\n    network           network usage info\n    disk              disk usage info\n    interrupts        interrupt distribution\n    cpu_power         cpu power and frequency info\n    thermal           thermal pressure notifications\n    sfi               selective forced idle information\n    gpu_power         gpu power and frequency info\n    ane_power         dedicated rail ane power and frequency info\n\nand the following sampler groups are supported by --samplers:\n\n    all           tasks,battery,network,disk,interrupts,cpu_power,thermal,sfi,gpu_power,ane_power\n    default       tasks,battery,network,disk,interrupts,cpu_power,gpu_power,ane_power\n",
+      "stderr": ""
+    }
+  ],
+  "self_process_probe": {
+    "user_abstime": 1928627,
+    "system_abstime": 871374,
+    "package_idle_wakeups": 0,
+    "interrupt_wakeups": 9,
+    "pageins": 53,
+    "wired_bytes": 0,
+    "rss_bytes": 21348352,
+    "footprint_bytes": 12059776,
+    "start_abstime": 8122812365072,
+    "exit_abstime": 0,
+    "child_user_abstime": 3260515,
+    "child_system_abstime": 1056007,
+    "child_package_wakeups": 0,
+    "child_interrupt_wakeups": 1,
+    "child_pageins": 10,
+    "child_elapsed_abstime": 3991286,
+    "disk_read_bytes": 757760,
+    "disk_written_bytes": 4096,
+    "mach_timebase": {
+      "numer": 125,
+      "denom": 3
+    },
+    "cpu_seconds": 0.11666670833333333,
+    "available": true,
+    "source": "proc_pid_rusage RUSAGE_INFO_V2",
+    "pid": 12760
+  },
+  "system_thermal": {
+    "available": true,
+    "low_power_mode": false,
+    "physical_temperature_celsius": null,
+    "scope": "system",
+    "thermal_state": "nominal"
+  },
+  "powermetrics_sampling": "not attempted; privileges must be arranged explicitly; no sudo",
+  "contention": "unknown until process inventory succeeds; use smoke only if unknown",
+  "metric_scope": {
+    "libproc": "single process; children separate",
+    "vm_stat": "whole system",
+    "thermal": "system pressure state, not physical temperature"
+  }
+}

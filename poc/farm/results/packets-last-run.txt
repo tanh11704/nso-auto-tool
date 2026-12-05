@@ -1,0 +1,13 @@
+PASS bv.s patched in memory before HTTP/DNS, original JAR unchanged
+PASS login/select/buff/revive/activate descriptors resolve against real PC classes
+PASS real learned skill model includes 67/72 and revive, excludes attack
+PASS actual bK login packets encode credentials/version, no bW password or RMS pass
+PASS actual character selection uses J(String) with exact character name
+PASS BUFFER clears legacy grinding; ALL_BUFF emits real select41/use74 for 10/67/72
+PASS revive emits real legacy target packet for dead party member
+PASS party/target and cast telemetry reflect real packet sends without claiming server effects
+PASS deactivate clears all active modes
+PASS buffer map/zone travel descriptors resolve and same-destination requests never grind
+PASS GRINDER activation enters real legacy w mode and deactivates cleanly
+PASS GRINDER retains explicit map 14 as legacy task destination for travel/reconnect
+TOTAL pass=12 fail=0

@@ -1,0 +1,1 @@
+{"ok":true,"cmd":"metrics","state":"READY","metrics":{"uptime_ms":7673,"frames":157,"heap_used":8321928,"heap_committed":17825792,"heap_max":2147483648,"nonheap_used":17098728,"threads_live":15,"threads_daemon":12,"threads_peak":17,"threads_game":1,"gc_count":4,"gc_time_ms":10,"process_cpu_ms":3005,"process_cpu_load":0.0,"fd_open":14,"rss_kb":-1,"net_attempts":5,"awt_windows":0}}

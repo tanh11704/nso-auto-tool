@@ -1,0 +1,8 @@
+{
+  "command": [
+    "vm_stat"
+  ],
+  "returncode": 0,
+  "stdout": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                                     4090.\nPages active:                                  80199.\nPages inactive:                                77455.\nPages speculative:                              1952.\nPages throttled:                                   0.\nPages wired down:                             103802.\nPages purgeable:                                   2.\n\"Translation faults\":                     4845526494.\nPages copy-on-write:                        85300440.\nPages zero filled:                        1052384969.\nPages reactivated:                        1577373185.\nPages purged:                               53171776.\nFile-backed pages:                             60180.\nAnonymous pages:                               99426.\nPages stored in compressor:                  1103067.\nPages occupied by compressor:                 220904.\nDecompressions:                           2233819657.\nCompressions:                             2393261107.\nPageins:                                   335984459.\nPageouts:                                    2136783.\nSwapins:                                    43781628.\nSwapouts:                                   48335381.\n",
+  "stderr": ""
+}

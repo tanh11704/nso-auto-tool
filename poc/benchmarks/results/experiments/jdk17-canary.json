@@ -1,0 +1,1 @@
+{"ok":true,"cmd":"canary","state":"READY","canary":{"event":"net.canary","gcf":"denied:ConnectionNotFoundException","dns":"denied:UnknownHostException","java_socket":"denied:SocketException:Operation not permitted","recorded":2,"expected_min_recorded":3}}

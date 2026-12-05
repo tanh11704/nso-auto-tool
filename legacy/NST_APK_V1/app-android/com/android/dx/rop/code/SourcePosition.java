@@ -1,0 +1,74 @@
+package com.android.dx.rop.code;
+
+import com.android.dx.rop.cst.CstString;
+import com.android.dx.util.Hex;
+
+/* JADX INFO: loaded from: /Users/tanh11704/Documents/Codex/2026-11-30/t-i-c-3-file-auto-2/work/input/android-wrapper.dex */
+public final class SourcePosition {
+    public static final SourcePosition NO_INFO = new SourcePosition(null, -1, -1);
+    private final int address;
+    private final int line;
+    private final CstString sourceFile;
+
+    public SourcePosition(CstString cstString, int i, int i2) {
+        if (i < -1) {
+            throw new IllegalArgumentException("address < -1");
+        }
+        if (i2 < -1) {
+            throw new IllegalArgumentException("line < -1");
+        }
+        this.sourceFile = cstString;
+        this.address = i;
+        this.line = i2;
+    }
+
+    public boolean equals(Object obj) {
+        if (!(obj instanceof SourcePosition)) {
+            return false;
+        }
+        if (this == obj) {
+            return true;
+        }
+        SourcePosition sourcePosition = (SourcePosition) obj;
+        return this.address == sourcePosition.address && sameLineAndFile(sourcePosition);
+    }
+
+    public int getLine() {
+        return this.line;
+    }
+
+    public int hashCode() {
+        return this.sourceFile.hashCode() + this.address + this.line;
+    }
+
+    public boolean sameLine(SourcePosition sourcePosition) {
+        return this.line == sourcePosition.line;
+    }
+
+    public boolean sameLineAndFile(SourcePosition sourcePosition) {
+        CstString cstString;
+        CstString cstString2;
+        return this.line == sourcePosition.line && ((cstString = this.sourceFile) == (cstString2 = sourcePosition.sourceFile) || (cstString != null && cstString.equals(cstString2)));
+    }
+
+    public String toString() {
+        StringBuffer stringBuffer = new StringBuffer(50);
+        CstString cstString = this.sourceFile;
+        if (cstString != null) {
+            stringBuffer.append(cstString.toHuman());
+            stringBuffer.append(":");
+        }
+        int i = this.line;
+        if (i >= 0) {
+            stringBuffer.append(i);
+        }
+        stringBuffer.append('@');
+        int i2 = this.address;
+        if (i2 < 0) {
+            stringBuffer.append("????");
+        } else {
+            stringBuffer.append(Hex.u2(i2));
+        }
+        return stringBuffer.toString();
+    }
+}

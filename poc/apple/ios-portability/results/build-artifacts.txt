@@ -1,0 +1,21 @@
+date: 2026-12-01T12:07:41Z
+xcode: Xcode 27.2 Build version 27B52 
+swift: swift-driver version: 1.168.6 Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)
+java: openjdk version "21.0.13" 2026-10-20 LTS
+j2objc: j2objc tanh11704-2026/12/01 (javac javac 21.0.13) (git 1671e9afb, tag 3.1)
+simulator: iPhone 18 Pro, iOS 27.2
+--- binary sizes (bytes, stripped=no)
+build/swift-macos/nso-core-selftest                  161552  platform=1
+build/swift-iossim/nso-core-selftest                 162816  platform=7
+build/swift-ios/nso-core-selftest                    177856  platform=2
+build/NSOCoreSelfTest.app/NSOCoreSelfTest            186064  platform=7
+build/j2objc-macos/nso-core-selftest               42200416  platform=1
+build/j2objc-iossim/nso-core-selftest              42305632  platform=7
+--- digests
+results/build-artifacts.txt          --- digests
+results/j2objc-iossim.txt            DIGEST fnv1a64=c6afa6c85af8105f lines=41
+results/j2objc-macos.txt             DIGEST fnv1a64=c6afa6c85af8105f lines=41
+results/java-macos.txt               DIGEST fnv1a64=c6afa6c85af8105f lines=41
+results/swift-iossim-app.txt         DIGEST fnv1a64=c6afa6c85af8105f lines=41
+results/swift-iossim.txt             DIGEST fnv1a64=c6afa6c85af8105f lines=41
+results/swift-macos.txt              DIGEST fnv1a64=c6afa6c85af8105f lines=41

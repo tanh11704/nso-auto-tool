@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+here=$(CDPATH= cd "$(dirname "$0")" && pwd -P)
+if [ ! -f "$here/build/nso-poc.jar" ]; then "$here/build.sh" >&2; fi
+exec java -Dnso.poc.home="$here" -cp "$here/build/nso-poc.jar:$here/../NSO-CLI/lib/MICRO_NST.jar" nso.farm.FarmDaemon "$@"

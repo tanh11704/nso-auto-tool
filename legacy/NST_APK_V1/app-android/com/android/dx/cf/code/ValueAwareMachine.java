@@ -1,0 +1,203 @@
+package com.android.dx.cf.code;
+
+import com.android.dx.rop.cst.CstType;
+import com.android.dx.rop.type.Prototype;
+import com.android.dx.rop.type.Type;
+import com.android.dx.rop.type.TypeBearer;
+import com.android.dx.util.Hex;
+
+/* JADX INFO: loaded from: /Users/tanh11704/Documents/Codex/2026-11-30/t-i-c-3-file-auto-2/work/input/android-wrapper.dex */
+public class ValueAwareMachine extends BaseMachine {
+    public ValueAwareMachine(Prototype prototype) {
+        super(prototype);
+    }
+
+    /* JADX WARN: Can't fix incorrect switch cases order, some code will duplicate */
+    /* JADX WARN: Code duplicated, block: B:21:0x0057  */
+    /* JADX WARN: Code duplicated, block: B:38:0x00da  */
+    /* JADX WARN: Code duplicated, block: B:39:0x00e2  */
+    /* JADX WARN: Code duplicated, block: B:40:0x00ea  */
+    /* JADX WARN: Code duplicated, block: B:41:0x00f4  */
+    @Override // com.android.dx.cf.code.Machine
+    public void run(Frame frame, int i, int i2) {
+        if (i2 == 0) {
+            clearResult();
+        } else if (i2 == 20) {
+            setResult((TypeBearer) getAuxCst());
+        } else if (i2 == 21) {
+            setResult(arg(0));
+        } else if (i2 != 171 && i2 != 172) {
+            switch (i2) {
+                case 0:
+                case 79:
+                    clearResult();
+                    break;
+                case 18:
+                    setResult((TypeBearer) getAuxCst());
+                    break;
+                case 46:
+                case 100:
+                case 104:
+                case 108:
+                case 112:
+                case 116:
+                case 120:
+                case ByteOps.ISHR /* 122 */:
+                case 124:
+                case 126:
+                case 128:
+                case 130:
+                    setResult(getAuxType());
+                    break;
+                case 54:
+                    setResult(arg(0));
+                    break;
+                default:
+                    switch (i2) {
+                        case 87:
+                        case 88:
+                            clearResult();
+                            break;
+                        case 89:
+                        case 90:
+                        case 91:
+                        case 92:
+                        case 93:
+                        case 94:
+                        case 95:
+                            clearResult();
+                            for (int auxInt = getAuxInt(); auxInt != 0; auxInt >>= 4) {
+                                addResult(arg((auxInt & 15) - 1));
+                            }
+                            break;
+                        case 96:
+                            setResult(getAuxType());
+                            break;
+                        default:
+                            switch (i2) {
+                                case 132:
+                                case 133:
+                                case 134:
+                                case 135:
+                                case 136:
+                                case 137:
+                                case 138:
+                                case 139:
+                                case 140:
+                                case 141:
+                                case 142:
+                                case 143:
+                                case 144:
+                                case 145:
+                                case 146:
+                                case 147:
+                                case 148:
+                                case 149:
+                                case 150:
+                                case 151:
+                                case 152:
+                                    setResult(getAuxType());
+                                    break;
+                                case 153:
+                                case 154:
+                                case 155:
+                                case 156:
+                                case 157:
+                                case 158:
+                                case 159:
+                                case 160:
+                                case 161:
+                                case 162:
+                                case 163:
+                                case 164:
+                                case 165:
+                                case 166:
+                                case 167:
+                                case 169:
+                                    clearResult();
+                                    break;
+                                case 168:
+                                    setResult(new ReturnAddress(getAuxTarget()));
+                                    break;
+                                default:
+                                    switch (i2) {
+                                        case 177:
+                                        case 179:
+                                        case 181:
+                                            clearResult();
+                                            break;
+                                        case 178:
+                                        case 180:
+                                        case 182:
+                                        case 184:
+                                        case 185:
+                                            Type type = ((TypeBearer) getAuxCst()).getType();
+                                            if (type == Type.VOID) {
+                                                clearResult();
+                                            } else {
+                                                setResult(type);
+                                            }
+                                            break;
+                                        case 183:
+                                            Type type2 = arg(0).getType();
+                                            if (type2.isUninitialized()) {
+                                                frame.makeInitialized(type2);
+                                            }
+                                            Type type3 = ((TypeBearer) getAuxCst()).getType();
+                                            if (type3 == Type.VOID) {
+                                                clearResult();
+                                            } else {
+                                                setResult(type3);
+                                            }
+                                            break;
+                                        default:
+                                            switch (i2) {
+                                                case 187:
+                                                    setResult(((CstType) getAuxCst()).getClassType().asUninitialized(i));
+                                                    break;
+                                                case 188:
+                                                case 192:
+                                                    setResult(((CstType) getAuxCst()).getClassType());
+                                                    break;
+                                                case 189:
+                                                    setResult(((CstType) getAuxCst()).getClassType().getArrayType());
+                                                    break;
+                                                case 190:
+                                                    setResult(getAuxType());
+                                                    break;
+                                                case 191:
+                                                case 194:
+                                                case 195:
+                                                    clearResult();
+                                                    break;
+                                                case 193:
+                                                    setResult(Type.INT);
+                                                    break;
+                                                default:
+                                                    switch (i2) {
+                                                        case 197:
+                                                            setResult(((CstType) getAuxCst()).getClassType());
+                                                            break;
+                                                        case 198:
+                                                        case 199:
+                                                            clearResult();
+                                                            break;
+                                                        default:
+                                                            throw new RuntimeException("shouldn't happen: " + Hex.u1(i2));
+                                                    }
+                                                    break;
+                                            }
+                                            break;
+                                    }
+                                    break;
+                            }
+                            break;
+                    }
+                    break;
+            }
+        } else {
+            clearResult();
+        }
+        storeResults(frame);
+    }
+}

@@ -1,0 +1,12 @@
+{
+  "required_docs": 12,
+  "links_or_structure_errors": [],
+  "v2_runs": 18,
+  "all_correct": true,
+  "source_drift_since_snapshot": [],
+  "tests_passed": 5,
+  "startup_jfr_valid": true,
+  "jcmd_attach_selftest": "unavailable: attach handshake",
+  "ios_validation": "macOS SDK typecheck only",
+  "energy_claim_valid": false
+}

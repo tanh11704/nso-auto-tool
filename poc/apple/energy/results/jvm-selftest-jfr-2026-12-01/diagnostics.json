@@ -1,0 +1,12 @@
+[
+  {
+    "command": [
+      "jcmd",
+      "12803",
+      "help"
+    ],
+    "returncode": 1,
+    "stdout": "12803:\n",
+    "stderr": "com.sun.tools.attach.AttachNotSupportedException: pid: 12803, state is not ready to participate in attach handshake!\n\tat jdk.attach/sun.tools.attach.VirtualMachineImpl.checkCatchesAndSendQuitTo(Native Method)\n\tat jdk.attach/sun.tools.attach.VirtualMachineImpl.<init>(VirtualMachineImpl.java:93)\n\tat jdk.attach/sun.tools.attach.AttachProviderImpl.attachVirtualMachine(AttachProviderImpl.java:58)\n\tat jdk.attach/com.sun.tools.attach.VirtualMachine.attach(VirtualMachine.java:207)\n\tat jdk.jcmd/sun.tools.jcmd.JCmd.executeCommandForPid(JCmd.java:113)\n\tat jdk.jcmd/sun.tools.jcmd.JCmd.main(JCmd.java:97)\n"
+  }
+]

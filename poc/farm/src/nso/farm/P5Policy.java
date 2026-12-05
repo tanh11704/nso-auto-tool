@@ -1,0 +1,102 @@
+package nso.farm;
+
+import java.nio.file.*;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.time.*;
+import java.util.*;
+import nso.poc.common.Json;
+import nso.poc.launcher.NsoPoc;
+
+/** One reviewed direct endpoint/slot and a bounded P5 window. Preparing never approves it. */
+public final class P5Policy {
+    private final Map<String,Object> data;
+    private P5Policy(Map<String,Object> data) { this.data=Data.copy(data); validate(); }
+    public static String hash(Map<String,Object> profile)throws Exception {
+        return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(Json.write(profile).getBytes(StandardCharsets.UTF_8)));
+    }
+    public static P5Policy read(Path file)throws Exception { return new P5Policy(Data.object(Files.readString(file))); }
+    public static P5Policy prepare(String slot,Map<String,Object> profile,Map<String,Object> server)throws Exception {
+        Profiles.id(slot);
+        if(!"shared".equals(Data.section(profile,"network").get("group")))throw new IllegalArgumentException("P5_DIRECT_ONLY");
+        String host=Data.str(server,"host");ipv4(host); // first P5 supports a verified literal IP, with no DNS
+        Map<String,Object> p=new LinkedHashMap<>();p.put("schemaVersion",1);p.put("slot",slot);p.put("server",server.get("name"));
+        p.put("host",host);p.put("ip",host);p.put("port",server.get("port"));p.put("serverIndex",server.get("index"));
+        p.put("profileSha256",hash(profile));p.put("gameSha256",NsoPoc.PINNED.get("game.jar"));
+        p.put("profileApprovalRequired",false); // profile hash remains audit evidence, not a repeated approval gate
+        p.put("transport","DIRECT");p.put("approved",false);p.put("maxSeconds",3600);p.put("expiresAt","");
+        return new P5Policy(p);
+    }
+    private void validate() {
+        Data.integer(data,"schemaVersion",1,1);Profiles.id(Data.str(data,"slot"));
+        if(!"DIRECT".equals(Data.str(data,"transport")))throw new IllegalArgumentException("P5_DIRECT_ONLY");
+        if(!Data.str(data,"host").matches("[a-zA-Z0-9.-]{1,253}"))throw new IllegalArgumentException("INVALID_HOST");
+        ipv4(Data.str(data,"ip"));Data.integer(data,"port",1,65535);Data.integer(data,"serverIndex",0,127);
+        int maxSeconds=Data.integer(data,"maxSeconds",1,3900);Data.bool(data,"approved");Data.str(data,"expiresAt");
+        if(maxSeconds>3600) {
+            int run=Data.integer(data,"testDurationSeconds",1,3600),setup=Data.integer(data,"setupGraceSeconds",0,300);
+            if(maxSeconds!=run+setup)throw new IllegalArgumentException("INVALID_P5_WINDOW");
+        }
+        if(data.containsKey("targetMap"))Data.integer(data,"targetMap",0,255);
+        if(data.containsKey("profileApprovalRequired"))Data.bool(data,"profileApprovalRequired");
+        for(String key:List.of("profileSha256","gameSha256"))if(!Data.str(data,key).matches("[a-f0-9]{64}"))throw new IllegalArgumentException("INVALID_HASH");
+        if(Data.bool(data,"approved")) {
+            Instant expiry=Instant.parse(Data.str(data,"expiresAt")),approved=Instant.parse(Data.str(data,"approvedAt"));
+            if(expiry.isAfter(approved.plusSeconds(maxSeconds))||!expiry.isAfter(approved))throw new IllegalArgumentException("INVALID_P5_WINDOW");
+        }
+    }
+    public void requireApproved() {
+        if(!NsoPoc.PINNED.get("game.jar").equals(Data.str(data,"gameSha256")))throw new IllegalStateException("ARTIFACT_PIN_MISMATCH");
+        if(!host().equals(ip()))throw new IllegalStateException("P5_LITERAL_ENDPOINT_REQUIRED");
+        if(!Data.bool(data,"approved"))throw new IllegalStateException("P5_NETWORK_APPROVAL_REQUIRED");
+        if(!Instant.now().isBefore(deadline()))throw new IllegalStateException("P5_WINDOW_EXPIRED");
+        if(Instant.now().isBefore(Instant.parse(Data.str(data,"approvedAt")).minusSeconds(5)))throw new IllegalStateException("INVALID_P5_WINDOW");
+    }
+    public void checkProfile(Map<String,Object> profile)throws Exception {
+        requireApproved();
+        if(!slot().equals(profile.get("slot")))throw new IllegalStateException("P5_SINGLE_SLOT_ONLY");
+        if(profileApprovalRequired()&&!Data.str(data,"profileSha256").equals(hash(profile)))throw new IllegalStateException("P5_PROFILE_CHANGED");
+        if(!"shared".equals(Data.section(profile,"network").get("group")))throw new IllegalStateException("P5_DIRECT_ONLY");
+        if(!Objects.toString(Data.section(profile,"party").get("leaderSlot"),"").isEmpty())throw new IllegalStateException("P5_SINGLE_SLOT_ONLY");
+        List<?> catalog=(List<?>)Data.parse(new String(P5Policy.class.getResourceAsStream("/farm/servers.json").readAllBytes(),StandardCharsets.UTF_8));
+        boolean matches=false;
+        for(Object item:catalog) {
+            var server=Data.map(item);
+            if(Data.section(profile,"account").get("server").equals(server.get("name"))&&data.get("server").equals(server.get("name"))
+                &&host().equals(server.get("host"))&&port()==Data.integer(server,"port",1,65535)
+                &&Data.integer(data,"serverIndex",0,127)==Data.integer(server,"index",0,127))matches=true;
+        }
+        if(!matches)throw new IllegalStateException("PINNED_SERVER_CHANGED");
+        LegacyBridge.validateActivation(profile);
+    }
+    public P5Policy approveNow() {
+        var approved=Data.copy(data);Instant now=Instant.now();approved.put("approved",true);approved.put("approvedAt",now.toString());
+        approved.put("expiresAt",now.plusSeconds(Data.integer(data,"maxSeconds",1,3900)).toString());return new P5Policy(approved);
+    }
+    public void save(Path file)throws Exception { Data.save(file,Json.write(data)); }
+    public Map<String,Object> data(){return Data.copy(data);}
+    public String slot(){return Data.str(data,"slot");}public String host(){return Data.str(data,"host");}public String ip(){return Data.str(data,"ip");}
+    public int port(){return Data.integer(data,"port",1,65535);}public Instant deadline(){return Instant.parse(Data.str(data,"expiresAt"));}
+    public int targetMap(){return data.containsKey("targetMap")?Data.integer(data,"targetMap",0,255):-1;}
+    public boolean profileApprovalRequired(){return !data.containsKey("profileApprovalRequired")||Data.bool(data,"profileApprovalRequired");}
+    public String osSandbox() {
+        return """
+            (version 1)
+            (allow default)
+            (deny network-outbound)
+            (deny network-inbound)
+            (deny network-bind)
+            (allow network-outbound (regex #"^/private/tmp/nso-poc/") (regex #"^/tmp/nso-poc/"))
+            (allow network-bind (regex #"^/private/tmp/nso-poc/") (regex #"^/tmp/nso-poc/"))
+            (allow network-inbound (regex #"^/private/tmp/nso-poc/") (regex #"^/tmp/nso-poc/"))
+            """;
+    }
+    public static byte[] ipv4(String ip) {
+        String[] parts=ip.split("\\.",-1);if(parts.length!=4)throw new IllegalArgumentException("LITERAL_IPV4_REQUIRED");
+        byte[] result=new byte[4];for(int n=0;n<4;n++) {
+            if(!parts[n].matches("0|[1-9][0-9]{0,2}"))throw new IllegalArgumentException("LITERAL_IPV4_REQUIRED");
+            int value=Integer.parseInt(parts[n]);if(value>255)throw new IllegalArgumentException("LITERAL_IPV4_REQUIRED");result[n]=(byte)value;
+        }
+        return result;
+    }
+}

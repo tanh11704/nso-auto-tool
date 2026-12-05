@@ -1,0 +1,464 @@
+[
+  {
+    "path": "legacy/NST_APK_V1/game/p.java",
+    "line": 28,
+    "field": "$s_fKsBMi",
+    "label": "Auto nhận đồ",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_APK_V1/game/n.java",
+    "line": 945,
+    "field": "$s_pd4053",
+    "label": "Item Nhặt",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_APK_V1/game/n.java",
+    "line": 949,
+    "field": "$s_9uZllY",
+    "label": "KC Nhặt: ",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_APK_V1/game/n.java",
+    "line": 950,
+    "field": "$s_AJXOUO",
+    "label": "KC Nhặt",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_APK_V1/game/n.java",
+    "line": 951,
+    "field": "$s_a9nL1V",
+    "label": "KC Đánh: ",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_APK_V1/game/n.java",
+    "line": 952,
+    "field": "$s_zI4Beg",
+    "label": "KC Đánh",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_APK_V1/game/n.java",
+    "line": 967,
+    "field": "$s_WGiY50",
+    "label": "Auto nhóm",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_APK_V1/game/n.java",
+    "line": 968,
+    "field": "$s_pbGTVN",
+    "label": "Auto buff",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_APK_V1/game/n.java",
+    "line": 982,
+    "field": "$s_9m1Hm7",
+    "label": "Bán ở trường/làng",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_APK_V1/game/n.java",
+    "line": 1022,
+    "field": "$s_XTvngW",
+    "label": "Auto level 10",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_APK_V1/game/n.java",
+    "line": 1023,
+    "field": "$s_Ygk8Ma",
+    "label": "Auto level 20",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_APK_V1/game/n.java",
+    "line": 1024,
+    "field": "$s_uwFa6d",
+    "label": "Auto nv 49",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_APK_V1/game/n.java",
+    "line": 1025,
+    "field": "$s_GvdRrN",
+    "label": "Auto nv 53",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_APK_V1/game/n.java",
+    "line": 1026,
+    "field": "$s_jzwMfP",
+    "label": "Auto nv 55",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_APK_V1/game/B.case.java",
+    "line": 1771,
+    "field": "$s_2Fk7H3",
+    "label": "Đang Auto buff — tắt buff trước rồi bật Tàn sát",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_APK_V1/game/B.case.java",
+    "line": 1792,
+    "field": "$s_zFG9LA",
+    "label": "Auto buff: Trưởng nhóm",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_APK_V1/game/B.case.java",
+    "line": 1793,
+    "field": "$s_fcKf0C",
+    "label": "Auto buff: ",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_APK_V1/game/B.case.java",
+    "line": 1801,
+    "field": "$s_ueCnr2",
+    "label": "Đã tắt Auto buff",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_APK_V1/game/B.case.java",
+    "line": 1803,
+    "field": "$s_nHEdcD",
+    "label": "Tắt Auto - tắt luôn Auto buff",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_APK_V1/game/B.case.java",
+    "line": 1988,
+    "field": "$s_hfZ63d",
+    "label": "- Auto săn boss",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_APK_V1/game/B.case.java",
+    "line": 1989,
+    "field": "$s_pZiFlt",
+    "label": "- Auto săn tinh anh, thủ lĩnh",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_PC_V1/game/p.java",
+    "line": 28,
+    "field": "$s_fKsBMi",
+    "label": "Auto nhận đồ",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_PC_V1/game/n.java",
+    "line": 278,
+    "field": "$s_pd4053",
+    "label": "Item Nhặt",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_PC_V1/game/n.java",
+    "line": 282,
+    "field": "$s_9uZllY",
+    "label": "KC Nhặt: ",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_PC_V1/game/n.java",
+    "line": 283,
+    "field": "$s_AJXOUO",
+    "label": "KC Nhặt",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_PC_V1/game/n.java",
+    "line": 284,
+    "field": "$s_a9nL1V",
+    "label": "KC Đánh: ",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_PC_V1/game/n.java",
+    "line": 285,
+    "field": "$s_zI4Beg",
+    "label": "KC Đánh",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_PC_V1/game/n.java",
+    "line": 300,
+    "field": "$s_WGiY50",
+    "label": "Auto nhóm",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_PC_V1/game/n.java",
+    "line": 301,
+    "field": "$s_pbGTVN",
+    "label": "Auto buff",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_PC_V1/game/n.java",
+    "line": 315,
+    "field": "$s_9m1Hm7",
+    "label": "Bán ở trường/làng",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_PC_V1/game/n.java",
+    "line": 358,
+    "field": "$s_jNdviL",
+    "label": "Auto level 10",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_PC_V1/game/n.java",
+    "line": 359,
+    "field": "$s_oOePrG",
+    "label": "Auto level 20",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_PC_V1/game/n.java",
+    "line": 366,
+    "field": "$s_BpwuFs",
+    "label": "Auto nv 49",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_PC_V1/game/n.java",
+    "line": 367,
+    "field": "$s_ThZKEx",
+    "label": "Auto nv 53",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_PC_V1/game/n.java",
+    "line": 368,
+    "field": "$s_bRjduA",
+    "label": "Auto nv 55",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_PC_V1/game/B.case.java",
+    "line": 3360,
+    "field": "$s_2Fk7H3",
+    "label": "Đang Auto buff — tắt buff trước rồi bật Tàn sát",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_PC_V1/game/B.case.java",
+    "line": 3381,
+    "field": "$s_zFG9LA",
+    "label": "Auto buff: Trưởng nhóm",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_PC_V1/game/B.case.java",
+    "line": 3382,
+    "field": "$s_fcKf0C",
+    "label": "Auto buff: ",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_PC_V1/game/B.case.java",
+    "line": 3390,
+    "field": "$s_ueCnr2",
+    "label": "Đã tắt Auto buff",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_PC_V1/game/B.case.java",
+    "line": 3392,
+    "field": "$s_nHEdcD",
+    "label": "Tắt Auto - tắt luôn Auto buff",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_PC_V1/game/B.case.java",
+    "line": 3583,
+    "field": "$s_cH54gg",
+    "label": "- Auto săn boss",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_PC_V1/game/B.case.java",
+    "line": 3584,
+    "field": "$s_ADGpJ6",
+    "label": "- Auto săn tinh anh, thủ lĩnh",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_X1/game/p.java",
+    "line": 28,
+    "field": "$s_fKsBMi",
+    "label": "Auto nhận đồ",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_X1/game/i.java",
+    "line": 117,
+    "field": "$s_rYOWPS",
+    "label": "Đổi chữ",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_X1/game/n.java",
+    "line": 1024,
+    "field": "$s_pd4053",
+    "label": "Item Nhặt",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_X1/game/n.java",
+    "line": 1028,
+    "field": "$s_9uZllY",
+    "label": "KC Nhặt: ",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_X1/game/n.java",
+    "line": 1029,
+    "field": "$s_AJXOUO",
+    "label": "KC Nhặt",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_X1/game/n.java",
+    "line": 1030,
+    "field": "$s_a9nL1V",
+    "label": "KC Đánh: ",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_X1/game/n.java",
+    "line": 1031,
+    "field": "$s_zI4Beg",
+    "label": "KC Đánh",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_X1/game/n.java",
+    "line": 1046,
+    "field": "$s_WGiY50",
+    "label": "Auto nhóm",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_X1/game/n.java",
+    "line": 1047,
+    "field": "$s_pbGTVN",
+    "label": "Auto buff",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_X1/game/n.java",
+    "line": 1061,
+    "field": "$s_9m1Hm7",
+    "label": "Bán ở trường/làng",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_X1/game/n.java",
+    "line": 1104,
+    "field": "$s_jNdviL",
+    "label": "Auto level 10",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_X1/game/n.java",
+    "line": 1105,
+    "field": "$s_oOePrG",
+    "label": "Auto level 20",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_X1/game/n.java",
+    "line": 1112,
+    "field": "$s_BpwuFs",
+    "label": "Auto nv 49",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_X1/game/n.java",
+    "line": 1113,
+    "field": "$s_ThZKEx",
+    "label": "Auto nv 53",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_X1/game/n.java",
+    "line": 1114,
+    "field": "$s_bRjduA",
+    "label": "Auto nv 55",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_X1/game/B.case.java",
+    "line": 4012,
+    "field": "$s_ZzN8rg",
+    "label": "Đang Auto buff — tắt buff trước rồi bật Tàn sát",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_X1/game/B.case.java",
+    "line": 4033,
+    "field": "$s_OBO1sD",
+    "label": "Auto buff: Trưởng nhóm",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_X1/game/B.case.java",
+    "line": 4034,
+    "field": "$s_yzZ9w9",
+    "label": "Auto buff: ",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_X1/game/B.case.java",
+    "line": 4042,
+    "field": "$s_RJttW8",
+    "label": "Đã tắt Auto buff",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_X1/game/B.case.java",
+    "line": 4044,
+    "field": "$s_wClNhI",
+    "label": "Tắt Auto - tắt luôn Auto buff",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_X1/game/B.case.java",
+    "line": 4107,
+    "field": "$s_hLmal5",
+    "label": "Tắt auto đổi chữ, đã đổi ",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_X1/game/B.case.java",
+    "line": 4110,
+    "field": "$s_WNdbcH",
+    "label": "Bật auto đổi chữ",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_X1/game/B.case.java",
+    "line": 4231,
+    "field": "$s_hfZ63d",
+    "label": "- Auto săn boss",
+    "checksum_verified": true
+  },
+  {
+    "path": "legacy/NST_X1/game/B.case.java",
+    "line": 4232,
+    "field": "$s_pZiFlt",
+    "label": "- Auto săn tinh anh, thủ lĩnh",
+    "checksum_verified": true
+  }
+]

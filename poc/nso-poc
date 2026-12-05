@@ -1,0 +1,5 @@
+#!/bin/sh
+# NSO PoC launcher (offline, one local test runtime). See poc/README.md.
+set -eu
+here=$(CDPATH= cd "$(dirname "$0")" && pwd -P)
+exec java -Dnso.poc.home="$here" -cp "$here/build/nso-poc.jar:$here/../NSO-CLI/lib/MICRO_NST.jar" nso.poc.launcher.NsoPoc "$@"

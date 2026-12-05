@@ -1,0 +1,412 @@
+package nso.farm;
+import java.nio.file.*;
+import java.util.*;
+import java.util.function.LongSupplier;
+import nso.poc.common.Json;
+/** Owns profiles, desired state and one isolated worker per running slot. Tick is serialized. */
+public final class SlotManager implements AutoCloseable {
+    public enum State {
+        EMPTY, CONFIGURED, STARTING, LOGGING_IN, IN_GAME, RUNNING, RECONNECTING, STOPPING, ERROR
+    }
+    public interface Factory {
+        Worker create(String id)throws Exception;
+    }
+    public interface StartPolicy { void check(Map<String,Object> profile)throws Exception; }
+    private final StartPolicy startPolicy;
+    private static final Set<String> TERMINAL=Set.of("BAD_PASSWORD","ACCOUNT_LOCKED","MAINTENANCE","PROXY_DOWN","ARTIFACT_PIN_MISMATCH","NETWORK_GATE_P5","CHARACTER_SELECTION_REQUIRED","CHARACTER_NOT_FOUND","NO_CHARACTER","LOGIN_REJECTED","MANUAL_VERIFICATION_REQUIRED","FAN_CLASS_REQUIRED","SKILL_NOT_LEARNED","RECONFIGURE_REQUIRED","CREDENTIALS_REQUIRED","PINNED_SERVER_CHANGED","LEGACY_FETCH_GUARD_REQUIRED","UNSUPPORTED_SETTING","UNSUPPORTED_COMBAT_SETTING","UNSUPPORTED_FOOD_SETTING","UNSUPPORTED_LOOT_FILTER","UNSUPPORTED_FAR_BUFF","UNSUPPORTED_MOB_FILTER","UNSUPPORTED_POINTS_SETTING","LEGACY_RECOVERY_CANNOT_BE_DISABLED","P5_WINDOW_EXPIRED","P5_PROFILE_CHANGED","P5_SINGLE_SLOT_ONLY","P5_DIRECT_ONLY","SECONDARY_ACCOUNT_CONFIRMATION_REQUIRED","SERVER_OWNERSHIP_UNVERIFIED");
+    public static final class Slot {
+        final String id;
+        Map<String,Object> profile,snapshot=Map.of();
+        Worker worker;
+        State state=State.CONFIGURED;
+        boolean desired,applied,watchdog,loginFinished;
+        long loginDeadline,observedAt;
+        Map<String,Object> homeAnchor=Map.of();
+        int retries;
+        long nextRetry,started;
+        String reason="",error="";
+        Boolean lastBuff;
+        Slot(String id,Map<String,Object> p){
+            this.id=id;
+            profile=p;
+        }
+    }
+    private final Path root;
+    private final Factory factory;
+    private final Secrets secrets;
+    private final boolean fake;
+    private final LongSupplier clock;
+    private final Map<String,Slot> slots=new TreeMap<>();
+    private final Map<String,Map<String,Object>> proxies=new TreeMap<>();
+    private final List<?> servers;
+    private final Set<String> serverNames=new HashSet<>();
+    private boolean closed;
+    public SlotManager(Path root,Factory factory,Secrets secrets,boolean fake,LongSupplier clock)throws Exception {
+        this(root,factory,secrets,fake,clock,profile->{if(!fake)throw new IllegalStateException("NETWORK_GATE_P5");});
+    }
+    SlotManager(Path root,Factory factory,Secrets secrets,boolean fake,LongSupplier clock,StartPolicy startPolicy)throws Exception {
+        this.startPolicy=startPolicy;
+        this.root=root;
+        this.factory=factory;
+        this.secrets=secrets;
+        this.fake=fake;
+        this.clock=clock;
+        Data.privateDir(root);
+        byte[] bytes=SlotManager.class.getResourceAsStream("/farm/servers.json").readAllBytes();
+        String pin=new String(SlotManager.class.getResourceAsStream("/farm/servers.sha256").readAllBytes()).trim();
+        if(!HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(bytes)).equals(pin))throw new IllegalStateException("SERVER_PIN_MISMATCH");
+        servers=(List<?>)Data.parse(new String(bytes,java.nio.charset.StandardCharsets.UTF_8));
+        for(Object s:servers)serverNames.add(Data.str(Data.map(s),"name"));
+        Path pool=root.resolve("proxies.json");
+        if(Files.exists(pool))for(var e:Data.object(Files.readString(pool)).entrySet())proxies.put(e.getKey(),validateProxy(e.getKey(),Data.map(e.getValue())));
+        Path dir=root.resolve("profiles");
+        Data.privateDir(dir);
+        try(var files=Files.list(dir)){
+            for(Path file:files.filter(f->f.toString().endsWith(".json")).toList()){
+                String id=file.getFileName().toString().replaceFirst("\\.json$","");
+                Profiles.id(id);
+                slots.put(id,new Slot(id,Data.object(Files.readString(file))));
+            }
+        }
+        for(Slot s:slots.values())s.profile=Profiles.validate(s.id,s.profile,profiles(),proxies,serverNames);
+    }
+    public synchronized List<?> servers(){
+        return servers;
+    }
+    private Map<String,Map<String,Object>> profiles(){
+        Map<String,Map<String,Object>> out=new TreeMap<>();
+        slots.forEach((id,s)->out.put(id,s.profile));
+        return out;
+    }
+    public synchronized Map<String,Object> profile(String id){
+        Profiles.id(id);
+        return Data.copy(slots.containsKey(id)?slots.get(id).profile:Profiles.defaults(id));
+    }
+    public synchronized Map<String,Object> save(String id,Map<String,Object> input)throws Exception {
+        ensureOpen();
+        var p=Profiles.validate(id,input,profiles(),proxies,serverNames);
+        Slot s=slots.get(id);
+        if(s==null&&slots.size()>=16)throw new IllegalArgumentException("SLOT_LIMIT_16");
+        if(s!=null&&s.desired){
+            startPolicy.check(p);
+            for(String k:List.of("account","network","party","role"))if(!Objects.equals(s.profile.get(k),p.get(k)))throw new IllegalArgumentException("STOP_BEFORE_CHANGING_"+k.toUpperCase(Locale.ROOT));
+        }
+        Data.save(root.resolve("profiles/"+id+".json"),Json.write(p));
+        if(s==null){
+            s=new Slot(id,p);
+            slots.put(id,s);
+        }else{
+            s.profile=p;
+            s.homeAnchor=Map.of();
+            s.applied=false;
+            s.watchdog=false;
+            s.lastBuff=null;
+        }
+        return Data.copy(p);
+    }
+    public synchronized void credentials(String id,char[] value)throws Exception {
+        Profiles.id(id);
+        try{
+            required(id);
+            secrets.put("slot-"+id,value);
+        }finally{
+            Arrays.fill(value,'\0');
+        }
+    }
+    public synchronized void start(String id)throws Exception {
+        ensureOpen();
+        start(id,new HashSet<>());
+    }
+    private void start(String id,Set<String> seen)throws Exception {
+        Slot s=required(id);
+        if(s.desired)return;
+        if(!seen.add(id))throw new IllegalArgumentException("LEADER_CYCLE");
+        startPolicy.check(s.profile);
+        String leader=Data.str(Data.section(s.profile,"party"),"leaderSlot");
+        if(!leader.isEmpty())start(leader,seen);
+        s.desired=true;
+        s.retries=0;
+        s.nextRetry=0;
+        s.error="";
+        s.reason="";
+        s.watchdog=false;
+        s.lastBuff=null;
+        s.homeAnchor=Map.of();
+        s.started=clock.getAsLong();
+        s.state=State.STARTING;
+    }
+    public synchronized void stop(String id)throws Exception {
+        Slot s=required(id);
+        s.desired=false;
+        s.state=State.STOPPING;
+        if(s.worker!=null){
+            s.worker.close();
+            if(s.worker.alive())throw new IllegalStateException("STOP_FAILED");
+            s.worker=null;
+        }
+        s.state=State.CONFIGURED;
+        s.snapshot=Map.of();
+        s.observedAt=0;
+        s.homeAnchor=Map.of();
+        s.reason="";
+        s.lastBuff=null;
+    }
+    public synchronized void delete(String id)throws Exception {
+        required(id);
+        for(Slot s:slots.values())if(id.equals(Data.section(s.profile,"party").get("leaderSlot")))throw new IllegalArgumentException("LEADER_SLOT_IN_USE");
+        for(Slot s:slots.values())if(id.equals(Data.section(s.profile,"buff").get("targetSlot")))throw new IllegalArgumentException("BUFF_TARGET_SLOT_IN_USE");
+        stop(id);
+        factory.create(id).purge();
+        secrets.delete("slot-"+id);
+        Files.deleteIfExists(root.resolve("profiles/"+id+".json"));
+        slots.remove(id);
+    }
+    private Slot required(String id){
+        Profiles.id(id);
+        Slot s=slots.get(id);
+        if(s==null)throw new IllegalArgumentException("SLOT_NOT_FOUND");
+        return s;
+    }
+    public synchronized void tick(){
+        if(closed)return;
+        for(Slot s:slots.values())if(s.desired)try{
+            advance(s);
+        }catch(Exception e){
+            fail(s,safeError(e));
+        }
+    }
+    private void advance(Slot s)throws Exception {
+        if(s.state==State.ERROR)return;
+        String leaderId=Data.str(Data.section(s.profile,"party"),"leaderSlot");
+        Slot leader=slots.get(leaderId);
+        if(s.worker==null){
+            if(clock.getAsLong()<s.nextRetry)return;
+            if(leader!=null&&!Boolean.TRUE.equals(leader.snapshot.get("inGame"))){
+                s.reason="WAITING_LEADER";
+                return;
+            }
+            if(!fake)startPolicy.check(s.profile);
+            s.state=State.STARTING;
+            s.worker=factory.create(s.id);
+            s.worker.start();
+            s.state=State.LOGGING_IN;
+            s.worker.request(Map.of("cmd","configure","profile",effectiveProfile(s)));
+            s.loginFinished=false;s.loginDeadline=clock.getAsLong()+60_000;
+            if(!fake) {
+                char[] password=secrets.read("slot-"+s.id);
+                try { s.worker.request(Map.of("cmd","login","username",Data.str(Data.section(s.profile,"account"),"username"),"password",new String(password))); }
+                finally { Arrays.fill(password,'\0'); }
+            }
+            s.applied=false;
+            s.lastBuff=null;
+        }
+        if(!s.worker.alive())throw new IllegalStateException("WORKER_EXITED");
+        if("BUFFER".equals(s.profile.get("role"))) {
+            Map<String,SharedTargets.Peer> peers=new TreeMap<>();
+            for(Slot peer:slots.values())peers.put(peer.id,new SharedTargets.Peer(peer.profile,peer.snapshot,peer.observedAt,peer.desired&&peer.worker!=null&&peer.worker.alive()));
+            var hint=SharedTargets.resolve(s.id,s.profile,peers,clock.getAsLong());
+            s.worker.request(Map.of("cmd","coordination","target",hint,"home",s.homeAnchor));
+        }
+        s.snapshot=Data.map(ProcessWorker.result(s.worker.snapshot()));
+        s.observedAt=clock.getAsLong();
+        if(s.snapshot.get("homeAnchor") instanceof Map<?,?> anchor&&!anchor.isEmpty())s.homeAnchor=Data.copy(Data.map(anchor));
+        if(s.snapshot.get("fatalError") instanceof String fatal&&TERMINAL.contains(fatal)){
+            fail(s,fatal);
+            return;
+        }
+        if(!Boolean.TRUE.equals(s.snapshot.get("inGame"))) {
+            String phase=Objects.toString(s.snapshot.get("loginPhase"),"");
+            if(!fake&&!s.loginFinished&&Set.of("CONNECTING","WAITING_CHARACTERS","WAITING_MAP").contains(phase)&&clock.getAsLong()<s.loginDeadline) {
+                s.state=State.LOGGING_IN;s.reason=phase;return;
+            }
+            throw new IllegalStateException(!fake&&!s.loginFinished?"LOGIN_TIMEOUT":"DISCONNECTED");
+        }
+        s.loginFinished=true;
+        s.state=State.IN_GAME;
+        s.error="";
+        if(Boolean.TRUE.equals(s.lastBuff)&&!Boolean.TRUE.equals(s.snapshot.get("buffActive")))s.watchdog=true;
+        Map<String,Object> leaderSnap=leader==null?null:leader.snapshot;
+        var decision=BuffPolicy.decide(s.profile,s.snapshot,leaderSnap,s.watchdog);
+        s.reason=decision.reason();
+        if(!s.applied||!Objects.equals(s.lastBuff,decision.buffActive())){
+            Map<String,Object> ack=Data.map(ProcessWorker.result(s.worker.request(Map.of("cmd","applyConfig","profile",effectiveProfile(s),"buffActive",decision.buffActive(),"targetName",decision.targetName()))));
+            s.applied=true;
+            s.lastBuff=decision.buffActive();
+            if(decision.buffActive()&&!Boolean.TRUE.equals(ack.get("buffActive"))){
+                s.watchdog=true;
+                s.lastBuff=false;
+                s.reason="BUFF_WATCHDOG_DISABLED";
+            }
+        }
+        s.state=State.RUNNING;
+    }
+    private Map<String,Object> effectiveProfile(Slot s) {
+        Map<String,Object> profile=Data.copy(s.profile),party=Data.section(profile,"party");
+        String leaderId=Data.str(party,"leaderSlot");Slot leader=slots.get(leaderId);
+        if(leader!=null&&Data.str(party,"leaderName").isBlank())party.put("leaderName",Objects.toString(leader.snapshot.get("characterName"),""));
+        return profile;
+    }
+    private void fail(Slot s,String error){
+        try{
+            if(s.worker!=null){
+                s.worker.close();
+                if(s.worker.alive()){
+                    s.desired=false;
+                    s.state=State.ERROR;
+                    s.error="STOP_FAILED";
+                    return;
+                }
+            }
+        }catch(Exception e){
+            s.desired=false;
+            s.state=State.ERROR;
+            s.error="STOP_FAILED";
+            return;
+        }
+        s.worker=null;
+        s.snapshot=Map.of();
+        s.applied=false;
+        s.lastBuff=null;
+        s.error=error;
+        if(TERMINAL.contains(error)||!Data.bool(Data.section(s.profile,"support"),"autoReconnect")||s.retries>=5){
+            s.desired=false;
+            s.state=State.ERROR;
+            return;
+        }
+        s.nextRetry=clock.getAsLong()+Math.min(60_000,1000L<<++s.retries);
+        s.state=State.RECONNECTING;
+    }
+    private static String safeError(Exception e){
+        String s=e.getMessage();
+        return s!=null&&s.matches("[A-Z][A-Z0-9_]{0,60}")?s:"WORKER_IO_ERROR";
+    }
+    public synchronized List<Object> statuses(){
+        List<Object> out=new ArrayList<>();
+        for(Slot s:slots.values()){
+            Map<String,Object> row=new LinkedHashMap<>();
+            row.put("id",s.id);
+            row.put("state",s.state.name());
+            row.put("desired",s.desired);
+            row.put("role",s.profile.get("role"));
+            row.put("server",Data.section(s.profile,"account").get("server"));
+            row.put("network",Data.section(s.profile,"network").get("group"));
+            row.put("reason",s.reason);
+            row.put("error",s.error);
+            row.put("retries",s.retries);
+            row.put("uptimeSeconds",s.desired?(clock.getAsLong()-s.started)/1000:0);
+            row.put("snapshot",s.snapshot);
+            out.add(row);
+        }
+        return out;
+    }
+    public synchronized Map<String,Object> prepareP5(String id)throws Exception {
+        return prepareP5(id,null);
+    }
+    public synchronized Map<String,Object> prepareP5(String id,P5Policy activePolicy)throws Exception {
+        Slot slot=required(id);if(slot.desired)throw new IllegalStateException("STOP_BEFORE_P5_REVIEW");Map<String,Object> selected=null;
+        String name=Data.str(Data.section(slot.profile,"account"),"server");
+        for(Object row:servers)if(name.equals(Data.str(Data.map(row),"name")))selected=Data.map(row);
+        List<String> blocking=new ArrayList<>();
+        try {LegacyBridge.validateActivation(slot.profile);}catch(IllegalArgumentException unsupported){blocking.add(unsupported.getMessage());}
+        boolean credentials=secrets.has("slot-"+id);if(!credentials)blocking.add("CREDENTIALS_REQUIRED");
+        boolean operatorVerified=P5Evidence.endpointVerified(root,selected),secondary=P5Evidence.secondaryAccount(root,slot.profile);
+        if(!Boolean.TRUE.equals(selected.get("verified"))&&!operatorVerified)blocking.add("SERVER_OWNERSHIP_UNVERIFIED");
+        String group=Data.str(Data.section(slot.profile,"network"),"group");
+        if(!group.equals("shared"))blocking.add("PROXY_GCF_NOT_READY");
+        Path policyFile=root.resolve("p5-allowlist/slot-"+id+".json"),sandboxFile=root.resolve("p5-allowlist/slot-"+id+".sb");
+        boolean prepared=false,approved=false;P5Policy policy=activePolicy;
+        // A diagnostic/preflight request must never revoke or renew a previously approved window.
+        if(policy==null&&Files.exists(policyFile)) {
+            P5Policy stored=P5Policy.read(policyFile);
+            if(Data.bool(stored.data(),"approved"))policy=stored;
+        }
+        try {
+            if(policy==null){policy=P5Policy.prepare(id,slot.profile,selected);policy.save(policyFile);}
+            Data.save(sandboxFile,policy.osSandbox());prepared=true;
+            try{policy.requireApproved();approved=true;policy.checkProfile(slot.profile);}
+            catch(IllegalArgumentException|IllegalStateException denied){if(!blocking.contains(denied.getMessage()))blocking.add(denied.getMessage());}
+        }
+        catch(IllegalArgumentException unsupported){blocking.add("P5_DIRECT_LITERAL_ENDPOINT_REQUIRED");}
+        if(!prepared)blocking.add("P5_NETWORK_APPROVAL_REQUIRED");
+        boolean secondaryRequired=!approved||policy.profileApprovalRequired();
+        if(secondaryRequired&&!secondary)blocking.add("SECONDARY_ACCOUNT_CONFIRMATION_REQUIRED");
+        Map<String,Object> result=new LinkedHashMap<>();result.put("schemaVersion",1);result.put("slot",id);
+        result.put("status",approved?(activePolicy!=null&&blocking.isEmpty()?"P5_READY":"NETWORK_APPROVED"):"AWAITING_P5_DECISION");
+        result.put("networkEnabled",activePolicy!=null&&approved&&blocking.isEmpty());result.put("networkApprovalActive",approved);
+        result.put("profileApprovalRequired",policy==null||policy.profileApprovalRequired());result.put("requestedTransport",group);
+        result.put("account",Map.of("username",Data.str(Data.section(slot.profile,"account"),"username"),
+            "characterName",Data.str(Data.section(slot.profile,"account"),"characterName"),"credentialsStored",credentials));
+        result.put("server",selected);result.put("endpointVerifiedByUser",operatorVerified);result.put("secondaryAccountConfirmed",secondary);
+        result.put("secondaryAccountConfirmationRequired",secondaryRequired);
+        result.put("role",slot.profile.get("role"));result.put("allowlistPrepared",prepared);
+        if(prepared){result.put("policyFile",policyFile.toString());result.put("sandboxFile",sandboxFile.toString());}
+        result.put("profileSha256",HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(Json.write(slot.profile).getBytes(java.nio.charset.StandardCharsets.UTF_8))));
+        result.put("networkPolicy",approved?"fixed-endpoint-relay; worker-INET-deny":"deny-all");
+        if(approved)result.put("expiresAt",policy.deadline().toString());
+        result.put("gameSha256",nso.poc.launcher.NsoPoc.PINNED.get("game.jar"));
+        result.put("blocking",blocking);result.put("firstRun",Map.of("maxSlots",1,"operatorSupervised",true,"durationMinutes",60));
+        result.put("review",List.of("Confirm exact server/host/port and a secondary test account","Install and locally validate OS + GCF allowlist before any live connection","Compare login, selected character, skill list and actual effects; keep audit and stop control"));
+        Path file=root.resolve("p5-review/slot-"+id+".json");result.put("reviewFile",file.toString());Data.save(file,Json.write(result));return result;
+    }
+    public synchronized Object skills(String id){
+        return required(id).snapshot.getOrDefault("skills",List.of());
+    }
+    public synchronized byte[] frame(String id)throws Exception {
+        Slot s=required(id);
+        if(s.worker==null)throw new IllegalArgumentException("FRAME_UNAVAILABLE");
+        return Base64.getDecoder().decode((String)ProcessWorker.result(s.worker.request(Map.of("cmd","frame"))));
+    }
+    public synchronized Map<String,Object> proxies(){
+        return Data.copy(new LinkedHashMap<>(proxies));
+    }
+    public synchronized void proxy(String id,Map<String,Object> input)throws Exception {
+        Map<String,Object> p=validateProxy(id,input);
+        long used=slots.values().stream().filter(s->id.equals(Data.section(s.profile,"network").get("group"))).count();
+        if(used>Data.integer(p,"maxSlots",1,64))throw new IllegalArgumentException("PROXY_CAPACITY");
+        for(Slot s:slots.values())if(s.desired&&id.equals(Data.section(s.profile,"network").get("group")))throw new IllegalArgumentException("PROXY_IN_USE");
+        var updated=new TreeMap<>(proxies);
+        updated.put(id,p);
+        Data.save(root.resolve("proxies.json"),Json.write(updated));
+        proxies.clear();
+        proxies.putAll(updated);
+    }
+    private Map<String,Object> validateProxy(String id,Map<String,Object> input){
+        if(!id.matches("proxy-[a-zA-Z0-9_-]{1,40}"))throw new IllegalArgumentException("INVALID_PROXY_ID");
+        Map<String,Object> p=Data.copy(input);
+        if(!Set.of("host","port","username","maxSlots").equals(p.keySet()))throw new IllegalArgumentException("INVALID_PROXY_FIELDS");
+        if(!Data.str(p,"host").matches("[a-zA-Z0-9.-]{1,253}"))throw new IllegalArgumentException("INVALID_PROXY_HOST");
+        Data.integer(p,"port",1,65535);
+        Data.str(p,"username");
+        Data.integer(p,"maxSlots",1,64);
+        return p;
+    }
+    public synchronized void proxyCredentials(String id,char[] secret)throws Exception {
+        if(!proxies.containsKey(id))throw new IllegalArgumentException("PROXY_NOT_FOUND");
+        secrets.put(id,secret);
+    }
+    public synchronized void deleteProxy(String id)throws Exception {
+        if(!proxies.containsKey(id))throw new IllegalArgumentException("PROXY_NOT_FOUND");
+        for(Slot s:slots.values())if(id.equals(Data.section(s.profile,"network").get("group")))throw new IllegalArgumentException("PROXY_IN_USE");
+        var updated=new TreeMap<>(proxies);
+        updated.remove(id);
+        secrets.delete(id);
+        Data.save(root.resolve("proxies.json"),Json.write(updated));
+        proxies.remove(id);
+    }
+    public synchronized void expireP5(String id)throws Exception {
+        Slot slot=required(id);stop(id);slot.state=State.ERROR;slot.error="P5_WINDOW_EXPIRED";
+    }
+    private void ensureOpen(){
+        if(closed)throw new IllegalStateException("DAEMON_CLOSED");
+    }
+    public synchronized void close()throws Exception {
+        closed=true;
+        Exception error=null;
+        for(String id:slots.keySet())try{
+            stop(id);
+        }catch(Exception e){
+            error=e;
+        }
+        if(error!=null)throw error;
+    }
+}

@@ -1,0 +1,154 @@
+package nso.farm;
+import java.util.*;
+public final class Profiles {
+    private Profiles() {
+    }
+    public static void id(String id) {
+        if(!id.matches("[0-9]{2,3}")) throw new IllegalArgumentException("INVALID_SLOT");
+    }
+    public static Map<String,Object> defaults(String id) {
+        id(id);
+        return Data.object("""
+        {"schemaVersion":1,"slot":"%s","role":"GRINDER",
+        "account":{"server":"Bokken","username":"","characterName":"","passwordRef":"keychain:nso/slot-%s"},
+        "network":{"group":"shared"},
+        "support":{"autoHp":{"enabled":true,"belowPercent":50},"autoMp":{"enabled":true,"belowPercent":20},"autoFood":{"enabled":false,"foodLevel":50},"useSupportSkill":false,"autoReconnect":true,"changeMapWhenNoBoss":false,"remap":false,"suicideWhenOutOfMp":false,"autoBuyFood":false,"antiPkAtMapEntry":false},
+        "combat":{"normal":true,"elite":true,"leader":true,"huntTatl":false,"followParty":false,"dodgePk":false,"usePill":false,"useClone":false,"autoHsl":false,"attackRange":200},
+        "loot":{"range":150,"filter":[]},
+        "party":{"autoParty":false,"role":"REQUEST","leaderName":"","leaderSlot":"","members":[]},
+        "buff":{"buff":true,"revive":true,"target":"BY_NAME","targetName":"","skills":"ALL_BUFF","farBuff":false,"farRevive":false,"mpReserve":30,"targetSlot":"","returnAfterBuff":false,"anchorMode":"ZONE_POLE","followTarget":false,"followZoneCount":30,"followMap":-1},
+        "points":{"autoPotential":false,"autoSkill":false}}
+        """.formatted(id,id));
+    }
+    private static void choice(Map<String,Object> m,String key,String... values) {
+        if(!Arrays.asList(values).contains(Data.str(m,key))) throw new IllegalArgumentException("INVALID_OPTION: "+key);
+    }
+    public static Map<String,Object> validate(String id,Map<String,Object> input,Map<String,Map<String,Object>> profiles,Map<String,Map<String,Object>> proxies,Set<String> servers) {
+        id(id);
+        Map<String,Object> p=Data.copy(input);
+        Data.section(p,"account").putIfAbsent("characterName","");
+        Data.section(p,"buff").putIfAbsent("targetSlot","");
+        Data.section(p,"buff").putIfAbsent("returnAfterBuff",false);
+        Data.section(p,"buff").putIfAbsent("anchorMode","ZONE_POLE");
+        Data.section(p,"buff").putIfAbsent("followTarget",false);
+        Data.section(p,"buff").putIfAbsent("followZoneCount",30);
+        Data.section(p,"buff").putIfAbsent("followMap",-1);
+        rejectSecrets(p);
+        // Reject unknown keys/types recursively: a misspelled setting must never be silently ignored.
+        shape(p,defaults(id),"");
+        Data.integer(p,"schemaVersion",1,1);
+        if(!id.equals(Data.str(p,"slot")))throw new IllegalArgumentException("SLOT_MISMATCH");
+        choice(p,"role","GRINDER","BUFFER");
+        Map<String,Object> account=Data.section(p,"account");
+        if(!servers.contains(Data.str(account,"server")))throw new IllegalArgumentException("UNKNOWN_SERVER");
+        if(!Data.str(account,"passwordRef").equals("keychain:nso/slot-"+id))throw new IllegalArgumentException("INVALID_PASSWORD_REF");
+        if(Data.str(account,"username").isBlank())throw new IllegalArgumentException("USERNAME_REQUIRED");
+        Map<String,Object> support=Data.section(p,"support");
+        for(String k:List.of("autoHp","autoMp"))Data.integer(Data.section(support,k),"belowPercent",1,100);
+        Data.integer(Data.section(support,"autoFood"),"foodLevel",1,130);
+        Data.integer(Data.section(p,"combat"),"attackRange",0,2000);
+        Data.integer(Data.section(p,"loot"),"range",0,2000);
+        for(Object item:(List<?>)Data.section(p,"loot").get("filter"))if(!(item instanceof String s)||!s.matches("[0-9]{1,5}"))throw new IllegalArgumentException("LOOT_ITEM_ID_REQUIRED");
+        Map<String,Object> party=Data.section(p,"party"),buff=Data.section(p,"buff");
+        choice(party,"role","INVITE","REQUEST");
+        choice(buff,"target","LEADER","BY_NAME");
+        choice(buff,"anchorMode","ZONE_POLE","START_POSITION");
+        Data.integer(buff,"mpReserve",0,100);
+        Data.integer(buff,"followZoneCount",1,128);
+        Data.integer(buff,"followMap",-1,255);
+        if(!"BUFFER".equals(p.get("role"))){buff.put("followTarget",false);buff.put("returnAfterBuff",false);buff.put("targetSlot","");}
+        Object skills=buff.get("skills");
+        if(!"ALL_BUFF".equals(skills)){
+            if(!(skills instanceof List<?> list)||list.isEmpty())throw new IllegalArgumentException("INVALID_SKILLS");
+            Set<Long> seen=new HashSet<>();
+            for(Object s:list){
+                if(!(s instanceof Long || s instanceof Integer)||((Number)s).longValue()<0||((Number)s).longValue()>32767||!seen.add(((Number)s).longValue()))throw new IllegalArgumentException("INVALID_SKILLS");
+            }
+        }
+        if(((List<?>)party.get("members")).size()>5)throw new IllegalArgumentException("PARTY_MEMBER_LIMIT");
+        for(Object member:(List<?>)party.get("members"))if(!(member instanceof String s)||s.isBlank())throw new IllegalArgumentException("INVALID_PARTY_MEMBER");
+        if("BUFFER".equals(p.get("role"))) {
+            // Combat selection is cleared before persistence and before every apply.
+            Map<String,Object> c=Data.section(p,"combat");
+            for(String k:List.of("normal","elite","leader","huntTatl"))c.put(k,false);
+            if(!Data.bool(buff,"buff")&&!Data.bool(buff,"revive"))throw new IllegalArgumentException("BUFF_OR_REVIVE_REQUIRED");
+            if("BY_NAME".equals(buff.get("target"))&&Data.str(buff,"targetName").isBlank())throw new IllegalArgumentException("BUFF_TARGET_NAME_REQUIRED");
+            if("LEADER".equals(buff.get("target"))&&Data.str(party,"leaderName").isBlank()&&Data.str(party,"leaderSlot").isBlank())throw new IllegalArgumentException("LEADER_REQUIRED");
+        }
+        if(Data.bool(party,"autoParty")&&"REQUEST".equals(party.get("role"))&&Data.str(party,"leaderName").isBlank()&&Data.str(party,"leaderSlot").isBlank())throw new IllegalArgumentException("LEADER_REQUIRED");
+        Map<String,Map<String,Object>> all=new LinkedHashMap<>(profiles);
+        all.put(id,p);
+        for(var entry:all.entrySet()) {
+            String target=Objects.toString(Data.section(entry.getValue(),"buff").get("targetSlot"),"");
+            if(target.isEmpty())continue;
+            Profiles.id(target);
+            if(target.equals(entry.getKey()))throw new IllegalArgumentException("BUFF_SELF_TARGET");
+            var destination=all.get(target);
+            if(destination==null)throw new IllegalArgumentException("BUFF_TARGET_SLOT_NOT_FOUND");
+            if(!Data.section(entry.getValue(),"account").get("server").equals(Data.section(destination,"account").get("server")))throw new IllegalArgumentException("BUFF_TARGET_SERVER_MISMATCH");
+            String expected=Data.str(Data.section(entry.getValue(),"buff"),"targetName");
+            String actual=Objects.toString(Data.section(destination,"account").get("characterName"),"");
+            if("BY_NAME".equals(Data.section(entry.getValue(),"buff").get("target"))&&!actual.isBlank()&&!expected.equals(actual))throw new IllegalArgumentException("BUFF_TARGET_NAME_MISMATCH");
+        }
+        for(String start:all.keySet()) {
+            Set<String> visited=new HashSet<>();
+            String cur=start;
+            while(!cur.isEmpty()){
+                if(!visited.add(cur))throw new IllegalArgumentException("LEADER_CYCLE");
+                Map<String,Object> cp=all.get(cur);
+                if(cp==null)throw new IllegalArgumentException("LEADER_SLOT_NOT_FOUND");
+                String next=Data.str(Data.section(cp,"party"),"leaderSlot");
+                if(!next.isEmpty()){
+                    id(next);
+                    Map<String,Object> leader=all.get(next);
+                    if(leader==null)throw new IllegalArgumentException("LEADER_SLOT_NOT_FOUND");
+                    if(!Data.str(Data.section(cp,"account"),"server").equals(Data.str(Data.section(leader,"account"),"server")))throw new IllegalArgumentException("LEADER_SERVER_MISMATCH");
+                }
+                cur=next;
+            }
+        }
+        String group=Data.str(Data.section(p,"network"),"group");
+        if(group.equals("auto")) {
+            String selected=null;
+            for(String candidate:new TreeSet<>(proxies.keySet())) {
+                long used=profiles.entrySet().stream().filter(e->!e.getKey().equals(id)&&candidate.equals(Data.section(e.getValue(),"network").get("group"))).count();
+                if(used<Data.integer(proxies.get(candidate),"maxSlots",1,64)){
+                    selected=candidate;
+                    break;
+                }
+            }
+            if(selected==null)throw new IllegalArgumentException("PROXY_CAPACITY");
+            group=selected;
+            Data.section(p,"network").put("group",group);
+        }
+        final String assignedGroup=group;
+        if(!group.equals("shared")){
+            Map<String,Object> proxy=proxies.get(group);
+            if(proxy==null)throw new IllegalArgumentException("PROXY_NOT_FOUND");
+            long count=all.values().stream().filter(v->assignedGroup.equals(Data.section(v,"network").get("group"))).count();
+            if(count>Data.integer(proxy,"maxSlots",1,64))throw new IllegalArgumentException("PROXY_CAPACITY");
+        }
+        return p;
+    }
+    private static void rejectSecrets(Object v){
+        if(v instanceof Map<?,?> m){
+            for(var e:m.entrySet()){
+                if(e.getKey().toString().toLowerCase(Locale.ROOT).matches(".*(password|secret|token).*" )&&!e.getKey().equals("passwordRef"))throw new IllegalArgumentException("SECRETS_NOT_ALLOWED_IN_PROFILE");
+                rejectSecrets(e.getValue());
+            }
+        }else if(v instanceof List<?> l)l.forEach(Profiles::rejectSecrets);
+    }
+    private static void shape(Map<String,Object> value,Map<String,Object> template,String path){
+        for(String k:value.keySet())if(!template.containsKey(k))throw new IllegalArgumentException("UNKNOWN_SETTING: "+path+k);
+        for(var e:template.entrySet()){
+            String k=e.getKey();
+            Object a=value.get(k),b=e.getValue();
+            if(path.equals("buff.")&&k.equals("skills")&&a instanceof List<?>)continue;
+            if(b instanceof Map<?,?>)shape(Data.map(a),Data.map(b),path+k+".");
+            else if(b instanceof Boolean)Data.bool(value,k);
+            else if(b instanceof Number)Data.integer(value,k,(path+k).equals("buff.followMap")?-1:0,Integer.MAX_VALUE);
+            else if(b instanceof String)Data.str(value,k);
+            else if(!(a instanceof List<?>))throw new IllegalArgumentException("LIST_REQUIRED: "+path+k);
+        }
+    }
+}

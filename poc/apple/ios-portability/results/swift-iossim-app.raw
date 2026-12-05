@@ -1,0 +1,44 @@
+RMS rms/poc-selftest.rs name=poc-selftest version=4 next=3 n=1 #1=626574612d73796e7468657469632d75706461746564 roundtrip=true
+RMS rms/vjfilterMode.rs name=vjfilterMode version=1 next=2 n=1 #1=02 roundtrip=true
+RMS rms/vjfilterModeSchema.rs name=vjfilterModeSchema version=1 next=2 n=1 #1=01 roundtrip=true
+RMS rms/vjindLanguage.rs name=vjindLanguage version=2 next=2 n=1 #1=00 roundtrip=true
+RMS rms/vjindServer.rs name=vjindServer version=1 next=2 n=1 #1=00 roundtrip=true
+RMS rms/vjrandom.rs name=vjrandom version=1 next=2 n=1 #1=353832333734353232373338 roundtrip=true
+RMSBAD 0 rejected: EOF: need 2 have 1
+RMSBAD 1 rejected: EOF: need 4 have 0
+RMSBAD 2 rejected: nextId<1
+FRAMES hex=0a001c000b4e696e6a61c490e1baa1692a000000024cb016eafffb0301fe071400140003006500000005fffe7fffffff0007ffffffff630004090909091e00060016ff9c7fff280015001358696e206368c3a06f20c08020e4b896e7958c
+MSG CHAR name=Ninja\u0110\u1ea1i level=42 exp=9876543210 hp=-5 flags=01fe07
+MSG INV n=3 101x5 -2x2147483647 7x-1
+MSG SKIP cmd=99 len=4
+MSG MAP id=22 x=-100 y=32767
+MSG TEXT Xin ch\u00e0o \u0000 \u4e16\u754c
+TRUNCATED rejected: EOF: need 21 have 18
+LIT 31e80a619d97e26169a97e7115663d44855cf202415ecd1555 -> \u0110ang t\u1ea3i d\u1eef li\u1ec7u
+LIT 808908649ffb1f73 -> socket
+LIT 0000 -> 
+LIT a7b31d659b97c3e3bf5578c551f062814a5ef61549 -> Ninja School Online
+LIT tampered -> ''
+FSM CREATED --pause--> REJECTED
+FSM CREATED --start--> STARTING
+FSM STARTING --ready--> READY
+FSM READY --pause--> REJECTED
+FSM READY --stop--> STOPPING
+FSM STOPPING --ready--> REJECTED
+FSM STOPPING --exited--> STOPPED
+FSM STOPPED --restart--> STARTING
+FSM STARTING --error--> FAILED
+FSM FAILED --restart--> STARTING
+FSM STARTING --ready--> READY
+FSM final=READY generation=3
+TIMER P@100 O@300 P@350 P@600 C@600 now=1000
+KV ids 1,2,1
+KV get 0102,03
+KV set true 070707 setMissing=false
+KV delete true again=false getDeleted=true
+KV idAfterDelete 3 count=2 isolation=1
+KV defensiveCopy 070707
+ARITH ovf=-2147483648 div=-3 mod=-1 ushr=15 shr=-4 lshr=15 byte=-56 char=65535 i2b=-1
+DIGEST fnv1a64=c6afa6c85af8105f lines=41
+WROTE /Users/tanh11704/Library/Developer/CoreSimulator/Devices/1508CB77-A39F-4230-A9F0-9A60F1FD8843/data/Containers/Data/Application/3F37FF00-D760-424E-BBDF-91E0924BB970/Documents/selftest.txt sandboxed=true
+local.nso.poc.coreselftest: 8281

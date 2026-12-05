@@ -1,0 +1,15 @@
+package androidx.viewpager2.adapter;
+
+import androidx.lifecycle.c;
+import androidx.lifecycle.d;
+import defpackage.Cj;
+
+/* JADX INFO: loaded from: /Users/tanh11704/Documents/Codex/2026-11-30/t-i-c-3-file-auto-2/work/input/android-wrapper.dex */
+class FragmentStateAdapter$5 implements d {
+    @Override // androidx.lifecycle.d
+    public final void d(Cj cj, c.b bVar) {
+        if (bVar == c.b.ON_DESTROY) {
+            throw null;
+        }
+    }
+}

@@ -1,0 +1,33 @@
+{
+  "NST_PC_V1": {
+    "method": "lexical top-level package/type declaration vs binary ZIP class names; not Java AST or runtime linkage",
+    "source_declarations": 192,
+    "binary_classes": 193,
+    "binary_without_top_level_source": [
+      "B$1"
+    ],
+    "source_without_binary": [],
+    "duplicate_source_declarations": {}
+  },
+  "NST_X1": {
+    "method": "lexical top-level package/type declaration vs binary ZIP class names; not Java AST or runtime linkage",
+    "source_declarations": 191,
+    "binary_classes": 193,
+    "binary_without_top_level_source": [
+      "B$1",
+      "B$2"
+    ],
+    "source_without_binary": [],
+    "duplicate_source_declarations": {}
+  },
+  "NST_APK_V1": {
+    "method": "lexical top-level package/type declaration vs binary ZIP class names; not Java AST or runtime linkage",
+    "source_declarations": 192,
+    "binary_classes": 193,
+    "binary_without_top_level_source": [
+      "B$1"
+    ],
+    "source_without_binary": [],
+    "duplicate_source_declarations": {}
+  }
+}
