@@ -330,7 +330,7 @@ public final class WorkerMain {
                 case "deactivate": return bridge.deactivate();
                 case "applyConfig": return bridge.apply(nso.farm.Data.section(command,"profile"));
                 case "snapshot": return bridge.snapshot();
-                case "coordination": return bridge.coordination(nso.farm.Data.section(command,"target"),nso.farm.Data.section(command,"home"));
+                case "coordination": return bridge.coordination(nso.farm.Data.section(command,"target"),nso.farm.Data.section(command,"home"),(java.util.List<?>)command.getOrDefault("targets",java.util.List.of()));
                 case "travel": return bridge.travel(nso.farm.Data.integer(command,"map",0,255));
                 case "zone": return bridge.changeZone(nso.farm.Data.integer(command,"zone",0,127));
                 case "setServers": return bridge.setServers((java.util.List<?>)command.get("servers"));

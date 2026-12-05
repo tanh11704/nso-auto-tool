@@ -29,6 +29,14 @@ public final class P5NetworkTests {
         var proxy=Data.copy(p);Data.section(proxy,"network").put("group","proxy-fixture");denied(()->approved.checkProfile(proxy));
         var leader=Data.copy(p);Data.section(leader,"party").put("leaderSlot","02");denied(()->approved.checkProfile(leader));
         ok("account/role edits reuse the window; other server, proxy and extra slot remain denied");
+        var pair=prepared.withSlots(List.of("01","02")).approveNow();var peerProfile=profile();peerProfile.put("slot","02");Data.section(peerProfile,"account").put("passwordRef","keychain:nso/slot-02");
+        pair.checkProfile(peerProfile);var pairBuffer=Data.copy(buffer);Data.section(pairBuffer,"buff").put("targetSlots",List.of("02"));pair.checkProfile(pairBuffer);
+        denied(()->approved.checkProfile(pairBuffer));
+        var thirdTarget=Data.copy(pairBuffer);Data.section(thirdTarget,"buff").put("targetSlots",List.of("02","03"));denied(()->pair.checkProfile(thirdTarget));
+        peerProfile.put("slot","03");denied(()->pair.checkProfile(peerProfile));denied(()->approved.withSlots(List.of("01","02")));
+        denied(()->prepared.withSlots(List.of("01","02","03")));denied(()->prepared.withSlots(List.of("02")));
+        check(pair.deadline().isBefore(java.time.Instant.now().plusSeconds(3601)),"paired policy extended window");
+        ok("explicit two-slot scope shares one endpoint/window, refuses third slot and cannot broaden an approved scope");
         for(String ip:List.of("127.1","127.0.0.01","localhost","127.0.0.1\"))","256.0.0.1"))try{P5Policy.ipv4(ip);throw new AssertionError("invalid IP accepted");}catch(IllegalArgumentException expected){}
         ok("sandbox address is a validated literal IPv4, no DNS or injected policy text");
         Data.privateDir(Path.of("/private/tmp/nso-poc"));Path root=Files.createTempDirectory(Path.of("/private/tmp/nso-poc"),"p5-local-");

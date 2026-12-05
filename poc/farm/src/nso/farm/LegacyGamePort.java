@@ -11,7 +11,9 @@ public final class LegacyGamePort implements LoginController.Port {
     private final FollowController returnNavigator=new FollowController();
     private final BuffVisitController visit=new BuffVisitController();
     private Map<String,Object> sharedTarget=Map.of();
+    private List<Map<String,Object>> sharedTargets=List.of();
     private String visitReason="DISABLED",anchorSource="";
+    private List<Object> stationSettings;
     private String followReason="DISABLED";
     private long followMoves,followZoneRequests,followSettlingUntil;
     private Map<String,Object> server;
@@ -35,11 +37,11 @@ public final class LegacyGamePort implements LoginController.Port {
         r.method("bK","G",void.class,int.class);r.method("bK","dp",void.class);r.method("bK","X",void.class,int.class);
         r.method("bB","t",int.class,int.class);r.method("B","e",boolean.class,int.class,int.class);
         r.field("aM","a",type("be"));r.field("aM","y",type("cu"));r.field("bt","n",String.class);
-        r.field("bj","a",type("bt"));r.field("bj","aH",long.class);r.field("bj","cm",boolean.class);
+        r.field("bj","a",type("bt"));r.field("bj","a",java.lang.reflect.Array.newInstance(type("bk"),0).getClass());r.field("bk","a",type("bs"));r.field("bk","E",int.class);r.field("bs","n",String.class);r.field("bj","aH",long.class);r.field("bj","cm",boolean.class);
         r.field("bg","a",String.class);r.field("B","G",long.class);
         type("ab").getConstructor(int.class);type("aa").getDeclaredConstructor(int.class);r.method("cF","r",boolean.class,int.class);
         r.method("aM","h",boolean.class,int.class,int.class);
-        r.method("bP","b",type("cD"),int.class);r.field("aM","co",byte.class);
+        r.method("bP","b",type("cD"),int.class);r.field("aM","co",int.class);
     }
     public void configureServer(Map<String,Object> selected)throws Exception {
         server=Data.copy(selected);
@@ -127,14 +129,34 @@ public final class LegacyGamePort implements LoginController.Port {
             out.add(new SkillScheduler.Skill(number("bt","B",byte.class,t)&255,number("bj","O",short.class,skill),
                 Objects.toString(r.get("bt","n",String.class,t),""),kind,number("bj","fk",int.class,skill),
                 number("bj","fi",int.class,skill),number("bj","dr",int.class,skill),number("bj","ds",int.class,skill),
-                (long)r.get("bj","aH",long.class,skill)));
+                (long)r.get("bj","aH",long.class,skill),effectDuration(skill)));
         }
         return out;
     }
+    /** Server option text identifies the duration; cooldown is never relabelled as duration. */
+    static int durationOption(String label,int value) {
+        String text=Normalizer.normalize(label,Normalizer.Form.NFD).replaceAll("\\p{M}+","").toLowerCase(Locale.ROOT).replace('đ','d');
+        if(value<=0||!(text.contains("thoi gian tac dung")||text.contains("thoi gian hieu luc")||text.contains("duy tri"))||!text.matches(".*#\\s*(giay|s)\\b.*"))return 0;
+        return (int)Math.min(Integer.MAX_VALUE,value*1000L);
+    }
+    private int effectDuration(Object skill)throws Exception {
+        int duration=0;
+        Object options=r.get("bj","a",java.lang.reflect.Array.newInstance(type("bk"),0).getClass(),skill);
+        if(options!=null)for(int i=0;i<java.lang.reflect.Array.getLength(options);i++) {
+            Object option=java.lang.reflect.Array.get(options,i);if(option==null)continue;
+            Object template=r.get("bk","a",type("bs"),option);if(template==null)continue;
+            int candidate=durationOption(Objects.toString(r.get("bs","n",String.class,template),""),number("bk","E",int.class,option));
+            if(candidate>0)duration=duration==0?candidate:Math.min(duration,candidate);
+        }
+        return duration;
+    }
     public List<Map<String,Object>> skillSnapshot()throws Exception {
         List<Map<String,Object>> out=new ArrayList<>();
-        for(var s:learnedSkills())out.add(Map.of("id",s.id(),"learnedId",s.learnedId(),"name",s.name(),"type",s.type(),
-            "mp",s.mp(),"cooldownMs",s.cooldownMs(),"rangeX",s.rangeX(),"rangeY",s.rangeY(),"eligible",true));
+        for(var s:learnedSkills()) {
+            var row=new LinkedHashMap<String,Object>(Map.of("id",s.id(),"learnedId",s.learnedId(),"name",s.name(),"type",s.type(),
+                "mp",s.mp(),"cooldownMs",s.cooldownMs(),"rangeX",s.rangeX(),"rangeY",s.rangeY(),"eligible",true));
+            row.put("effectDurationMs",s.effectDurationMs());out.add(row);
+        }
         return out;
     }
     public List<Object> visibleCharacters()throws Exception {return r.list(r.get("bP","R",type("cu"),null));}
@@ -146,23 +168,48 @@ public final class LegacyGamePort implements LoginController.Port {
         return Boolean.TRUE.equals(sharedTarget.get("available"))&&sharedTarget.get("observedAt") instanceof Number at&&now>=at.longValue()&&now-at.longValue()<=5000;
     }
     public void coordination(Map<String,Object> profile,Map<String,Object> hint,Map<String,Object> home) {
-        if(Boolean.TRUE.equals(hint.get("available"))) {
-            if(!Data.str(Data.section(profile,"account"),"server").equals(Data.str(hint,"server")))throw new IllegalArgumentException("BUFF_TARGET_SERVER_MISMATCH");
-            var buff=Data.section(profile,"buff");
-            String expected="BY_NAME".equals(buff.get("target"))?Data.str(buff,"targetName"):Data.str(Data.section(profile,"party"),"leaderName");
-            if(!expected.isBlank()&&!expected.equals(Data.str(hint,"name")))throw new IllegalArgumentException("BUFF_TARGET_NAME_MISMATCH");
-            Data.integer(hint,"map",0,255);Data.integer(hint,"zone",0,127);Data.integer(hint,"selfX",0,32767);Data.integer(hint,"selfY",0,32767);
-            Data.integer(hint,"characterId",0,Integer.MAX_VALUE);Data.integer(hint,"hp",0,Integer.MAX_VALUE);
+        coordination(profile,hint,home,List.of());
+    }
+    public void coordination(Map<String,Object> profile,Map<String,Object> hint,Map<String,Object> home,List<?> targets) {
+        List<Map<String,Object>> checked=new ArrayList<>();
+        Set<String> seen=new HashSet<>();
+        for(Object raw:targets) {
+            var row=Data.copy(Data.map(raw));String slot=Data.str(row,"sourceSlot");
+            if(!Profiles.targetSlots(profile).contains(slot)||!seen.add(slot))throw new IllegalArgumentException("BUFF_TARGET_SLOT_NOT_SELECTED");
+            validateHint(profile,row,true);checked.add(row);
         }
-        sharedTarget=Data.copy(hint);
+        sharedTargets=checked;visit.queue.hints(checked);
+        if(Profiles.targetSlots(profile).size()==1&&!Profiles.buffTrips(profile))sharedTarget=checked.stream()
+            .filter(row->Boolean.TRUE.equals(row.get("available"))&&!Boolean.FALSE.equals(row.get("assigned"))&&!Boolean.FALSE.equals(row.get("stable")))
+            .findFirst().orElse(Map.of("managed",true,"available",false));
+        else if(!Profiles.targetSlots(profile).isEmpty())sharedTarget=checked.stream()
+            .filter(row->Objects.equals(row.get("sourceSlot"),sharedTarget.get("sourceSlot"))&&Objects.toString(row.get("characterId"),"").equals(Objects.toString(sharedTarget.get("characterId"),""))
+                &&Boolean.TRUE.equals(row.get("available"))&&!Boolean.FALSE.equals(row.get("assigned"))&&!Boolean.FALSE.equals(row.get("stable")))
+            .findFirst().orElse(Map.of("managed",true,"available",false));
+        validateHint(profile,hint,!Profiles.targetSlots(profile).isEmpty());
+        if(Profiles.targetSlots(profile).isEmpty())sharedTarget=Data.copy(hint);
         if(visit.home()==null&&!home.isEmpty()) {
             visit.home(new FollowController.Target("home",Data.integer(home,"map",0,255),Data.integer(home,"zone",0,127),Data.integer(home,"x",0,32767),Data.integer(home,"y",0,32767)));
             anchorSource=Objects.toString(home.get("source"),"RESTORED");
         }
     }
+    private void validateHint(Map<String,Object> profile,Map<String,Object> hint,boolean selected) {
+        if(Boolean.TRUE.equals(hint.get("available"))) {
+            if(!Data.str(Data.section(profile,"account"),"server").equals(Data.str(hint,"server")))throw new IllegalArgumentException("BUFF_TARGET_SERVER_MISMATCH");
+            var buff=Data.section(profile,"buff");
+            String expected="BY_NAME".equals(buff.get("target"))?Data.str(buff,"targetName"):Data.str(Data.section(profile,"party"),"leaderName");
+            if(!selected&&!expected.isBlank()&&!expected.equals(Data.str(hint,"name")))throw new IllegalArgumentException("BUFF_TARGET_NAME_MISMATCH");
+            Data.integer(hint,"map",0,255);Data.integer(hint,"zone",0,127);Data.integer(hint,"selfX",0,32767);Data.integer(hint,"selfY",0,32767);
+            Data.integer(hint,"characterId",0,Integer.MAX_VALUE);Data.integer(hint,"hp",0,Integer.MAX_VALUE);
+            Data.str(hint,"name");
+            if(selected&&!Profiles.targetSlots(profile).contains(Data.str(hint,"sourceSlot")))throw new IllegalArgumentException("BUFF_TARGET_SLOT_NOT_SELECTED");
+        }
+    }
     private Object target(Map<String,Object> profile)throws Exception {
-        var buff=Data.section(profile,"buff");String name=Data.str(buff,"targetName");Integer leader=null;
-        if("LEADER".equals(buff.get("target"))) {
+        var buff=Data.section(profile,"buff");boolean selected=!Profiles.targetSlots(profile).isEmpty();
+        if(selected&&(!sharedFresh(System.currentTimeMillis())||!Profiles.targetSlots(profile).contains(sharedTarget.get("sourceSlot"))))return null;
+        String name=selected?Data.str(sharedTarget,"name"):Data.str(buff,"targetName");Integer leader=null;
+        if(!selected&&"LEADER".equals(buff.get("target"))) {
             List<Object> party=party();if(party.isEmpty())return null;
             leader=number("bg","E",int.class,party.get(0));
         }
@@ -181,6 +228,10 @@ public final class LegacyGamePort implements LoginController.Port {
         LegacyGuardAgent.require();
         if(!inGame())throw new IllegalStateException("NOT_IN_GAME");preflight();configureParty(profile);
         if("BUFFER".equals(profile.get("role"))) {
+            var cfg=Data.section(profile,"buff");
+            var settings=List.of(cfg.getOrDefault("returnAfterBuff",false),cfg.getOrDefault("anchorMode","ZONE_POLE"),cfg.getOrDefault("followMap",-1),Profiles.targetSlots(profile),cfg.get("skills"));
+            if(stationSettings!=null&&!stationSettings.equals(settings)){visit.reset();follower.reset();returnNavigator.reset();}
+            stationSettings=settings;
             Object job=r.get("aM","a",type("be"),character());
             if(job==null||number("be","E",int.class,job)!=6)throw new IllegalStateException("FAN_CLASS_REQUIRED");
             Object selection=Data.section(profile,"buff").get("skills");
@@ -252,6 +303,9 @@ public final class LegacyGamePort implements LoginController.Port {
         out.put("sharedTargetManaged",Boolean.TRUE.equals(sharedTarget.get("managed")));
         out.put("sharedTargetAvailable",sharedFresh(System.currentTimeMillis()));
         out.put("sharedTargetSlot",Objects.toString(sharedTarget.get("sourceSlot"),""));
+        out.put("remainingTargets",visit.queue.remaining());
+        out.put("buffTiming","CAST_ESTIMATE");
+        if(sharedFresh(System.currentTimeMillis())) {out.put("sharedTargetMap",sharedTarget.get("map"));out.put("sharedTargetZone",sharedTarget.get("zone"));}
         if(visit.home()!=null){var h=visit.home();out.put("homeAnchor",Map.of("map",h.map(),"zone",h.zone(),"x",h.x(),"y",h.y(),"source",anchorSource));}
         if(profile!=null&&inGame()) {
             Object self=character(),target=target(profile);
@@ -265,18 +319,19 @@ public final class LegacyGamePort implements LoginController.Port {
     }
     public Map<String,Object> tickFollow(Map<String,Object> profile,long now)throws Exception {
         var buff=Data.section(profile,"buff");
-        if("BUFFER".equals(profile.get("role"))&&Boolean.TRUE.equals(buff.get("returnAfterBuff")))return tickVisit(profile,now);
+        if("BUFFER".equals(profile.get("role"))&&Profiles.buffTrips(profile))return tickVisit(profile,now);
         if(!"BUFFER".equals(profile.get("role"))||!Boolean.TRUE.equals(buff.get("followTarget"))) {
             follower.reset();followReason="DISABLED";followSettlingUntil=0;return Map.of("reason",followReason);
         }
         LegacyGuardAgent.require();
-        if(r.get("B","c",type("c"),null)!=null){followReason="BUFF_WATCHDOG_DISABLED";return Map.of("reason",followReason);}
+        if(r.get("B","c",type("c"),null)!=null){deactivate();buffReason=followReason="BUFF_WATCHDOG_DISABLED";return Map.of("reason",followReason);}
         Object self=character(),seen=target(profile);
         if(self==null||!inGame()){followReason="WAITING_IN_GAME";return Map.of("reason",followReason);}
         Object job=r.get("aM","a",type("be"),self);
         if(job==null||number("be","E",int.class,job)!=6){followReason="FAN_CLASS_REQUIRED";return Map.of("reason",followReason);}
-        String name=Data.str(buff,"targetName");
-        if("LEADER".equals(buff.get("target"))) {
+        boolean managed=!Profiles.targetSlots(profile).isEmpty();
+        String name=managed?(sharedFresh(now)?Data.str(sharedTarget,"name"):""):Data.str(buff,"targetName");
+        if(!managed&&"LEADER".equals(buff.get("target"))) {
             var members=party();name=members.isEmpty()?Data.str(Data.section(profile,"party"),"leaderName"):
                 Objects.toString(r.get("bg","a",String.class,members.get(0)),"");
         }
@@ -286,7 +341,7 @@ public final class LegacyGamePort implements LoginController.Port {
         if(!"ALL_BUFF".equals(buff.get("skills"))) {selected=new HashSet<>();for(Object value:(List<?>)buff.get("skills"))selected.add(((Number)value).intValue());}
         boolean alive=seen!=null?number("aM","cz",int.class,seen)>0:sharedFresh(now)&&((Number)sharedTarget.get("hp")).intValue()>0;
         boolean member=false;
-        if(seen!=null)for(Object row:party())if(number("bg","E",int.class,row)==number("aM","cq",int.class,seen))member=true;
+        if(seen!=null||sharedFresh(now))for(Object row:party())if(number("bg","E",int.class,row)==(seen!=null?number("aM","cq",int.class,seen):((Number)sharedTarget.get("characterId")).intValue()))member=true;
         for(var skill:learnedSkills()) {
             if(selected!=null&&!selected.contains(skill.id()))continue;
             if((skill.type()==2&&Data.bool(buff,"buff")&&alive)||(skill.type()==4&&Data.bool(buff,"revive")&&!alive&&member)) {
@@ -319,10 +374,102 @@ public final class LegacyGamePort implements LoginController.Port {
         }
         return Map.of("reason",followReason);
     }
-    public boolean followSettled(long now){return now>=followSettlingUntil;}
+    private FollowController.Target sharedPosition(long now) {
+        if(!sharedFresh(now))return null;
+        return new FollowController.Target(Data.str(sharedTarget,"name"),((Number)sharedTarget.get("map")).intValue(),
+            ((Number)sharedTarget.get("zone")).intValue(),((Number)sharedTarget.get("selfX")).intValue(),((Number)sharedTarget.get("selfY")).intValue());
+    }
+    private List<SkillScheduler.Skill> visitSkills(long now)throws Exception {
+        List<SkillScheduler.Skill> out=new ArrayList<>();
+        for(var s:learnedSkills())out.add(visit.allowed(s.learnedId())&&(visit.queue.active().isEmpty()||visit.queue.due(visit.queue.active(),s,now))?s:
+            new SkillScheduler.Skill(s.id(),s.learnedId(),s.name(),s.type(),s.mp(),Integer.MAX_VALUE,s.rangeX(),s.rangeY(),now,s.effectDurationMs()));
+        return out;
+    }
+    /** Locate the same NPC template (13) used by the pinned aa zone-switch route. */
+    public FollowController.Target zonePole()throws Exception {
+        Object npc=r.invoke("bP","b",type("cD"),null,new Class<?>[]{int.class},13);
+        if(npc==null||number("aM","co",int.class,npc)==15)return null;
+        return new FollowController.Target("home",number("cF","W",short.class,null),number("cF","Y",byte.class,null),
+            number("aM","ck",int.class,npc),number("aM","cl",int.class,npc));
+    }
+    private Map<String,Object> tickVisit(Map<String,Object> profile,long now)throws Exception {
+        if(!bufferActive){followReason="WAITING_ACTIVATION";return Map.of("reason",followReason);}
+        LegacyGuardAgent.require();
+        if(r.get("B","c",type("c"),null)!=null){deactivate();buffReason=followReason="BUFF_WATCHDOG_DISABLED";return Map.of("reason",followReason);}
+        Object self=character(),job=self==null?null:r.get("aM","a",type("be"),self);
+        if(self==null||job==null||!inGame()||number("aM","cz",int.class,self)<=0){followReason="WAITING_IN_GAME";return Map.of("reason",followReason);}
+        var buff=Data.section(profile,"buff");
+        int map=number("cF","W",short.class,null),zone=number("cF","Y",byte.class,null),x=number("aM","ck",int.class,self),y=number("aM","cl",int.class,self);
+        boolean travelling=travelThread!=null&&travelThread.isAlive();
+        int homeMap=((Number)buff.getOrDefault("followMap",-1)).intValue();if(homeMap<0)homeMap=map;
+        var navigation=new FollowController.Context(true,true,travelling,map,zone,homeMap,x,y,"target",null,12,12,128);
+        if(visit.home()==null) {
+            if(map!=homeMap)return executeMovement(returnNavigator.known(navigation,new FollowController.Target("home",homeMap,zone,x,y),now),now);
+            if(travelling){followReason="FOLLOW_TRAVELLING";return Map.of("reason",followReason);}
+            var anchor="START_POSITION".equals(buff.get("anchorMode"))?new FollowController.Target("home",map,zone,x,y):zonePole();
+            if(anchor==null){visitReason=followReason="WAITING_ZONE_POLE";return Map.of("reason",followReason);}
+            visit.home(anchor);anchorSource=Objects.toString(buff.getOrDefault("anchorMode","ZONE_POLE"));
+        }
+        boolean multiple=!Profiles.targetSlots(profile).isEmpty();
+        String oldTarget=Objects.toString(sharedTarget.get("sourceSlot"),"");
+        if(multiple) {
+            List<Map<String,Object>> hints=new ArrayList<>();Set<Integer> members=new HashSet<>();
+            for(Object row:party())members.add(number("bg","E",int.class,row));
+            for(var hint:sharedTargets) {
+                var row=Data.copy(hint);
+                row.put("partyMember",row.get("characterId") instanceof Number id&&members.contains(id.intValue()));hints.add(row);
+            }
+            visit.queue.hints(hints);
+            if(visit.phase()!=BuffVisitController.Phase.RETURNING) {
+                var chosen=visit.queue.select(learnedSkills(),buff,map,zone,x,y,number("aM","cx",int.class,self),number("aM","cy",int.class,self),now,visit.phase()==BuffVisitController.Phase.OUTBOUND);
+                sharedTarget=chosen.isEmpty()?Map.of("managed",true,"available",false):chosen;
+                visit.target(Objects.toString(chosen.get("sourceSlot"),"")+":"+chosen.get("characterId"));
+                if(!oldTarget.equals(Objects.toString(sharedTarget.get("sourceSlot"),"")))follower.reset();
+            }
+        }
+        Object seen=target(profile);FollowController.Target destination=null;SkillScheduler.Target info=null;
+        if(seen!=null) {
+            int id=number("aM","cq",int.class,seen);boolean member=false;
+            for(Object row:party())if(number("bg","E",int.class,row)==id)member=true;
+            destination=new FollowController.Target((String)r.get("aM","s",String.class,seen),map,zone,number("aM","ck",int.class,seen),number("aM","cl",int.class,seen));
+            info=new SkillScheduler.Target(id,destination.name(),destination.x(),destination.y(),number("aM","cz",int.class,seen)>0,member);
+        }else if(Boolean.TRUE.equals(sharedTarget.get("managed"))&&sharedFresh(now)) {
+            destination=sharedPosition(now);int id=((Number)sharedTarget.get("characterId")).intValue();boolean member=false;
+            for(Object row:party())if(number("bg","E",int.class,row)==id)member=true;
+            info=new SkillScheduler.Target(id,destination.name(),destination.x(),destination.y(),((Number)sharedTarget.get("hp")).intValue()>0,member);
+        }
+        var context=new SkillScheduler.Context(true,number("be","E",int.class,job),number("aM","cz",int.class,self),
+            number("aM","cx",int.class,self),number("aM","cy",int.class,self),x,y,info);
+        var navigationSkills=visitSkills(now);
+        if(multiple&&visit.phase()==BuffVisitController.Phase.OUTBOUND)navigationSkills=navigationSkills.stream().map(s->s.cooldownMs()==Integer.MAX_VALUE?s:new SkillScheduler.Skill(s.id(),s.learnedId(),s.name(),s.type(),s.mp(),s.cooldownMs(),s.rangeX(),s.rangeY(),0,s.effectDurationMs())).toList();
+        var ready=scheduler.preview(navigationSkills,buff,context,now);
+        var home=visit.home();boolean atHome=map==home.map()&&zone==home.zone()&&Math.abs((long)x-home.x())<=12&&Math.abs((long)y-home.y())<=12;
+        var previousPhase=visit.phase();
+        visitReason=visit.update(atHome,destination!=null,ready.skill()!=null,travelling,now);
+        if(previousPhase!=visit.phase()){
+            follower.reset();returnNavigator.reset();
+            if(multiple&&visit.phase()==BuffVisitController.Phase.OUTBOUND)visit.queue.begin();
+            if(multiple&&visit.phase()==BuffVisitController.Phase.HOME)visit.queue.end();
+        }
+        boolean returning="BUFF_RETURNING".equals(visitReason)||visit.phase()==BuffVisitController.Phase.RETURNING;
+        if(returning) {
+            var action=returnNavigator.known(navigation,home,now);executeMovement(action,now);
+            followReason=visitReason;return Map.of("reason",followReason);
+        }
+        if(visit.phase()==BuffVisitController.Phase.HOME){followReason=visitReason;return Map.of("reason",followReason);}
+        // Shared coordinates guide movement. Only an actually visible matching character can be cast upon.
+        var selected=ready.skill();
+        var outbound=new FollowController.Context(true,true,travelling,map,zone,homeMap,x,y,"target",null,
+            selected==null?0:Math.max(0,selected.rangeX()),selected==null?0:Math.max(0,selected.rangeY()),128);
+        var action=follower.known(outbound,destination,now);executeMovement(action,now);
+        if(multiple&&"ZONE_REJECTED".equals(action.reason()))visit.queue.reject(now);
+        if(action.kind()==FollowController.Kind.WAIT&&"FOLLOW_IN_RANGE".equals(action.reason())&&seen==null)followReason="FOLLOW_WAITING_VISIBILITY";
+        return Map.of("reason",followReason);
+    }
+    public boolean followSettled(long now){return now>=followSettlingUntil&&(travelThread==null||!travelThread.isAlive());}
     public Map<String,Object> tickBuff(Map<String,Object> profile,long now)throws Exception {
         if(!bufferActive)return Map.of("reason",buffReason);
-        boolean station=Boolean.TRUE.equals(Data.section(profile,"buff").get("returnAfterBuff"));
+        boolean station=Profiles.buffTrips(profile);
         if(station&&!visit.canCast())return Map.of("reason",visitReason);
         if(r.get("B","c",type("c"),null)!=null) {
             deactivate();buffReason="BUFF_WATCHDOG_DISABLED";return Map.of("reason",buffReason);
@@ -338,14 +485,14 @@ public final class LegacyGamePort implements LoginController.Port {
         if(self==null||job==null){buffReason="WAITING_IN_GAME";return Map.of("reason",buffReason);}
         var context=new SkillScheduler.Context(inGame(),number("be","E",int.class,job),number("aM","cz",int.class,self),
             number("aM","cx",int.class,self),number("aM","cy",int.class,self),number("aM","ck",int.class,self),number("aM","cl",int.class,self),info);
-        var decision=scheduler.choose(learnedSkills().stream().filter(skill->!station||visit.allowed(skill.learnedId())).toList(),Data.section(profile,"buff"),context,now);buffReason=decision.reason();
+        var decision=scheduler.choose(station?visitSkills(now):learnedSkills(),Data.section(profile,"buff"),context,now);buffReason=decision.reason();
         if(decision.skill()==null)return Map.of("reason",buffReason);
         var selected=decision.skill();
         // Resolve the learned instance again; only this character's currently learned support skills may be sent.
         for(Object skill:r.list(r.get("aM","y",type("cu"),self)))if(skill!=null&&number("bj","O",short.class,skill)==selected.learnedId()) {
             service("G",new Class<?>[]{int.class},selected.id());
             if(selected.type()==4)service("X",new Class<?>[]{int.class},info.id());else service("dp",new Class<?>[0]);
-            if(station)visit.cast(selected.learnedId());
+            if(station){visit.cast(selected.learnedId());visit.queue.sent(selected,now);}
             r.put("bj","aH",long.class,skill,now);r.put("bj","cm",boolean.class,skill,true);scheduler.sent(now);
             if(selected.type()==4)reviveCasts++;else buffCasts++;lastCastAt=now;lastCastSkill=selected.id();
             return Map.of("reason",buffReason,"sentSkillId",selected.id(),"learnedId",selected.learnedId());
@@ -357,7 +504,7 @@ public final class LegacyGamePort implements LoginController.Port {
     public String buffReason(){return buffReason;}
     public void deactivate()throws Exception {
         bufferActive=false;grinderActive=false;scheduler.reset();buffReason="DISABLED";
-        follower.reset();returnNavigator.reset();visit.reset();sharedTarget=Map.of();visitReason="DISABLED";followReason="DISABLED";followSettlingUntil=0;
+        follower.reset();returnNavigator.reset();visit.reset();sharedTarget=Map.of();sharedTargets=List.of();visitReason="DISABLED";followReason="DISABLED";followSettlingUntil=0;
         r.put("B","c",type("c"),null,null);r.put("B","as",boolean.class,null,false);
     }
 }

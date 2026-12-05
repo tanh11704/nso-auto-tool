@@ -10,13 +10,16 @@ public final class FollowController {
                           int x,int y,String wantedName,Target target,int rangeX,int rangeY,int zoneCount) {}
     public record Action(Kind kind,String reason,int first,int second) {}
     private String wanted="";
+    private String knownRoute="";
+    private int zoneAttempts;
+    private long rejectedUntil,rejectionPendingUntil;
     private long lostSince=-1,nextAction,pendingUntil;
     private int previousMap=-1,previousZone=-1,pendingZone=-1,lastSeenZone=-1,searchCount=-1,searchAt;
     private final Random random;
     private final List<Integer> searchOrder=new ArrayList<>();
     public FollowController(){this(new Random());}
     FollowController(Random random){this.random=Objects.requireNonNull(random);}
-    public void reset(){wanted="";lostSince=-1;nextAction=0;pendingUntil=0;previousMap=previousZone=pendingZone=lastSeenZone=searchCount=-1;searchAt=0;searchOrder.clear();}
+    public void reset(){knownRoute="";zoneAttempts=0;rejectedUntil=0;rejectionPendingUntil=0;wanted="";lostSince=-1;nextAction=0;pendingUntil=0;previousMap=previousZone=pendingZone=lastSeenZone=searchCount=-1;searchAt=0;searchOrder.clear();}
     private int nextZone(Context c) {
         while(true) {
             if(searchAt>=searchOrder.size()) {
@@ -37,19 +40,31 @@ public final class FollowController {
         if(destination.map<0||destination.map>255||destination.zone<0||destination.zone>127||
             destination.x<0||destination.x>32767||destination.y<0||destination.y>32767)
             return waitFor("FOLLOW_INVALID_POSITION");
+        if(c.x<0||c.x>32767||c.y<0||c.y>32767)return waitFor("FOLLOW_INVALID_POSITION");
+        if(c.rangeX<0||c.rangeY<0)return waitFor("WAITING_SUPPORT_SKILL");
         if(c.travelling)return waitFor("FOLLOW_TRAVELLING");
         if(c.map!=destination.map) {
             if(now<nextAction)return waitFor("FOLLOW_MAP_COOLDOWN");
             nextAction=now+6000;return new Action(Kind.MAP,"FOLLOW_TARGET_MAP",destination.map,0);
         }
+        String route=destination.map+":"+destination.zone;
+        if(!knownRoute.equals(route)){knownRoute=route;zoneAttempts=0;pendingZone=-1;rejectedUntil=0;rejectionPendingUntil=0;}
+        if(c.zone==destination.zone){pendingZone=-1;zoneAttempts=0;rejectedUntil=0;rejectionPendingUntil=0;}
+        if(now<rejectedUntil)return waitFor("ZONE_REJECTED");
+        if(rejectedUntil>0){zoneAttempts=0;rejectedUntil=0;rejectionPendingUntil=0;}
+        if(rejectionPendingUntil>0) {
+            if(now<rejectionPendingUntil)return waitFor("FOLLOW_ZONE_COOLDOWN");
+            rejectionPendingUntil=0;rejectedUntil=now+30000;return waitFor("ZONE_REJECTED");
+        }
         if(pendingZone>=0) {
-            if(c.zone==pendingZone)pendingZone=-1;
-            else if(now<pendingUntil)return waitFor("FOLLOW_WAITING_ZONE_ACK");
-            else pendingZone=-1;
+            if(now<pendingUntil)return waitFor("FOLLOW_WAITING_ZONE_ACK");
+            pendingZone=-1;
+            if(zoneAttempts>=3){rejectionPendingUntil=now+24000;return waitFor("FOLLOW_ZONE_COOLDOWN");}
+            nextAction=Math.max(nextAction,now+(6000L<<(zoneAttempts-1)));
         }
         if(c.zone!=destination.zone) {
             if(now<nextAction)return waitFor("FOLLOW_ZONE_COOLDOWN");
-            pendingZone=destination.zone;pendingUntil=now+12000;nextAction=now+6000;
+            zoneAttempts++;pendingZone=destination.zone;pendingUntil=now+12000;nextAction=now+6000;
             return new Action(Kind.ZONE,"FOLLOW_SHARED_ZONE",destination.zone,0);
         }
         long dx=(long)destination.x-c.x,dy=(long)destination.y-c.y;

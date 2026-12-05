@@ -26,6 +26,7 @@ public final class FakeWorkerMain {
             var permissions=java.nio.file.attribute.PosixFilePermissions.fromString("rw-------");
             Files.setPosixFilePermissions(socket,permissions);
             Map<String,Object> profile=null,sharedTarget=Map.of(),homeAnchor=Map.of();
+            List<?> sharedTargets=List.of();
             boolean buff=false,inGame=true,watchdogOff=false;
             int map=1,zone=0,mp=100;
             long started=System.currentTimeMillis();
@@ -60,7 +61,7 @@ public final class FakeWorkerMain {
                     snap.put("map",map);
                     snap.put("zone",zone);
                     snap.put("selfX",100);snap.put("selfY",100);snap.put("characterId",Integer.parseInt(Data.str(profile,"slot")));
-                    snap.put("sharedTarget",sharedTarget);snap.put("homeAnchor",homeAnchor);
+                    snap.put("sharedTargets",sharedTargets);snap.put("sharedTarget",sharedTarget);snap.put("homeAnchor",homeAnchor);
                     snap.put("hp",100);
                     snap.put("maxHp",100);
                     snap.put("mp",mp);
@@ -75,10 +76,13 @@ public final class FakeWorkerMain {
                     result=snap;
                     break;
                     case "applyConfig":if(profile==null)throw new IllegalStateException();
+                    profile=Data.copy(Data.section(cmd,"profile"));
                     buff=Boolean.TRUE.equals(cmd.get("buffActive"))&&!watchdogOff;
                     result=Map.of("buffActive",buff,"grindActive",!"BUFFER".equals(profile.get("role"))&&List.of("normal","elite","leader","huntTatl").stream().anyMatch(k->Boolean.TRUE.equals(Data.section(Data.section(cmd,"profile"),"combat").get(k))));
                     break;
-                    case "coordination":sharedTarget=Data.copy(Data.section(cmd,"target"));homeAnchor=Data.copy(Data.section(cmd,"home"));
+                    case "coordination":sharedTargets=(List<?>)cmd.getOrDefault("targets",List.of());
+                    for(Object raw:sharedTargets)if(!Profiles.targetSlots(profile).contains(Data.str(Data.map(raw),"sourceSlot")))throw new IllegalArgumentException("BUFF_TARGET_SLOT_NOT_SELECTED");
+                    sharedTarget=Data.copy(Data.section(cmd,"target"));homeAnchor=Data.copy(Data.section(cmd,"home"));
                     result=Map.of("updated",true);break;
                     case "frame":result=Base64.getEncoder().encodeToString(frame(name));
                     break;
@@ -109,10 +113,11 @@ public final class FakeWorkerMain {
         g.setColor(new java.awt.Color(15,23,42));
         g.fillRect(0,0,240,320);
         g.setColor(new java.awt.Color(52,211,153));
-        g.drawString("NSO · FAKE WORKER",35,120);
+        g.fillRect(35,100,170,8);
         g.setColor(java.awt.Color.WHITE);
-        g.drawString(name,35,150);
-        g.drawString("Offline simulation",35,180);
+        // Avoid OS font discovery in the offline protocol fixture (can block the control channel).
+        for(int i=0;i<16;i++)if(((name.hashCode()>>>i)&1)!=0)g.fillRect(35+i*10,140,6,20);
+        g.fillRect(35,180,110,4);
         g.dispose();
         var out=new java.io.ByteArrayOutputStream();
         javax.imageio.ImageIO.write(image,"png",out);

@@ -176,3 +176,18 @@ Script luôn build riêng dưới `/private/tmp/nso-poc/build-follow-*` qua `NSO
 Người dùng dừng bài thử tại33 lần gửi buff và chấp nhận kết quả chức năng, nhận định server lag gây văng. Evidence giữ `operatorAcceptance.accepted=true` cùng nhận định do người dùng cung cấp; số đo thực tế dài nhất33m30s, có4 lần retry, không sửa thành số liệu một giờ liên tục. Bộ quan sát/hẹn giờ cũ đã thoát, không thể dừng nhầm lần chạy tiếp.
 
 Bản bám theo giữ tầm/MP/cooldown thật, đợi300ms sau lần di chuyển client nhận trước khi cast, không bật task Tàn sát. Dashboard hiển thị nhóm, số lần gửi buff/hồi sinh và các trạng thái tìm khu/tiếp cận/trong tầm bằng tiếng Việt. Không có thông tin khu trực tiếp của người chơi ngoài tool thì phải dò; không cam kết bắt kịp mọi lần đổi khu.
+
+
+## Quạt phục vụ nhiều ô được chọn (offline)
+
+`buff.targetSlots` là danh sách ô được tick, cùng server và không chứa chính ô Quạt. Khi thiếu trường mới, `targetSlot` cũ chuyển thành danh sách một phần tử; danh sách mới rỗng được giữ rỗng, không tự chọn mọi ô cùng server. Sau chuẩn hoá, trường cũ được xoá giá trị. Các ô đang được chọn không thể bị xoá hoặc chuyển khác server cho tới khi bỏ tick. Tên mục tiêu cũ không giới hạn danh sách mới; mỗi ô được định danh bằng slot, tên và ID nhân vật đang đăng nhập.
+
+Daemon chia quyền phục vụ giữa các Quạt đang bật, cân bằng khi thêm Quạt và thu hồi gợi ý ở worker cũ trước khi bàn giao. Đổi danh sách mục tiêu được áp nóng vào worker trước khi gửi gợi ý mới. Mỗi gợi ý chỉ chứa vị trí/HP của chính ô, hết hạn sau 5 s; đổi map/khu phải ổn định ít nhất 1,5 s và không còn báo đang chuyển map. Không dùng nhân vật ngoài hệ thống làm nguồn vị trí.
+
+Danh sách từ hai mục tiêu dùng chế độ chuyến đi và điểm chờ. Một mục tiêu giữ cờ `returnAfterBuff` để profile cũ bám liên tục vẫn chạy như trước; thao tác tick ô mới trên UI bật chế độ chuyến đi. Hàng đợi ưu tiên người chết có thể hồi sinh trong nhóm, ô lâu chưa gửi buff nhất, rồi ô gần nhất. Trong một chuyến tối đa 90 s, chỉ ghép các ô cùng map/khu với đích đầu tiên; đếm mỗi skill theo từng mục tiêu. Quạt có thể chờ cooldown thật cho ô tiếp theo trong chuyến; hết MP dự trữ hoặc mất mục tiêu thì quay về. Việc gửi packet vẫn cần nhân vật thật hiện diện đúng tên/ID/map/khu, trong tầm skill; không dùng toạ độ chia sẻ để buff xuyên khu.
+
+Lịch cần buff là **ước tính từ packet đã gửi**, chưa xác nhận hiệu ứng server. Adapter đọc `bj.a:[Lbk;` → `bk.a:Lbs;` và `bk.E:I`; chỉ nhận nhãn thời gian tác dụng/hiệu lực/duy trì có đơn vị `# giây` hoặc `# s`, làm mới sớm khoảng 10 s. Không đọc được thời lượng thì dùng cooldown thật để thử lại, không gán cooldown thành thời lượng hiệu ứng. Ước tính lưu trong bộ nhớ worker; khởi động lại hoặc đổi cấu hình chuyến đi có thể gửi buff lại sớm. Mapping danh sách hiệu ứng nhân vật và xác nhận buff thực nhận vẫn còn mở.
+
+Đổi khu chờ ack tối đa 12 s mỗi lần, giãn 6/12/24 s sau thất bại; sau ba request không thành công thì báo `ZONE_REJECTED`, bỏ đích trong 30 s. Chỉ điều hướng tới khu được chia sẻ, không quét khu khác. Các giới hạn tầm, MP, cooldown và watchdog Tàn sát vẫn giữ nguyên.
+
+Tab Nhóm / Buff có checkbox chọn ô cùng server. Card Quạt hiển thị ô đang phục vụ, map/khu và số mục tiêu còn cần xử lý. Kiểm thử `poc/farm/test-visit.sh` bao gồm queue/migration, bốn JVM giả, packet/option descriptors từ JAR thật, bridge deny-all, P5 với loopback giả và hành vi checkbox/dashboard qua DOM giả. Script build riêng và đối chiếu hash JAR active trước/sau. Chưa chạy live bản nhiều mục tiêu hoặc thay build daemon đang chạy.

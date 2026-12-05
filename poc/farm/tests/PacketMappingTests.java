@@ -102,6 +102,68 @@ public final class PacketMappingTests {
             var followPackets=capture(()->{var follow=port.tickFollow(p,now+5001);check("FOLLOW_IN_RANGE".equals(follow.get("reason")),"visible party target not followed in range: "+follow);});
             check(followPackets.isEmpty()&&r.get("B","c",type("c"),null)==null,"in-range follow emitted movement or started grinding");
             Data.section(p,"buff").put("followTarget",false);ok("follow binds visible target/learned range and never moves or grinds when already in range");
+            world();
+            Object templates=java.lang.reflect.Array.newInstance(type("bf"),14),template=construct("bf");put("bf","fc",int.class,template,13);java.lang.reflect.Array.set(templates,13,template);
+            put("cD","a",templates.getClass(),null,templates);
+            Object pole=type("cD").getConstructor(int.class,int.class,int.class,int.class,int.class).newInstance(1,0,100,100,13);
+            Object npcs=construct("cu");add(npcs,pole);put("bP","V",type("cu"),null,npcs);
+            check(port.zonePole()!=null&&port.zonePole().x()==100,"zone pole template13 mapping");
+            put("aM","co",int.class,pole,15);check(port.zonePole()==null,"unavailable pole used");put("aM","co",int.class,pole,0);
+            ok("station resolves the exact zone NPC13 and rejects unavailable NPC state15 in the real binary");
+            Data.section(p,"buff").put("returnAfterBuff",true);Data.section(p,"buff").put("skills",List.of(10,67,72));port.activate(p,true);
+            long tripNow=System.currentTimeMillis();List<Object> tripPackets=capture(()->{
+                for(int n=0;n<3;n++){port.tickFollow(p,tripNow+n*1000);check(port.tickBuff(p,tripNow+n*1000).containsKey("sentSkillId"),"station failed to cast selected burst: "+port.buffReason());}
+                port.tickFollow(p,tripNow+3000);check(!port.tickBuff(p,tripNow+3000).containsKey("sentSkillId"),"cast after returning");
+            });
+            check(tripPackets.size()==6&&port.telemetry(p).get("visitPhase").equals("HOME"),"trip did not finish at home");
+            check(r.get("B","c",type("c"),null)==null,"trip started grinding");ok("station sends each explicitly selected buff once and waits at home after the burst");
+            port.deactivate();world();Data.section(p,"buff").put("skills","ALL_BUFF");
+            var shared=Data.object("{\"managed\":true,\"available\":true,\"sourceSlot\":\"01\",\"server\":\"Bokken\",\"name\":\"fixtureTarget\",\"characterId\":999,\"map\":1,\"zone\":0,\"selfX\":100,\"selfY\":100,\"hp\":100}");
+            shared.put("observedAt",System.currentTimeMillis());port.coordination(p,shared,Map.of());port.activate(p,true);
+            List<Object> identityPackets=capture(()->{port.tickFollow(p,System.currentTimeMillis());check(!port.tickBuff(p,System.currentTimeMillis()).containsKey("sentSkillId"),"cast used wrong shared character identity");});
+            check(identityPackets.isEmpty(),"sent packet to wrong character ID");
+            shared.put("observedAt",System.currentTimeMillis()-6000);port.coordination(p,shared,Map.of());port.tickFollow(p,System.currentTimeMillis());
+            check(!port.tickBuff(p,System.currentTimeMillis()).containsKey("sentSkillId"),"cast stale target");
+            var home=Data.section(port.telemetry(p),"homeAnchor");var replacement=new LegacyGamePort(r);replacement.coordination(p,Map.of("managed",true,"available",false),home);replacement.activate(p,true);
+            check(Data.section(replacement.telemetry(p),"homeAnchor").equals(home),"reconnect lost original anchor");
+            put("B","c",type("c"),null,construct("w"));replacement.tickFollow(p,System.currentTimeMillis());
+            check(!replacement.buffActive()&&r.get("B","c",type("c"),null)==null&&replacement.buffReason().equals("BUFF_WATCHDOG_DISABLED"),"station home did not stop unexpected grinding");
+            ok("station watchdog disables buff and clears unexpected grinding even while waiting at home");
+            replacement.deactivate();port.deactivate();Data.section(p,"buff").put("returnAfterBuff",false);
+            ok("shared coordinates cannot bypass visible character identity/freshness; replacement worker restores original home");
+            world();
+            var multi=Data.copy(p);Data.section(multi,"buff").put("targetSlots",List.of("02","03"));Data.section(multi,"buff").put("targetName","");Data.section(multi,"buff").put("skills",List.of(10));
+            Data.section(multi,"buff").put("anchorMode","START_POSITION");
+            Object third=construct("aM");put("aM","s",String.class,third,"thirdTarget");put("aM","cq",int.class,third,44);put("aM","cz",int.class,third,100);put("aM","ck",int.class,third,100);put("aM","cl",int.class,third,100);
+            add(r.get("bP","R",type("cu"),null),third);
+            Object duration=construct("bk"),durationTemplate=construct("bs");put("bs","n",String.class,durationTemplate,"Thời gian tác dụng # giây");put("bk","a",type("bs"),duration,durationTemplate);put("bk","E",int.class,duration,60);
+            Object options=java.lang.reflect.Array.newInstance(type("bk"),1);java.lang.reflect.Array.set(options,0,duration);
+            for(Object skill:r.list(r.get("aM","y",type("cu"),self)))if(((Number)r.get("bj","O",short.class,skill)).intValue()==1010){put("bj","fi",int.class,skill,2000);put("bj","a",options.getClass(),skill,options);}
+            check(((Number)port.skillSnapshot().get(0).get("effectDurationMs")).intValue()==60000,"duration option array descriptor failed");
+            long multiNow=System.currentTimeMillis();
+            var first=Data.object("{\"managed\":true,\"available\":true,\"sourceSlot\":\"02\",\"server\":\"Bokken\",\"name\":\"fixtureTarget\",\"characterId\":43,\"map\":1,\"zone\":0,\"selfX\":100,\"selfY\":100,\"hp\":100}");first.put("observedAt",multiNow);
+            var second=Data.copy(first);second.put("sourceSlot","03");second.put("name","thirdTarget");second.put("characterId",44);
+            port.coordination(multi,first,Map.of(),List.of(first,second));port.activate(multi,true);
+            var multiPackets=capture(()->{
+                port.tickFollow(multi,multiNow);check(port.tickBuff(multi,multiNow).containsKey("sentSkillId"),"first managed target not buffed");
+                port.tickFollow(multi,multiNow+1000);check(port.telemetry(multi).get("sharedTargetSlot").equals("03"),"same-zone second target not selected");
+                check(!port.tickBuff(multi,multiNow+1000).containsKey("sentSkillId")&&port.telemetry(multi).get("visitPhase").equals("OUTBOUND"),"group did not wait for the real cooldown");
+                port.tickFollow(multi,multiNow+2000);check(port.tickBuff(multi,multiNow+2000).containsKey("sentSkillId"),"per-target skill was blocked by first target's trip counter");
+                port.tickFollow(multi,multiNow+3000);check(!port.tickBuff(multi,multiNow+3000).containsKey("sentSkillId"),"repeat after burst");
+                port.tickFollow(multi,multiNow+4000);check(!port.tickBuff(multi,multiNow+4000).containsKey("sentSkillId"),"departed before estimated expiry");
+            });
+            check(multiPackets.size()==4&&port.telemetry(multi).get("visitPhase").equals("HOME"),"grouped trip did not finish at home");
+            check(r.get("B","c",type("c"),null)==null,"multi-target trip started grinding");
+            port.coordination(multi,Map.of("managed",true,"available",false),Map.of(),List.of());
+            check(!port.tickBuff(multi,multiNow+5000).containsKey("sentSkillId"),"revoked assignment could still cast");
+            var unchecked=Data.copy(second);unchecked.put("sourceSlot","04");
+            try{port.coordination(multi,first,Map.of(),List.of(unchecked));throw new AssertionError("unchecked target accepted");}catch(IllegalArgumentException expected){}
+            port.deactivate();
+            var compatible=Data.copy(multi);Data.section(compatible,"buff").put("targetSlots",List.of("02"));Data.section(compatible,"buff").put("followTarget",true);
+            first.put("observedAt",System.currentTimeMillis());port.coordination(compatible,first,Map.of(),List.of(first));port.activate(compatible,true);
+            check(port.tickFollow(compatible,System.currentTimeMillis()).get("reason").equals("FOLLOW_IN_RANGE")&&port.telemetry(compatible).get("visitPhase").equals("HOME"),"single-target continuous follow no longer behaves as before");
+            port.deactivate();
+            ok("two checked same-zone targets share a trip, cast counters are per target, duration is read from real option descriptors, and unchecked slots are refused");
             var grind=Profiles.defaults("01");port.activate(grind,false);
             check(port.grindActive()&&type("w").isInstance(r.get("B","c",type("c"),null)),"grinder mode");port.deactivate();
             ok("GRINDER activation enters real legacy w mode and deactivates cleanly");

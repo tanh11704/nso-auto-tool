@@ -16,7 +16,7 @@ public final class Profiles {
         "combat":{"normal":true,"elite":true,"leader":true,"huntTatl":false,"followParty":false,"dodgePk":false,"usePill":false,"useClone":false,"autoHsl":false,"attackRange":200},
         "loot":{"range":150,"filter":[]},
         "party":{"autoParty":false,"role":"REQUEST","leaderName":"","leaderSlot":"","members":[]},
-        "buff":{"buff":true,"revive":true,"target":"BY_NAME","targetName":"","skills":"ALL_BUFF","farBuff":false,"farRevive":false,"mpReserve":30,"targetSlot":"","returnAfterBuff":false,"anchorMode":"ZONE_POLE","followTarget":false,"followZoneCount":30,"followMap":-1},
+        "buff":{"buff":true,"revive":true,"target":"BY_NAME","targetName":"","skills":"ALL_BUFF","farBuff":false,"farRevive":false,"mpReserve":30,"targetSlot":"","targetSlots":[],"returnAfterBuff":false,"anchorMode":"ZONE_POLE","followTarget":false,"followZoneCount":30,"followMap":-1},
         "points":{"autoPotential":false,"autoSkill":false}}
         """.formatted(id,id));
     }
@@ -27,7 +27,11 @@ public final class Profiles {
         id(id);
         Map<String,Object> p=Data.copy(input);
         Data.section(p,"account").putIfAbsent("characterName","");
-        Data.section(p,"buff").putIfAbsent("targetSlot","");
+        var incomingBuff=Data.section(p,"buff");
+        incomingBuff.putIfAbsent("targetSlot","");
+        // An explicit list (including []) wins over the obsolete single selector.
+        incomingBuff.putIfAbsent("targetSlots",Data.str(incomingBuff,"targetSlot").isEmpty()?List.of():List.of(Data.str(incomingBuff,"targetSlot")));
+        incomingBuff.put("targetSlot","");
         Data.section(p,"buff").putIfAbsent("returnAfterBuff",false);
         Data.section(p,"buff").putIfAbsent("anchorMode","ZONE_POLE");
         Data.section(p,"buff").putIfAbsent("followTarget",false);
@@ -56,7 +60,7 @@ public final class Profiles {
         Data.integer(buff,"mpReserve",0,100);
         Data.integer(buff,"followZoneCount",1,128);
         Data.integer(buff,"followMap",-1,255);
-        if(!"BUFFER".equals(p.get("role"))){buff.put("followTarget",false);buff.put("returnAfterBuff",false);buff.put("targetSlot","");}
+        if(!"BUFFER".equals(p.get("role"))){buff.put("followTarget",false);buff.put("returnAfterBuff",false);buff.put("targetSlot","");buff.put("targetSlots",List.of());}
         Object skills=buff.get("skills");
         if(!"ALL_BUFF".equals(skills)){
             if(!(skills instanceof List<?> list)||list.isEmpty())throw new IllegalArgumentException("INVALID_SKILLS");
@@ -72,23 +76,22 @@ public final class Profiles {
             Map<String,Object> c=Data.section(p,"combat");
             for(String k:List.of("normal","elite","leader","huntTatl"))c.put(k,false);
             if(!Data.bool(buff,"buff")&&!Data.bool(buff,"revive"))throw new IllegalArgumentException("BUFF_OR_REVIVE_REQUIRED");
-            if("BY_NAME".equals(buff.get("target"))&&Data.str(buff,"targetName").isBlank())throw new IllegalArgumentException("BUFF_TARGET_NAME_REQUIRED");
-            if("LEADER".equals(buff.get("target"))&&Data.str(party,"leaderName").isBlank()&&Data.str(party,"leaderSlot").isBlank())throw new IllegalArgumentException("LEADER_REQUIRED");
+            if(targetSlots(p).isEmpty()&&"BY_NAME".equals(buff.get("target"))&&Data.str(buff,"targetName").isBlank())throw new IllegalArgumentException("BUFF_TARGET_NAME_REQUIRED");
+            if(targetSlots(p).isEmpty()&&"LEADER".equals(buff.get("target"))&&Data.str(party,"leaderName").isBlank()&&Data.str(party,"leaderSlot").isBlank())throw new IllegalArgumentException("LEADER_REQUIRED");
         }
         if(Data.bool(party,"autoParty")&&"REQUEST".equals(party.get("role"))&&Data.str(party,"leaderName").isBlank()&&Data.str(party,"leaderSlot").isBlank())throw new IllegalArgumentException("LEADER_REQUIRED");
         Map<String,Map<String,Object>> all=new LinkedHashMap<>(profiles);
         all.put(id,p);
         for(var entry:all.entrySet()) {
-            String target=Objects.toString(Data.section(entry.getValue(),"buff").get("targetSlot"),"");
-            if(target.isEmpty())continue;
-            Profiles.id(target);
-            if(target.equals(entry.getKey()))throw new IllegalArgumentException("BUFF_SELF_TARGET");
-            var destination=all.get(target);
-            if(destination==null)throw new IllegalArgumentException("BUFF_TARGET_SLOT_NOT_FOUND");
-            if(!Data.section(entry.getValue(),"account").get("server").equals(Data.section(destination,"account").get("server")))throw new IllegalArgumentException("BUFF_TARGET_SERVER_MISMATCH");
-            String expected=Data.str(Data.section(entry.getValue(),"buff"),"targetName");
-            String actual=Objects.toString(Data.section(destination,"account").get("characterName"),"");
-            if("BY_NAME".equals(Data.section(entry.getValue(),"buff").get("target"))&&!actual.isBlank()&&!expected.equals(actual))throw new IllegalArgumentException("BUFF_TARGET_NAME_MISMATCH");
+            var selected=targetSlots(entry.getValue());
+            if(selected.size()>15||new HashSet<>(selected).size()!=selected.size())throw new IllegalArgumentException("BUFF_TARGET_SLOT_LIST_INVALID");
+            for(String target:selected) {
+                Profiles.id(target);
+                if(target.equals(entry.getKey()))throw new IllegalArgumentException("BUFF_SELF_TARGET");
+                var destination=all.get(target);
+                if(destination==null)throw new IllegalArgumentException("BUFF_TARGET_SLOT_NOT_FOUND");
+                if(!Data.section(entry.getValue(),"account").get("server").equals(Data.section(destination,"account").get("server")))throw new IllegalArgumentException("BUFF_TARGET_SERVER_MISMATCH");
+            }
         }
         for(String start:all.keySet()) {
             Set<String> visited=new HashSet<>();
@@ -129,6 +132,25 @@ public final class Profiles {
             if(count>Data.integer(proxy,"maxSlots",1,64))throw new IllegalArgumentException("PROXY_CAPACITY");
         }
         return p;
+    }
+    public static boolean buffTrips(Map<String,Object> profile) {
+        return Boolean.TRUE.equals(Data.section(profile,"buff").get("returnAfterBuff"))||targetSlots(profile).size()>1;
+    }
+    /** Also accepts old persisted profiles while the store is being loaded. */
+    public static List<String> targetSlots(Map<String,Object> profile) {
+        var buff=Data.section(profile,"buff");
+        Object value=buff.get("targetSlots");
+        if(value==null) {
+            String old=Objects.toString(buff.get("targetSlot"),"");
+            return old.isEmpty()?List.of():List.of(old);
+        }
+        if(!(value instanceof List<?> list))throw new IllegalArgumentException("BUFF_TARGET_SLOT_LIST_INVALID");
+        List<String> out=new ArrayList<>();
+        for(Object item:list) {
+            if(!(item instanceof String id))throw new IllegalArgumentException("BUFF_TARGET_SLOT_LIST_INVALID");
+            out.add(id);
+        }
+        return out;
     }
     private static void rejectSecrets(Object v){
         if(v instanceof Map<?,?> m){

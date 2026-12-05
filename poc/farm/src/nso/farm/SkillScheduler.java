@@ -5,7 +5,10 @@ import java.util.*;
 /** All learned Fan support skills, selected fairly and with server-provided costs/cooldowns/ranges. */
 public final class SkillScheduler {
     public record Skill(int id, int learnedId, String name, int type, int mp,
-                        int cooldownMs, int rangeX, int rangeY, long lastCastMs) {
+                        int cooldownMs, int rangeX, int rangeY, long lastCastMs, int effectDurationMs) {
+        public Skill(int id,int learnedId,String name,int type,int mp,int cooldownMs,int rangeX,int rangeY,long lastCastMs) {
+            this(id,learnedId,name,type,mp,cooldownMs,rangeX,rangeY,lastCastMs,0);
+        }
         public boolean support() { return type == 2 || type == 4; }
     }
     public record Target(int id, String name, int x, int y, boolean alive, boolean partyMember) {}

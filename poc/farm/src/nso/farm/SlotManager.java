@@ -41,6 +41,32 @@ public final class SlotManager implements AutoCloseable {
     private final List<?> servers;
     private final Set<String> serverNames=new HashSet<>();
     private boolean closed;
+    private final Map<String,String> targetOwners=new TreeMap<>(),routeKeys=new HashMap<>();
+    private final Map<String,Long> routeSince=new HashMap<>();
+    /** Sticky ownership avoids two active Fans visiting the same selected slot. */
+    private void assignTargets() {
+        Map<String,List<String>> candidates=new TreeMap<>();
+        for(Slot s:slots.values())if(s.desired&&"BUFFER".equals(s.profile.get("role")))
+            for(String target:Profiles.targetSlots(s.profile))candidates.computeIfAbsent(target,k->new ArrayList<>()).add(s.id);
+        Map<String,String> next=new TreeMap<>();Map<String,Integer> load=new HashMap<>();
+        for(var row:candidates.entrySet()) {
+            String previous=targetOwners.get(row.getKey());
+            String owner=row.getValue().stream().min(Comparator.<String>comparingInt(id->load.getOrDefault(id,0))
+                .thenComparingInt(id->id.equals(previous)?0:1).thenComparing(id->id)).orElseThrow();
+            next.put(row.getKey(),owner);load.merge(owner,1,Integer::sum);
+        }
+        // Revoke old hints before advertising any changed assignment to another worker.
+        Set<String> revoked=new HashSet<>();
+        for(var row:targetOwners.entrySet())if(!Objects.equals(row.getValue(),next.get(row.getKey()))) {
+            Slot old=slots.get(row.getValue());
+            if(old!=null&&old.worker!=null&&old.worker.alive()&&revoked.add(old.id))try {
+                old.worker.request(Map.of("cmd","coordination","target",Map.of("managed",true,"available",false),"targets",List.of(),"home",old.homeAnchor));
+            }catch(Exception failure){
+                targetOwners.forEach((target,owner)->{if(owner.equals(old.id))next.put(target,owner);});
+            }
+        }
+        targetOwners.clear();targetOwners.putAll(next);
+    }
     public SlotManager(Path root,Factory factory,Secrets secrets,boolean fake,LongSupplier clock)throws Exception {
         this(root,factory,secrets,fake,clock,profile->{if(!fake)throw new IllegalStateException("NETWORK_GATE_P5");});
     }
@@ -154,7 +180,7 @@ public final class SlotManager implements AutoCloseable {
     public synchronized void delete(String id)throws Exception {
         required(id);
         for(Slot s:slots.values())if(id.equals(Data.section(s.profile,"party").get("leaderSlot")))throw new IllegalArgumentException("LEADER_SLOT_IN_USE");
-        for(Slot s:slots.values())if(id.equals(Data.section(s.profile,"buff").get("targetSlot")))throw new IllegalArgumentException("BUFF_TARGET_SLOT_IN_USE");
+        for(Slot s:slots.values())if(Profiles.targetSlots(s.profile).contains(id))throw new IllegalArgumentException("BUFF_TARGET_SLOT_IN_USE");
         stop(id);
         factory.create(id).purge();
         secrets.delete("slot-"+id);
@@ -169,6 +195,7 @@ public final class SlotManager implements AutoCloseable {
     }
     public synchronized void tick(){
         if(closed)return;
+        assignTargets();
         for(Slot s:slots.values())if(s.desired)try{
             advance(s);
         }catch(Exception e){
@@ -201,12 +228,9 @@ public final class SlotManager implements AutoCloseable {
             s.lastBuff=null;
         }
         if(!s.worker.alive())throw new IllegalStateException("WORKER_EXITED");
-        if("BUFFER".equals(s.profile.get("role"))) {
-            Map<String,SharedTargets.Peer> peers=new TreeMap<>();
-            for(Slot peer:slots.values())peers.put(peer.id,new SharedTargets.Peer(peer.profile,peer.snapshot,peer.observedAt,peer.desired&&peer.worker!=null&&peer.worker.alive()));
-            var hint=SharedTargets.resolve(s.id,s.profile,peers,clock.getAsLong());
-            s.worker.request(Map.of("cmd","coordination","target",hint,"home",s.homeAnchor));
-        }
+        boolean coordinated="BUFFER".equals(s.profile.get("role"))&&s.applied;
+        if(coordinated)coordinate(s);
+
         s.snapshot=Data.map(ProcessWorker.result(s.worker.snapshot()));
         s.observedAt=clock.getAsLong();
         if(s.snapshot.get("homeAnchor") instanceof Map<?,?> anchor&&!anchor.isEmpty())s.homeAnchor=Data.copy(Data.map(anchor));
@@ -238,7 +262,23 @@ public final class SlotManager implements AutoCloseable {
                 s.reason="BUFF_WATCHDOG_DISABLED";
             }
         }
+        if(!coordinated&&"BUFFER".equals(s.profile.get("role")))coordinate(s);
         s.state=State.RUNNING;
+    }
+    private void coordinate(Slot s)throws Exception {
+        Map<String,SharedTargets.Peer> peers=new TreeMap<>();
+        for(Slot peer:slots.values())peers.put(peer.id,new SharedTargets.Peer(peer.profile,peer.snapshot,peer.observedAt,peer.desired&&peer.worker!=null&&peer.worker.alive()));
+        long now=clock.getAsLong();
+        var hints=SharedTargets.resolveAll(s.id,s.profile,peers,now);
+        for(var hint:hints)if(Boolean.TRUE.equals(hint.get("available"))) {
+            String source=Data.str(hint,"sourceSlot"),route=hint.get("map")+":"+hint.get("zone");
+            if(!route.equals(routeKeys.put(source,route)))routeSince.put(source,now);
+            hint.put("stable",now-routeSince.getOrDefault(source,now)>=1500&&!Boolean.TRUE.equals(slots.get(source).snapshot.get("travelActive")));
+            hint.put("assigned",s.id.equals(targetOwners.get(source)));
+        }else {String source=Data.str(hint,"sourceSlot");routeKeys.remove(source);routeSince.remove(source);}
+        // Keep the legacy single-target command shape for older worker fixtures.
+        var hint=hints.isEmpty()?Map.<String,Object>of("managed",true,"available",false,"reason","WAITING_SHARED_TARGET"):hints.get(0);
+        s.worker.request(Map.of("cmd","coordination","target",hint,"targets",hints,"home",s.homeAnchor));
     }
     private Map<String,Object> effectiveProfile(Slot s) {
         Map<String,Object> profile=Data.copy(s.profile),party=Data.section(profile,"party");

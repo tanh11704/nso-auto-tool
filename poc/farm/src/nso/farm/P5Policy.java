@@ -8,7 +8,7 @@ import java.util.*;
 import nso.poc.common.Json;
 import nso.poc.launcher.NsoPoc;
 
-/** One reviewed direct endpoint/slot and a bounded P5 window. Preparing never approves it. */
+/** One reviewed direct endpoint, explicit slot scope and a bounded P5 window. Preparing never approves it. */
 public final class P5Policy {
     private final Map<String,Object> data;
     private P5Policy(Map<String,Object> data) { this.data=Data.copy(data); validate(); }
@@ -37,6 +37,11 @@ public final class P5Policy {
             int run=Data.integer(data,"testDurationSeconds",1,3600),setup=Data.integer(data,"setupGraceSeconds",0,300);
             if(maxSeconds!=run+setup)throw new IllegalArgumentException("INVALID_P5_WINDOW");
         }
+        if(data.containsKey("allowedSlots")) {
+            List<?> allowed=(List<?>)data.get("allowedSlots");
+            if(allowed.isEmpty()||allowed.size()>2||new HashSet<>(allowed).size()!=allowed.size()||!allowed.contains(slot()))throw new IllegalArgumentException("INVALID_P5_SLOTS");
+            for(Object id:allowed)Profiles.id((String)id);
+        }
         if(data.containsKey("targetMap"))Data.integer(data,"targetMap",0,255);
         if(data.containsKey("profileApprovalRequired"))Data.bool(data,"profileApprovalRequired");
         for(String key:List.of("profileSha256","gameSha256"))if(!Data.str(data,key).matches("[a-f0-9]{64}"))throw new IllegalArgumentException("INVALID_HASH");
@@ -54,10 +59,12 @@ public final class P5Policy {
     }
     public void checkProfile(Map<String,Object> profile)throws Exception {
         requireApproved();
-        if(!slot().equals(profile.get("slot")))throw new IllegalStateException("P5_SINGLE_SLOT_ONLY");
+        if(!allowedSlots().contains(profile.get("slot")))throw new IllegalStateException("P5_SINGLE_SLOT_ONLY");
         if(profileApprovalRequired()&&!Data.str(data,"profileSha256").equals(hash(profile)))throw new IllegalStateException("P5_PROFILE_CHANGED");
         if(!"shared".equals(Data.section(profile,"network").get("group")))throw new IllegalStateException("P5_DIRECT_ONLY");
-        if(!Objects.toString(Data.section(profile,"party").get("leaderSlot"),"").isEmpty())throw new IllegalStateException("P5_SINGLE_SLOT_ONLY");
+        var linkedSlots=new ArrayList<>(Profiles.targetSlots(profile));linkedSlots.add(Objects.toString(Data.section(profile,"party").get("leaderSlot"),""));
+        for(String linked:linkedSlots)
+            if(!linked.isEmpty()&&!allowedSlots().contains(linked))throw new IllegalStateException("P5_SINGLE_SLOT_ONLY");
         List<?> catalog=(List<?>)Data.parse(new String(P5Policy.class.getResourceAsStream("/farm/servers.json").readAllBytes(),StandardCharsets.UTF_8));
         boolean matches=false;
         for(Object item:catalog) {
@@ -69,6 +76,12 @@ public final class P5Policy {
         if(!matches)throw new IllegalStateException("PINNED_SERVER_CHANGED");
         LegacyBridge.validateActivation(profile);
     }
+    /** Select peers before approval; this never broadens an active or expired approved window. */
+    public P5Policy withSlots(List<String> slots) {
+        if(Data.bool(data,"approved"))throw new IllegalStateException("P5_SCOPE_ALREADY_APPROVED");
+        var copy=Data.copy(data);copy.put("allowedSlots",List.copyOf(slots));return new P5Policy(copy);
+    }
+    public List<String> allowedSlots(){return data.containsKey("allowedSlots")?((List<?>)data.get("allowedSlots")).stream().map(String.class::cast).toList():List.of(slot());}
     public P5Policy approveNow() {
         var approved=Data.copy(data);Instant now=Instant.now();approved.put("approved",true);approved.put("approvedAt",now.toString());
         approved.put("expiresAt",now.plusSeconds(Data.integer(data,"maxSeconds",1,3900)).toString());return new P5Policy(approved);

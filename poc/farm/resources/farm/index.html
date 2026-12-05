@@ -1,21 +1,26 @@
 <!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>NSO · Quản lý ô treo</title><link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script></head>
 <body>
-<header><div><strong>NSO</strong><span class="muted"> / Quản lý ô treo</span></div><span id="connection" class="badge">Chưa kết nối</span></header>
+<header class="topbar"><div class="brand"><strong>NSO</strong><span class="muted">Quản lý ô treo</span></div><span id="connection" class="badge">Chưa kết nối</span></header>
 <main>
-<section id="auth" class="auth"><h1>Quản lý auto farm & buff</h1><p>Nhập token từ file <code>token</code> trong thư mục state của daemon.</p><form id="login"><input id="token" type="password" autocomplete="off" placeholder="Token truy cập local" required><button>Kết nối</button></form></section>
+<section id="auth" class="auth"><h1>Quản lý auto farm &amp; buff</h1><p class="muted">Nhập token từ file <code>token</code> trong thư mục state của daemon.</p><form id="login"><input id="token" type="password" autocomplete="off" placeholder="Token truy cập local" required><button>Kết nối</button></form></section>
 <section id="workspace" hidden>
-<div class="toolbar"><nav><button id="shared" class="selected">Chung IP</button><button id="private">IP riêng</button></nav><button id="proxySettings" class="secondary">Quản lý proxy</button><button id="add">+ Thêm ô</button></div>
-<p id="banner" class="banner"></p><div id="proxySummary" class="muted"></div><div id="cards" class="cards"></div>
+<div class="toolbar"><nav class="segmented" aria-label="Nhóm mạng"><button id="shared" class="selected">Chung IP</button><button id="private">IP riêng</button></nav><div class="toolbar-actions"><button id="proxySettings" class="secondary">Quản lý proxy</button><button id="add">+ Thêm ô</button></div></div>
+<p id="banner" class="banner"></p><div id="proxySummary" class="proxy-summary"></div><div id="cards" class="cards"></div>
 </section>
 </main>
 <div id="shade" hidden></div>
-<aside id="panel" hidden aria-label="Cài đặt ô treo"><div class="panel-head"><div><span class="muted">Cấu hình</span><h2 id="panelTitle">Ô treo</h2></div><button id="close" class="secondary" aria-label="Đóng">✕</button></div>
-<nav class="panel-tabs"><button id="settingsTab" class="selected">Cài đặt</button><button id="gameTab">Xem game</button></nav>
-<div id="settings"><div id="account" class="fields"></div><nav id="features" class="feature-tabs"></nav><div id="featureFields" class="fields"></div></div>
+<aside id="panel" hidden aria-label="Cài đặt ô treo">
+<div class="panel-head"><div><span class="muted">Cấu hình</span><h2 id="panelTitle">Ô treo</h2></div><button id="close" class="secondary icon" aria-label="Đóng">✕</button></div>
+<nav class="panel-tabs segmented"><button id="settingsTab" class="selected">Cài đặt</button><button id="gameTab">Xem game</button></nav>
+<div class="panel-body">
+<div id="settings"><div id="account"></div><nav id="features" class="feature-tabs" aria-label="Nhóm tính năng"></nav><div id="featureFields"></div>
+<section class="group p5"><button id="prepareP5" class="secondary">Chuẩn bị gate P5 (offline)</button><pre id="p5Review"></pre></section></div>
 <div id="game" hidden><img id="gameFrame" alt="Màn hình game hiện tại"><p class="muted">Frame cập nhật 2 lần/giây khi worker đang chạy.</p><div id="skillList"></div></div>
-<button id="prepareP5" class="secondary">Chuẩn bị gate P5 (offline)</button><pre id="p5Review"></pre><p id="panelError" role="alert"></p><footer><button id="save">Lưu</button><button id="start">Bắt đầu</button><button id="stop" class="secondary">Dừng</button><button id="delete" class="danger">Xoá ô</button></footer>
+</div>
+<p id="panelError" role="alert"></p>
+<footer class="panel-foot"><button id="save">Lưu</button><button id="start">Bắt đầu</button><button id="stop" class="secondary">Dừng</button><button id="delete" class="danger">Xoá ô</button></footer>
 </aside>
-<dialog id="proxies"><h2>Proxy SOCKS5</h2><p class="muted">Cấu hình pool. Kết nối game qua proxy chờ gate P5.</p><div id="proxyRows"></div><form id="proxyForm" class="fields"><label>ID<input name="id" value="proxy-01" required pattern="proxy-[a-zA-Z0-9_-]+"></label><label>Host<input name="host" required></label><label>Port<input name="port" type="number" value="1080" min="1" max="65535" required></label><label>Tên đăng nhập<input name="username" autocomplete="off"></label><label>Mật khẩu<input name="password" type="password" autocomplete="new-password"></label><label>Số ô tối đa<input name="maxSlots" type="number" value="4" min="1" max="64" required></label><button>Lưu proxy</button></form><p id="proxyError" role="alert"></p><button id="proxyClose" class="secondary">Đóng</button></dialog>
+<dialog id="proxies"><div class="dialog-head"><div><h2>Proxy SOCKS5</h2><p class="muted">Cấu hình pool. Kết nối game qua proxy chờ gate P5.</p></div><button id="proxyClose" class="secondary icon" aria-label="Đóng">✕</button></div><div id="proxyRows" class="proxy-rows"></div><form id="proxyForm" class="fields"><label>ID<input name="id" value="proxy-01" required pattern="proxy-[a-zA-Z0-9_-]+"></label><label>Host<input name="host" required></label><label>Port<input name="port" type="number" value="1080" min="1" max="65535" required></label><label>Số ô tối đa<input name="maxSlots" type="number" value="4" min="1" max="64" required></label><label>Tên đăng nhập<input name="username" autocomplete="off"></label><label>Mật khẩu<input name="password" type="password" autocomplete="new-password"></label><div class="wide form-actions"><button>Lưu proxy</button></div></form><p id="proxyError" role="alert"></p></dialog>
 <p id="error" role="alert"></p>
 </body></html>

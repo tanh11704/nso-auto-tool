@@ -212,7 +212,7 @@ P0 phải xác nhận bảng này bằng dữ liệu thật: ID skill, loại m�
 
 **Mục tiêu buff.**
 - **Trưởng nhóm**: buff người đang làm trưởng nhóm của Quạt. Skill buff cả nhóm tự áp cho mọi thành viên trong tầm.
-- **Theo tên**: buff nhân vật có tên `targetName`, kể cả khi người đó không do tool treo. Nếu người đó không ở cùng map/khu thì Quạt chờ, không chạy đi tìm.
+- **Theo tên**: buff nhân vật có tên `targetName`, kể cả khi người đó không do tool treo. Nếu tên khớp một ô trong hệ thống thì Quạt dùng vị trí chia sẻ (xem §5.3); nếu là nick ngoài hệ thống thì chỉ dò khu khi bật `followTarget`.
 
 **Luồng.**
 1. Nếu leader cũng là một ô của tool: daemon khởi động ô leader trước, chờ `IN_GAME`.
@@ -222,6 +222,28 @@ P0 phải xác nhận bảng này bằng dữ liệu thật: ID skill, loại m�
    - Quạt lạc map → tạm tắt buff, cho đi theo.
    - Leader/mục tiêu offline → Quạt về trạng thái chờ, **không** tự tham gia Tàn sát.
    - Legacy có watchdog tự tắt Auto buff và lưu RMS khi Auto buff biến khỏi chuỗi mode (`B.case.java:3393`). Bridge phải đọc lại trạng thái sau khi bật, và báo lên UI nếu watchdog đã tắt.
+
+### 5.3 Buff theo vị trí chia sẻ giữa các ô (plan 05/12/2026)
+
+Mục tiêu: các ô gắn trong cùng một web chia sẻ map/khu/toạ độ cho Quạt, để Quạt nhảy thẳng tới mục tiêu, không dò khu.
+
+**Đã có (offline PASS, `results/visit-last-run.txt`):** `SharedTargets.resolve` (cùng server, hạn 5 s) → lệnh `coordination` → `FollowController.known()` đổi map → đổi khu → tiến lại gần; gợi ý cũ thì chờ, không quét. `BuffVisitController`: điểm chờ → đi khi có skill sẵn sàng → mỗi skill một lần → quay về, giới hạn 90 s. Giới hạn: 1 Quạt ↔ 1 mục tiêu; đi ngay khi skill hồi, kể cả khi mục tiêu chưa cần.
+
+**Quyết định của người dùng:**
+- Quạt chỉ buff **những ô được tick chọn** (không mặc định mọi ô cùng server).
+- Nick ngoài hệ thống (báo vị trí qua ô khác nhìn thấy) **để phase sau**; giữ nguyên tắc chỉ chia sẻ telemetry của chính ô.
+
+**Giai đoạn:**
+1. **Chốt bản hiện có**: commit phần visit/shared target đang staged.
+2. **Nhiều mục tiêu**: profile `buff.targetSlots: []` (danh sách ô tick chọn, cùng server, không chứa chính nó; `targetSlot` cũ migrate thành danh sách 1 phần tử). `SharedTargets.resolveAll()` trả gợi ý cho từng ô. `BuffVisitController` có hàng đợi; ưu tiên: chết + bật hồi sinh → lâu chưa buff nhất → gần nhất. Mục tiêu cùng map/khu được buff gộp một chuyến. Đếm "mỗi skill một lần" theo (mục tiêu, chuyến).
+3. **Chỉ đi khi cần**: tạm thời dùng mốc cast + thời gian hiệu lực từ template skill (đi trước khi hết ~10 s). Bản đúng cần P0 mapping danh sách hiệu ứng trong `aM` để ô treo tự báo thời gian còn lại. Mục tiêu đang di chuyển/đổi map thì chờ ổn định.
+4. **Ổn định**: khu bị từ chối/đầy → đánh dấu 30 s, backoff 6/12/24 s, rồi bỏ chuyến với `ZONE_REJECTED`; giới hạn số lần nhắm lại trong một chuyến; nhiều Quạt thì daemon chia mục tiêu, không trùng.
+5. **UI**: checkbox chọn nhiều ô mục tiêu (lọc cùng server); dashboard hiện "Quạt · đang tới Ô X (map · khu) · còn N mục tiêu" và lý do chờ.
+
+**Test:** mỗi giai đoạn thêm ca offline vào `tests/VisitTests.java` với `FakeWorkerMain`, chỉ macOS. Live vẫn sau cổng P5 và cần người dùng đồng ý riêng.
+
+**Cập nhật triển khai:** đã thêm `targetSlots` + migration, `resolveAll`, hàng đợi theo từng mục tiêu, ghép chuyến cùng map/khu, lịch cast ước tính, chờ ổn định vị trí, backoff/reject khu, phân công/cân bằng giữa các Quạt và checkbox/dashboard. Giữ nguyên phần staged trước đó; chưa commit, chưa thay JAR active hoặc chạy live. Chi tiết và giới hạn thời lượng/khởi động lại tại [README farm](../../poc/farm/README.md#quạt-phục-vụ-nhiều-ô-được-chọn-offline). Nick ngoài hệ thống và mapping hiệu ứng thực nhận vẫn để sau.
+
 
 ## 6. Menu quản lý (UI)
 

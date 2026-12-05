@@ -5,6 +5,16 @@ import java.util.*;
 /** Same-server, short-lived navigation hints. Only own character telemetry crosses worker boundaries. */
 public final class SharedTargets {
     public record Peer(Map<String,Object> profile,Map<String,Object> snapshot,long observedAt,boolean running) {}
+    /** Explicit selections only. Each unavailable peer keeps its own slot/reason. */
+    public static List<Map<String,Object>> resolveAll(String owner,Map<String,Object> profile,Map<String,Peer> peers,long now) {
+        List<Map<String,Object>> out=new ArrayList<>();
+        for(String slot:Profiles.targetSlots(profile)) {
+            var single=Data.copy(profile);var buff=Data.section(single,"buff");
+            buff.put("targetSlot",slot);buff.put("targetName","");buff.put("target","BY_NAME");
+            var hint=new LinkedHashMap<>(resolve(owner,single,peers,now));hint.put("sourceSlot",slot);out.add(hint);
+        }
+        return out;
+    }
     public static Map<String,Object> resolve(String owner,Map<String,Object> profile,Map<String,Peer> peers,long now) {
         var buff=Data.section(profile,"buff");var party=Data.section(profile,"party");
         String server=Data.str(Data.section(profile,"account"),"server");

@@ -51,7 +51,7 @@ public final class FarmDaemon implements AutoCloseable {
             Map<String,Object> endpoint=Map.of("name",p5.data().get("server"),"host",p5.host(),"port",p5.port());
             if(!P5Evidence.endpointVerified(root,endpoint))throw new IllegalStateException("SERVER_OWNERSHIP_UNVERIFIED");
             if(p5.profileApprovalRequired()&&!P5Evidence.secondaryAccount(root,profile))throw new IllegalStateException("SECONDARY_ACCOUNT_CONFIRMATION_REQUIRED");
-            if(!secrets.has("slot-"+p5.slot()))throw new IllegalStateException("CREDENTIALS_REQUIRED");
+            if(!secrets.has("slot-"+Data.str(profile,"slot")))throw new IllegalStateException("CREDENTIALS_REQUIRED");
         });
         http=HttpServer.create(new InetSocketAddress("127.0.0.1",port),32);
         origin="http://127.0.0.1:"+http.getAddress().getPort();
@@ -60,7 +60,7 @@ public final class FarmDaemon implements AutoCloseable {
         var expired=new java.util.concurrent.atomic.AtomicBoolean();
         supervisor.scheduleWithFixedDelay(()->{
             if(p5!=null&&!java.time.Instant.now().isBefore(p5.deadline())) {
-                if(expired.compareAndSet(false,true))try{manager.expireP5(p5.slot());}catch(Exception ignored){}
+                if(expired.compareAndSet(false,true))for(String id:p5.allowedSlots())try{manager.expireP5(id);}catch(Exception ignored){}
                 return;
             }
             manager.tick();

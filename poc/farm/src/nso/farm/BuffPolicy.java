@@ -13,7 +13,7 @@ public final class BuffPolicy {
         if(watchdog)return new Decision(false,false,"BUFF_WATCHDOG_DISABLED",target);
         if(!Boolean.TRUE.equals(self.get("inGame")))return new Decision(false,false,"WAITING_IN_GAME",target);
         // The visit controller must keep running while away, returning home, or recovering MP.
-        if(Boolean.TRUE.equals(buff.get("returnAfterBuff")))return new Decision(true,false,"BUFF_STATION",target);
+        if(Boolean.TRUE.equals(buff.get("returnAfterBuff"))||!Profiles.targetSlots(p).isEmpty())return new Decision(true,false,"BUFF_STATION",target);
         if(leader!=null&&(!Boolean.TRUE.equals(leader.get("inGame"))))return new Decision(false,false,"WAITING_LEADER",target);
         if(leader!=null&&(!Objects.equals(self.get("map"),leader.get("map"))||!Objects.equals(self.get("zone"),leader.get("zone"))))return new Decision(false,false,"WAITING_SAME_MAP_ZONE",target);
         // A BY_NAME target may be someone other than the managed party leader.

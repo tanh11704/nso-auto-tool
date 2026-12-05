@@ -187,9 +187,12 @@ public final class LegacyBridge {
         return port.changeZone(zone);
     }
     public Map<String,Object> coordination(Map<String,Object> target,Map<String,Object> home)throws Exception {
+        return coordination(target,home,List.of());
+    }
+    public Map<String,Object> coordination(Map<String,Object> target,Map<String,Object> home,List<?> targets)throws Exception {
         requireGameplay();
         if(profile==null||!"BUFFER".equals(profile.get("role")))throw new IllegalStateException("BUFFER_ROLE_REQUIRED");
-        port.coordination(profile,target,home);return Map.of("updated",true);
+        port.coordination(profile,target,home,targets);return Map.of("updated",true);
     }
     public Map<String,Object> activate(Map<String,Object> p,boolean buffActive)throws Exception {
         requireGameplay();
@@ -214,7 +217,7 @@ public final class LegacyBridge {
             if(!Data.bool(Data.section(support,"autoHp"),"enabled")||!Data.bool(Data.section(support,"autoMp"),"enabled"))
                 throw new IllegalArgumentException("LEGACY_RECOVERY_CANNOT_BE_DISABLED");
         }
-        if(Data.bool(buff,"farBuff")||Data.bool(buff,"farRevive"))throw new IllegalArgumentException("UNSUPPORTED_FAR_BUFF");
+        if((Data.bool(buff,"farBuff")||Data.bool(buff,"farRevive"))&&!Boolean.TRUE.equals(buff.get("returnAfterBuff")))throw new IllegalArgumentException("UNSUPPORTED_FAR_BUFF");
         if(!((List<?>)Data.section(p,"loot").get("filter")).isEmpty())throw new IllegalArgumentException("UNSUPPORTED_LOOT_FILTER");
         for(Object value:Data.section(p,"points").values())if(Boolean.TRUE.equals(value))throw new IllegalArgumentException("UNSUPPORTED_POINTS_SETTING");
     }
