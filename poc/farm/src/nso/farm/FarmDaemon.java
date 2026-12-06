@@ -184,7 +184,7 @@ public final class FarmDaemon implements AutoCloseable {
                 return;
             }
             if(path.equals("/api/info")&&method.equals("GET")){
-                json(x,200,Map.of("mode",fake?"fake":live?"live":p5==null?"offline":"p5","liveEnabled",live||p5!=null,"profileApprovalRequired",!live&&(p5==null||p5.profileApprovalRequired()),"message",fake?"Mô phỏng offline; chưa kết nối game.":live?"Chạy thật: mỗi ô kết nối trực tiếp tới server của nó; worker chỉ ra mạng qua relay đã ghim.":p5==null?"P5 chưa mở; cấu hình đang offline.":"P5: ô "+p5.slot()+" → "+p5.ip()+":"+p5.port()+"; hết hạn "+p5.deadline()));
+                json(x,200,Map.of("unsupported",LegacyBridge.unsupportedPaths(),"grinderRequired",LegacyBridge.grinderRequiredPaths(),"mode",fake?"fake":live?"live":p5==null?"offline":"p5","liveEnabled",live||p5!=null,"profileApprovalRequired",!live&&(p5==null||p5.profileApprovalRequired()),"appEntries",NativeApp.entries(),"message",fake?"Mô phỏng offline; chưa kết nối game.":live?"Chạy thật: mỗi ô kết nối trực tiếp tới server của nó; worker chỉ ra mạng qua relay đã ghim.":p5==null?"P5 chưa mở; cấu hình đang offline.":"P5: ô "+p5.slot()+" → "+p5.ip()+":"+p5.port()+"; hết hạn "+p5.deadline()));
                 return;
             }
             if(path.equals("/api/servers")&&method.equals("GET")){
@@ -238,6 +238,18 @@ public final class FarmDaemon implements AutoCloseable {
                     if(op.equals("skills")&&method.equals("GET")){
                         json(x,200,manager.skills(id));
                         return;
+                    }
+                    if(op.equals("app")&&method.equals("GET")){
+                        json(x,200,manager.app(id,Map.of()));return;
+                    }
+                    if(op.equals("app")&&method.equals("POST")){
+                        json(x,200,manager.app(id,body(x)));return;
+                    }
+                    if(op.equals("app-key")&&method.equals("POST")){
+                        manager.appKey(id,body(x));ok(x);return;
+                    }
+                    if(op.equals("app-pointer")&&method.equals("POST")){
+                        manager.appPointer(id,body(x));ok(x);return;
                     }
                     if(op.equals("frame")&&method.equals("GET")){
                         bytes(x,200,"image/png",manager.frame(id));

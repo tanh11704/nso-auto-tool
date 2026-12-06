@@ -1,0 +1,66 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this repo is
+
+A research + PoC effort to run a legacy J2ME game client (NSO / Ninja School) **headless on macOS** with an automation layer ("auto farm" grinding and "Quạt" buffing) driven from a local web dashboard. The target platform is **macOS CLI, later iOS**. Linux is out of scope: do not run or extend `poc/scripts/linux-container.sh` or the Linux tests.
+
+Project docs, READMEs and UI strings are written in **Vietnamese**; keep new docs and UI text in Vietnamese to match.
+
+## Hard rules
+
+- **Never modify** anything under `legacy/` or `NSO-CLI/` (including the pinned jars in `NSO-CLI/lib/`). Code relies on their SHA-256 (`game.jar` = `aaf40eba…57d3de`); `python3 tooling/audit_snapshot.py --check` verifies the originals are untouched. Patches to legacy behaviour are done **in memory** (`LegacyGuardAgent` java agent) or via reflection, never by rewriting jars.
+- No external dependencies, no Maven/Gradle/JUnit, no downloads. Plain JDK 21 `javac`/`jar`, hand-written test runners, Node only for `node --check` and the DOM-less UI tests.
+- Network is **denied by default**. Do not start/login/restart live slots, approve P5 windows, or extend policies to "test" a change; those are explicit user decisions. Offline tests use fake worlds/sockets plus `sandbox-exec` deny-all.
+- Never put passwords in args, logs, profile JSON or RMS. Credentials live in macOS Keychain (`Secrets`) and cross to the worker only over the UDS/stdin.
+- State dirs for the runtime PoC must be under `/private/tmp/nso-poc/` (sandbox profile and UDS path-length limit).
+
+## Build & run
+
+```sh
+poc/build.sh                      # builds poc/build/nso-poc.jar (+ fake-midlet.jar); JDK 21 required
+poc/nso-farmd --mode fake --state /private/tmp/nso-farm-demo --port 8787   # dashboard, offline simulation
+poc/nso-farmd --mode live         # real servers via the daemon's egress relay
+poc/nso-poc runtime start --state /private/tmp/nso-poc/dev                 # single headless runtime PoC
+```
+
+Dashboard: `http://127.0.0.1:8787`, bearer token is in `<state>/token` (regenerated each daemon start). Daemon modes: `fake` (FakeWorkerMain, no game), `offline` (config only; real start returns `NETWORK_GATE_P5`), `live`, `p5` (needs an approved `--policy`). Stop a running daemon (Ctrl+C) before running `poc/build.sh`: it wipes `poc/build/`, which live workers load from.
+
+## Tests
+
+There is no per-test filter; each suite is a `main()` that prints `PASS/FAIL name` and exits non-zero on failure. To run one suite, run its script (or compile that one `poc/farm/tests/*.java` and invoke `nso.farm.<Suite>` the way the script does).
+
+```sh
+poc/scripts/run-tests.sh unit|integration|all   # runtime PoC (PocTests); writes poc/tests/results/last-run.txt
+poc/farm/test-mapping.sh      # scheduler / login state machine (MappingTests)
+poc/farm/test.sh              # profiles / daemon / HTTP / P5 gate (FarmTests)
+poc/farm/test-packets.sh      # real game.jar, fake world/socket, sandbox deny-all
+poc/farm/test-bridge.sh       # real worker over UDS, guard agent, readback/PNG
+poc/farm/test-p5-network.sh   # relay + sandbox + GCF, loopback TCP only
+poc/farm/test-follow.sh | test-visit.sh | test-app-mapping.sh   # aggregate suites in an ISOLATED build
+node poc/farm/tests/UIAppTests.js   # (also UIAuthTests, UISettingsTests, UIVisitTests)
+python3 tooling/check_docs.py --matrix   # docs links / required paths
+```
+
+`test.sh`, `test-mapping.sh` etc. rebuild into `poc/build/` and overwrite `poc/farm/results/*-last-run.txt` (these result files are committed evidence). When a daemon may be running, prefer the `test-follow/visit/app-mapping.sh` scripts: they build into `/private/tmp/nso-poc/build-*` via `NSO_POC_BUILD_OUT` and assert the active `poc/build/nso-poc.jar` hash is unchanged. Suites that load `game.jar` run under `sandbox-exec -f poc/scripts/deny-network.sb` with `-javaagent:nso-poc.jar=<game.jar>`.
+
+## Architecture
+
+`poc/build.sh` compiles every source tree below into **one** `nso-poc.jar` (Java 17 target; `AuditResolverProvider` separately at 21), classpath `NSO-CLI/lib/MICRO_NST.jar` (MicroEmulator 2.0.4 + the game).
+
+- **`poc/runtime-adapter`** — `nso.poc.worker.WorkerMain`: the per-runtime JVM. Boots MicroEmulator headless around the game MIDlet, serves a JSON-line control protocol on a Unix domain socket, does frame capture (`FramePixels`), RMS, and a network audit layer (GCF + DNS SPI + ProxySelector) that complements OS-level `sandbox-exec`.
+- **`poc/runtime-launcher`** — `nso-poc runtime …` CLI that starts/stops/queries one WorkerMain; the worker outlives the CLI, identity = PID + start instant.
+- **`poc/persistence-adapter`** — MicroEmulator `.rs` RMS inspector/quarantine.
+- **`poc/farm`** (`nso.farm`) — the farm daemon:
+  - `FarmDaemon`: loopback HTTP + SSE server (token/Host/Origin checks), serves `resources/farm/` (vanilla `index.html`/`app.js`/`style.css`).
+  - `SlotManager`: owns up to 16 slot profiles (`Profiles`, strict JSON via `Data`), desired state, a serialized tick/supervisor with retry/backoff, and one isolated worker process per running slot (`ProcessWorker` real / `FakeWorkerMain` fake, both over JSON-line UDS). Also coordinates multiple Fans (buffers) across target slots (`SharedTargets`).
+  - Inside the worker, the game is driven through a **reflection boundary**: `LegacyAccess` (resolve every obfuscated member by name **and** descriptor), `LegacyBridge` (config/readback), `LegacyGamePort` (login/char-select/skills/activation against obfuscated classes like `bK`, `aM`, `bj`, `bP`), `NativeApp` (HTML projection of the client's own menus/forms for "app control" mode).
+  - Automation logic is kept pure/testable: `LoginController` (nonblocking state machine; supervisor owns retries), `SkillScheduler`, `BuffPolicy`, `BuffTargetQueue`, `BuffVisitController`, `FollowController`.
+  - Networking: workers are always INET-denied by sandbox. The game's GCF socket is redirected (`DirectGameConnector`) to a UDS, and `GameEgressRelay` in the daemon forwards it to one fixed numeric IP:port resolved by the daemon. `P5Policy`/`P5Evidence` model approved windows; `Socks5` is a proxy spike, not yet wired to the game.
+  - `resources/farm/servers.json` + `.sha256` is the pinned server catalog; edit both together.
+- **`poc/apple/*`** — separate iOS/macOS investigations (energy harness in Python/Swift, iOS lifecycle Xcode project, j2objc/Swift portability spike), each with its own README and scripts.
+- **`tooling/`** — offline Python checks (hash audit, docs links, class completeness).
+- **`docs/`** — research, architecture (most items still "Proposed"), ADRs, PoC reports. Start from `docs/README.md`; the farm plan is `docs/roadmap/auto-grind-buff-plan.md`, current farm behaviour and live-run status are in `poc/farm/README.md`. Evidence labels: VERIFIED / INFERRED / UNKNOWN — don't upgrade a claim without evidence.
+
+When adding a legacy hook, pin it by descriptor through `LegacyAccess` and fail closed (refuse/terminate the worker) on hash or mapping mismatch, as the existing code does. Unsupported options must be **rejected** at activation, never silently ignored.

@@ -19,5 +19,6 @@ PASS real-adapter lifecycle waits for login and sends credentials once, terminal
 PASS P5 review is private, exact, redacted and never starts or enables a worker
 PASS SOCKS remote DNS and auth via local fake proxy, no direct fallback
 PASS P5 profile edits and repeated preflight preserve the approved window without spawning
+PASS dashboard setting locks name real profile paths and match activation validation
 PASS live mode pins each slot's catalog server without approval, window or slot scope, and never spawns on start
-TOTAL pass=22 fail=0
+TOTAL pass=23 fail=0

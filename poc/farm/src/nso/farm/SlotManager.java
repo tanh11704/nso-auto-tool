@@ -19,7 +19,7 @@ public final class SlotManager implements AutoCloseable {
         Map<String,Object> profile,snapshot=Map.of();
         Worker worker;
         State state=State.CONFIGURED;
-        boolean desired,applied,watchdog,loginFinished;
+        boolean desired,applied,watchdog,loginFinished,appControl;
         long loginDeadline,observedAt;
         Map<String,Object> homeAnchor=Map.of();
         int retries;
@@ -46,7 +46,7 @@ public final class SlotManager implements AutoCloseable {
     /** Sticky ownership avoids two active Fans visiting the same selected slot. */
     private void assignTargets() {
         Map<String,List<String>> candidates=new TreeMap<>();
-        for(Slot s:slots.values())if(s.desired&&"BUFFER".equals(s.profile.get("role")))
+        for(Slot s:slots.values())if(s.desired&&!s.appControl&&"BUFFER".equals(s.profile.get("role")))
             for(String target:Profiles.targetSlots(s.profile))candidates.computeIfAbsent(target,k->new ArrayList<>()).add(s.id);
         Map<String,String> next=new TreeMap<>();Map<String,Integer> load=new HashMap<>();
         for(var row:candidates.entrySet()) {
@@ -151,6 +151,7 @@ public final class SlotManager implements AutoCloseable {
         String leader=Data.str(Data.section(s.profile,"party"),"leaderSlot");
         if(!leader.isEmpty())start(leader,seen);
         s.desired=true;
+        s.appControl=false;
         s.retries=0;
         s.nextRetry=0;
         s.error="";
@@ -166,6 +167,7 @@ public final class SlotManager implements AutoCloseable {
         // A repeated stop is a no-op and keeps an ERROR state visible instead of resetting it to CONFIGURED.
         if(!s.desired&&s.worker==null)return;
         s.desired=false;
+        s.appControl=false;
         s.state=State.STOPPING;
         if(s.worker!=null){
             s.worker.close();
@@ -230,7 +232,7 @@ public final class SlotManager implements AutoCloseable {
             s.lastBuff=null;
         }
         if(!s.worker.alive())throw new IllegalStateException("WORKER_EXITED");
-        boolean coordinated="BUFFER".equals(s.profile.get("role"))&&s.applied;
+        boolean coordinated=!s.appControl&&"BUFFER".equals(s.profile.get("role"))&&s.applied;
         if(coordinated)coordinate(s);
 
         s.snapshot=Data.map(ProcessWorker.result(s.worker.snapshot()));
@@ -250,6 +252,11 @@ public final class SlotManager implements AutoCloseable {
         s.loginFinished=true;
         s.state=State.IN_GAME;
         s.error="";
+        if(s.appControl) {
+            // A replacement worker remains in app control after login; never reactivate farm/buff behind the UI.
+            if(!s.applied){s.worker.request(Map.of("cmd","appControl","enabled",true));s.applied=true;}
+            s.state=State.RUNNING;s.reason="APP_CONTROL";return;
+        }
         if(Boolean.TRUE.equals(s.lastBuff)&&!Boolean.TRUE.equals(s.snapshot.get("buffActive")))s.watchdog=true;
         Map<String,Object> leaderSnap=leader==null?null:leader.snapshot;
         var decision=BuffPolicy.decide(s.profile,s.snapshot,leaderSnap,s.watchdog);
@@ -311,6 +318,7 @@ public final class SlotManager implements AutoCloseable {
         s.lastBuff=null;
         s.error=error;
         if(TERMINAL.contains(error)||!Data.bool(Data.section(s.profile,"support"),"autoReconnect")||s.retries>=5){
+            s.appControl=false;
             s.desired=false;
             s.state=State.ERROR;
             return;
@@ -329,6 +337,7 @@ public final class SlotManager implements AutoCloseable {
             row.put("id",s.id);
             row.put("state",s.state.name());
             row.put("desired",s.desired);
+            row.put("appControl",s.appControl);
             row.put("role",s.profile.get("role"));
             row.put("server",Data.section(s.profile,"account").get("server"));
             row.put("network",Data.section(s.profile,"network").get("group"));
@@ -397,6 +406,32 @@ public final class SlotManager implements AutoCloseable {
         Slot s=required(id);
         if(s.worker==null)throw new IllegalArgumentException("FRAME_UNAVAILABLE");
         return Base64.getDecoder().decode((String)ProcessWorker.result(s.worker.request(Map.of("cmd","frame"))));
+    }
+    public synchronized Object app(String id,Map<String,Object> request)throws Exception {
+        Slot s=required(id);
+        if(s.worker==null||!s.desired||!Boolean.TRUE.equals(s.snapshot.get("inGame")))throw new IllegalStateException("APP_REQUIRES_IN_GAME");
+        if(fake)throw new IllegalStateException("APP_UNAVAILABLE_IN_SIMULATION");
+        if("control".equals(request.get("op"))) {
+            boolean enabled=Data.bool(request,"enabled");
+            Object result=ProcessWorker.result(s.worker.request(Map.of("cmd","appControl","enabled",enabled)));
+            s.appControl=enabled;s.applied=enabled;s.lastBuff=null;s.watchdog=false;
+            s.reason=enabled?"APP_CONTROL":"WAITING_ACTIVATION";
+            return result;
+        }
+        if(!request.isEmpty()&&!s.appControl)throw new IllegalStateException("APP_CONTROL_REQUIRED");
+        return ProcessWorker.result(s.worker.request(Map.of("cmd","app","request",request)));
+    }
+    public synchronized void appKey(String id,Map<String,Object> request)throws Exception {
+        Slot s=required(id);
+        if(s.worker==null||!s.desired||!s.appControl)throw new IllegalStateException("APP_CONTROL_REQUIRED");
+        String key=Data.str(request,"key");
+        if(!key.matches("[0-9]|UP|DOWN|LEFT|RIGHT|FIRE|SOFT1|SOFT2|STAR|POUND"))throw new IllegalArgumentException("INVALID_APP_KEY");
+        s.worker.request(Map.of("cmd","key","key",key,"holdMs",100));
+    }
+    public synchronized void appPointer(String id,Map<String,Object> request)throws Exception {
+        Slot s=required(id);
+        if(s.worker==null||!s.desired||!s.appControl)throw new IllegalStateException("APP_CONTROL_REQUIRED");
+        s.worker.request(Map.of("cmd","pointer","x",Data.integer(request,"x",0,4095),"y",Data.integer(request,"y",0,4095)));
     }
     public synchronized Map<String,Object> proxies(){
         return Data.copy(new LinkedHashMap<>(proxies));

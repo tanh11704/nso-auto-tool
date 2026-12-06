@@ -16,6 +16,7 @@ run() {
   node --check "$here/farm/resources/farm/app.js" || return
   node "$here/farm/tests/UIVisitTests.js" || return
   node "$here/farm/tests/UIAuthTests.js" || return
+  node "$here/farm/tests/UISettingsTests.js" || return
   after=$(shasum -a 256 "$here/build/nso-poc.jar")
   test "$before" = "$after" || return
   echo "PASS active daemon/worker JAR unchanged; isolated build: $out"

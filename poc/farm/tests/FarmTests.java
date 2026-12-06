@@ -257,6 +257,25 @@ public final class FarmTests {
                 rejects(()->manager.start("01"),"NETWORK_GATE_P5");
             }
         });
+        test("dashboard setting locks name real profile paths and match activation validation",()->{
+            var defaults=Profiles.defaults("01");
+            for(String path:LegacyBridge.unsupportedPaths()){
+                Object v=defaults;for(String k:path.split("\\."))v=Data.map(v).get(k);
+                check(v!=null,"unknown path "+path);
+                var p=Data.copy(defaults);Map<String,Object> parent=p;String[] keys=path.split("\\.");
+                for(int i=0;i<keys.length-1;i++)parent=Data.section(parent,keys[i]);
+                parent.put(keys[keys.length-1],v instanceof List?List.of(1):Boolean.TRUE);
+                rejects(()->LegacyBridge.validateActivation(p),"UNSUPPORTED");
+            }
+            for(String path:LegacyBridge.grinderRequiredPaths()){
+                var p=Data.copy(defaults);p.put("role","GRINDER");Map<String,Object> parent=p;String[] keys=path.split("\\.");
+                for(int i=0;i<keys.length-1;i++)parent=Data.section(parent,keys[i]);
+                check(Boolean.TRUE.equals(parent.get(keys[keys.length-1])),"required path not on by default "+path);
+                parent.put(keys[keys.length-1],false);
+                try{LegacyBridge.validateActivation(p);throw new AssertionError("accepted missing "+path);}catch(IllegalArgumentException expected){}
+            }
+            LegacyBridge.validateActivation(defaults);
+        });
         test("live mode pins each slot's catalog server without approval, window or slot scope, and never spawns on start",()->{
             Path root=Files.createTempDirectory("nso-live");var secrets=new Secrets.Memory();Path dir=root.resolve("live-policy");
             var resolved=new ArrayList<String>();

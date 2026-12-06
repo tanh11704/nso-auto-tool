@@ -318,7 +318,17 @@ public final class WorkerMain {
         requireReady();
         if("key".equals(command.get("cmd"))) {
             press(nso.farm.Data.str(command,"key"),nso.farm.Data.integer(command,"holdMs",0,1000));
-            return Json.obj().put("ok",true);
+            return Json.obj().put("ok",true).put("result",java.util.Map.of("pressed",command.get("key")));
+        }
+        if("pointer".equals(command.get("cmd"))) {
+            DisplayAccess d=midlet.getDisplayAccess();
+            int x=nso.farm.Data.integer(command,"x",0,d.getCurrent().getWidth()-1);
+            int y=nso.farm.Data.integer(command,"y",0,d.getCurrent().getHeight()-1);
+            d.pointerPressed(x,y);
+            try { Thread.sleep(100); }finally{d.pointerReleased(x,y);}
+            CountDownLatch settled=new CountDownLatch(1);d.getDisplay().callSerially(settled::countDown);
+            if(!settled.await(5,TimeUnit.SECONDS))throw new IllegalStateException("APP_INPUT_TIMEOUT");
+            return Json.obj().put("ok",true).put("result",java.util.Map.of("clicked",true));
         }
         // Execute reflection on the MIDP event queue; never mutate legacy state from HTTP/control threads.
         var task = new java.util.concurrent.FutureTask<Object>(() -> {
@@ -335,11 +345,22 @@ public final class WorkerMain {
                 case "zone": return bridge.changeZone(nso.farm.Data.integer(command,"zone",0,127));
                 case "setServers": return bridge.setServers((java.util.List<?>)command.get("servers"));
                 case "frame": return framePng();
+                case "appControl": return bridge.appControl(nso.farm.Data.bool(command,"enabled"));
+                case "app": return bridge.app(nso.farm.Data.section(command,"request"));
                 default: throw new IllegalArgumentException("UNKNOWN_BRIDGE_COMMAND");
             }
         });
         midlet.getDisplayAccess().getDisplay().callSerially(task);
-        try { return Json.obj().put("ok",true).put("result",task.get(5,TimeUnit.SECONDS)); }
+        try {
+            Object result=task.get(5,TimeUnit.SECONDS);
+            if("app".equals(command.get("cmd"))&&!nso.farm.Data.section(command,"request").isEmpty()) {
+                // MIDP setCurrent enqueues ShowNotify; capture only after that event has been processed.
+                var readback=new java.util.concurrent.FutureTask<Object>(() -> bridge.app(java.util.Map.of()));
+                midlet.getDisplayAccess().getDisplay().callSerially(readback);
+                result=readback.get(5,TimeUnit.SECONDS);
+            }
+            return Json.obj().put("ok",true).put("result",result);
+        }
         catch (Exception e) {
             task.cancel(false); Throwable cause=e instanceof java.util.concurrent.ExecutionException?e.getCause():e;
             String code=cause.getMessage();

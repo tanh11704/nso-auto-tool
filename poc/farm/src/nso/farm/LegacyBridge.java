@@ -10,6 +10,8 @@ public final class LegacyBridge {
     private final LegacyGamePort port;
     private final LoginController login;
     private final boolean gameplayAllowed;
+    private final NativeApp nativeApp;
+    private boolean appControl;
     private Map<String,Object> profile;
     public LegacyBridge(Path game,ClassLoader loader) throws Exception {
         this(game,loader,false);
@@ -18,7 +20,7 @@ public final class LegacyBridge {
         if(!NsoPoc.PINNED.get("game.jar").equals(NsoPoc.sha256(game)))throw new IllegalStateException("UNSUPPORTED_GAME_HASH");
         this.loader=loader;
         this.gameplayAllowed=gameplayAllowed;
-        access=new LegacyAccess(loader);port=new LegacyGamePort(access);login=new LoginController(port);
+        access=new LegacyAccess(loader);port=new LegacyGamePort(access);login=new LoginController(port);nativeApp=new NativeApp(access);
     }
     private Class<?> cls(String s) throws Exception{
         return Class.forName(s,true,loader);
@@ -196,6 +198,7 @@ public final class LegacyBridge {
     }
     public Map<String,Object> activate(Map<String,Object> p,boolean buffActive)throws Exception {
         requireGameplay();
+        if(appControl)throw new IllegalStateException("APP_CONTROL_ACTIVE");
         if(profile==null)throw new IllegalStateException("CONFIGURE_REQUIRED");
         for(String key:List.of("account","network","role","party"))
             if(!Objects.equals(profile.get(key),p.get(key)))throw new IllegalStateException("RECONFIGURE_REQUIRED");
@@ -205,15 +208,27 @@ public final class LegacyBridge {
             return port.activate(profile,buffActive);
         }catch(Exception failed){port.deactivate();throw failed;}
     }
+    /** Settings with no client mapping yet: must stay off. Single source for validation and the dashboard (/api/info). */
+    public static final List<String> UNSUPPORTED_SUPPORT=List.of("useSupportSkill","changeMapWhenNoBoss","remap","suicideWhenOutOfMp","autoBuyFood","antiPkAtMapEntry");
+    public static final List<String> UNSUPPORTED_COMBAT=List.of("huntTatl","followParty","dodgePk","usePill","useClone","autoHsl");
+    public static final List<String> GRINDER_MOB_FILTER=List.of("normal","elite","leader");
+    /** Dotted profile paths the dashboard must keep off, and those a GRINDER must keep on. */
+    public static List<String> unsupportedPaths(){
+        var paths=new ArrayList<String>();for(String f:UNSUPPORTED_SUPPORT)paths.add("support."+f);paths.add("support.autoFood.enabled");
+        for(String f:UNSUPPORTED_COMBAT)paths.add("combat."+f);paths.add("loot.filter");return List.copyOf(paths);
+    }
+    public static List<String> grinderRequiredPaths(){
+        var paths=new ArrayList<String>();for(String f:GRINDER_MOB_FILTER)paths.add("combat."+f);paths.add("support.autoHp.enabled");paths.add("support.autoMp.enabled");return List.copyOf(paths);
+    }
     public static void validateActivation(Map<String,Object> p) {
         var support=Data.section(p,"support");var combat=Data.section(p,"combat");var buff=Data.section(p,"buff");
-        for(String field:List.of("useSupportSkill","changeMapWhenNoBoss","remap","suicideWhenOutOfMp","autoBuyFood","antiPkAtMapEntry"))
+        for(String field:UNSUPPORTED_SUPPORT)
             if(Data.bool(support,field))throw new IllegalArgumentException("UNSUPPORTED_SETTING");
         if(Data.bool(Data.section(support,"autoFood"),"enabled"))throw new IllegalArgumentException("UNSUPPORTED_FOOD_SETTING");
-        for(String field:List.of("huntTatl","followParty","dodgePk","usePill","useClone","autoHsl"))
+        for(String field:UNSUPPORTED_COMBAT)
             if(Data.bool(combat,field))throw new IllegalArgumentException("UNSUPPORTED_COMBAT_SETTING");
         if(!"BUFFER".equals(p.get("role"))) {
-            for(String field:List.of("normal","elite","leader"))if(!Data.bool(combat,field))throw new IllegalArgumentException("UNSUPPORTED_MOB_FILTER");
+            for(String field:GRINDER_MOB_FILTER)if(!Data.bool(combat,field))throw new IllegalArgumentException("UNSUPPORTED_MOB_FILTER");
             if(!Data.bool(Data.section(support,"autoHp"),"enabled")||!Data.bool(Data.section(support,"autoMp"),"enabled"))
                 throw new IllegalArgumentException("LEGACY_RECOVERY_CANNOT_BE_DISABLED");
         }
@@ -223,6 +238,7 @@ public final class LegacyBridge {
     }
     public Map<String,Object> tick()throws Exception {
         login.tick(System.currentTimeMillis());
+        if(appControl)return Map.of("reason","APP_CONTROL");
         if(profile!=null && port.inGame()) {
             if(!port.grindActive())port.tickParty();
             port.tickFollow(profile,System.currentTimeMillis());
@@ -232,5 +248,29 @@ public final class LegacyBridge {
     }
     public Map<String,Object> deactivate()throws Exception {
         login.close();port.deactivate();return Map.of("activated",false,"buffActive",false,"grindActive",false);
+    }
+    public Map<String,Object> appControl(boolean enabled)throws Exception {
+        requireGameplay();
+        if(!port.inGame())throw new IllegalStateException("APP_REQUIRES_IN_GAME");
+        if(appControl!=enabled) {
+            if(enabled)nativeApp.rememberManaged();
+            port.deactivate();
+            if(!enabled) {
+                nativeApp.open("game");
+                nativeApp.restoreManaged();
+            }
+            appControl=enabled;
+        }
+        return Map.of("control",appControl,"entries",NativeApp.entries());
+    }
+    public Map<String,Object> app(Map<String,Object> request)throws Exception {
+        requireGameplay();
+        if(!port.inGame())throw new IllegalStateException("APP_REQUIRES_IN_GAME");
+        if(!appControl){
+            if(!request.isEmpty())throw new IllegalStateException("APP_CONTROL_REQUIRED");
+            return Map.of("control",false,"entries",NativeApp.entries());
+        }
+        var view=request.isEmpty()?nativeApp.snapshot():nativeApp.operate(request);
+        var result=new LinkedHashMap<String,Object>(view);result.put("control",true);result.put("entries",NativeApp.entries());return result;
     }
 }

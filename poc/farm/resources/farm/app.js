@@ -7,13 +7,29 @@ function authHeader(){
  return 'Bearer '+token;
 }
 async function api(path,method='GET',body){const r=await fetch('/api/'+path,{method,headers:{Authorization:authHeader(),...(body===undefined?{}:{'Content-Type':'application/json'})},body:body===undefined?undefined:JSON.stringify(body)});if(!r.ok){let e;try{e=await r.json();}catch{e={error:'HTTP '+r.status};}throw Error(e.error);}return r.json();}
-const errorMessages={INVALID_ACCESS_TOKEN:'Token không hợp lệ. Hãy dán đúng chuỗi 64 ký tự 0–9/a–f từ file token, không dán lệnh hoặc đường dẫn.',UNSUPPORTED_FAR_BUFF:'Bật chế độ tới buff rồi quay về trong Nhóm / Buff để dùng buff xa.',P5_WINDOW_EXPIRED:'Lượt thử P5 đã hết thời gian.',PINNED_SERVER_CHANGED:'Server đã chọn nằm ngoài lượt P5 đang mở.',PROXY_GCF_NOT_READY:'IP riêng (proxy) chưa hỗ trợ chạy thật; chuyển ô sang Chung IP.',SERVER_DNS_FAILED:'Không phân giải được địa chỉ server; kiểm tra mạng rồi thử lại.',SERVER_NOT_IN_CATALOG:'Server không có trong danh sách đã ghim.',CREDENTIALS_REQUIRED:'Chưa lưu mật khẩu cho ô này.',NETWORK_GATE_P5:'Daemon đang chạy offline; khởi động lại với --mode live để chạy thật.'};
-function report(e,target='error'){$(target).textContent=errorMessages[e.message]||e.message;}
+const errorMessages={INVALID_ACCESS_TOKEN:'Token không hợp lệ. Hãy dán đúng chuỗi 64 ký tự 0–9/a–f từ file token, không dán lệnh hoặc đường dẫn.',UNSUPPORTED_FAR_BUFF:'Bật chế độ tới buff rồi quay về trong Nhóm / Buff để dùng buff xa.',P5_WINDOW_EXPIRED:'Lượt thử P5 đã hết thời gian.',PINNED_SERVER_CHANGED:'Server đã chọn nằm ngoài lượt P5 đang mở.',PROXY_GCF_NOT_READY:'IP riêng (proxy) chưa hỗ trợ chạy thật; chuyển ô sang Chung IP.',SERVER_DNS_FAILED:'Không phân giải được địa chỉ server; kiểm tra mạng rồi thử lại.',SERVER_NOT_IN_CATALOG:'Server không có trong danh sách đã ghim.',CREDENTIALS_REQUIRED:'Chưa lưu mật khẩu cho ô này.',NETWORK_GATE_P5:'Daemon đang chạy offline; khởi động lại với --mode live để chạy thật.',UNSUPPORTED_SETTING:'Đang bật tính năng chưa hỗ trợ; mở Cài đặt và tắt các mục gắn nhãn “chưa hỗ trợ”.',UNSUPPORTED_FOOD_SETTING:'“Tự ăn thức ăn” chưa hỗ trợ; tắt trong Cài đặt.',UNSUPPORTED_COMBAT_SETTING:'Đang bật mục Tàn sát chưa hỗ trợ; mở Cài đặt → Tàn sát.',UNSUPPORTED_LOOT_FILTER:'Lọc item chưa hỗ trợ; xoá “ID item lọc” trong Nhặt / Lọc.',UNSUPPORTED_POINTS_SETTING:'Tự cộng điểm trong profile farm/buff chưa hỗ trợ; dùng mục Tự động của app.',UNSUPPORTED_MOB_FILTER:'Ô đánh quái phải bật đủ Quái thường, Tinh anh, Thủ lĩnh.',LEGACY_RECOVERY_CANNOT_BE_DISABLED:'Ô đánh quái phải bật Tự hồi HP và MP.'};
+/* Paths come from /api/info (LegacyBridge is the single source); labels are only for messages. */
+let unsupported=new Set(),grinderRequired=new Set();
+Object.assign(errorMessages,{APP_REQUIRES_IN_GAME:'Bắt đầu ô và chờ nhân vật vào game để dùng chức năng app.',APP_UNAVAILABLE_IN_SIMULATION:'Chức năng gốc của app có trong worker game thật. Chế độ mô phỏng chỉ minh hoạ farm/buff.',APP_CONTROL_REQUIRED:'Bật “Điều khiển app” để thao tác.',APP_CONTROL_ACTIVE:'Ô đang được điều khiển qua app.',APP_RECOVERY_UNAVAILABLE:'App không cho bật hồi phục tại trạng thái hiện tại.',APP_UPGRADE_PENDING:'Đang chờ kết quả nâng cấp từ server. Làm mới để xem kết quả; không gửi lại lượt đang chờ.',APP_INVENTORY_CHANGED:'Hành trang đã thay đổi. Làm mới rồi chọn lại vật phẩm.',APP_UPGRADE_EQUIPMENT_REQUIRED:'Chọn trang bị cần nâng cấp.',APP_UPGRADE_STONES_REQUIRED:'Chọn ít nhất một ô đá để nâng cấp.',APP_UPGRADE_MAX_LEVEL:'Trang bị đã đạt giới hạn nâng cấp của client.',APP_UPGRADE_MATERIAL_LIMIT:'Số ô vật liệu vượt giới hạn của client.',APP_UPGRADE_INSURANCE_LIMIT:'Chỉ chọn một bảo hiểm cho mỗi lượt.',APP_UPGRADE_TABLE_UNAVAILABLE:'Client chưa có bảng phí/tỉ lệ cho trang bị này.',APP_UPGRADE_FUNDS_REQUIRED:'Không đủ yên/xu hoặc lượng cho lượt nâng cấp này.',APP_UPGRADE_SELECTION_FAILED:'Client không nhận vật phẩm đã chọn. Làm mới hành trang.',APP_VIEW_CHANGED:'Màn hình app đã thay đổi. Bấm Làm mới rồi thực hiện lại thao tác.',INVALID_APP_NUMBER:'Nhập số nguyên hợp lệ trong giới hạn của app.',INVALID_APP_TEXT:'Nội dung không hợp lệ hoặc vượt độ dài cho phép.',INVALID_APP_CHOICE:'Lựa chọn không hợp lệ.'});
+const FIELD_LABELS={'support.useSupportSkill':'Dùng skill hỗ trợ','support.autoBuyFood':'Tự mua thức ăn','support.antiPkAtMapEntry':'Tránh PK ở cửa map','support.changeMapWhenNoBoss':'Đổi map khi hết boss','support.remap':'Remap','support.suicideWhenOutOfMp':'Tự sát hết MP','support.autoFood.enabled':'Tự ăn thức ăn','combat.huntTatl':'Săn tinh anh / thủ lĩnh','combat.followParty':'Theo nhóm','combat.dodgePk':'Tránh PK','combat.usePill':'Dùng đan','combat.useClone':'Dùng phân thân','combat.autoHsl':'Hồi sinh lượng','loot.filter':'ID item lọc (tab Nhặt / Lọc)','combat.normal':'Quái thường','combat.elite':'Tinh anh','combat.leader':'Thủ lĩnh','support.autoHp.enabled':'Tự hồi HP','support.autoMp.enabled':'Tự hồi MP'};
+function valueAt(path){try{return get(current,path);}catch{return undefined;}}
+/** What the open profile must change before it can run for real, in the user's words. */
+function blockedSettings(){
+ if(!current)return [];const out=[];
+ for(const p of unsupported){const v=valueAt(p);if(Array.isArray(v)?v.length:v===true)out.push('tắt “'+(FIELD_LABELS[p]||p)+'”');}
+ if(current.role!=='BUFFER')for(const p of grinderRequired)if(valueAt(p)!==true)out.push('bật “'+(FIELD_LABELS[p]||p)+'”');
+ if(Object.values(current.points||{}).includes(true))out.push('tắt các mục tự cộng điểm trong profile farm/buff');
+ return out;
+}
+function report(e,target='error'){
+ const settings=/^UNSUPPORTED_(SETTING|FOOD_SETTING|COMBAT_SETTING|LOOT_FILTER|POINTS_SETTING|MOB_FILTER)$|^LEGACY_RECOVERY_CANNOT_BE_DISABLED$/.test(e.message)?blockedSettings():[];
+ $(target).textContent=settings.length?'Chưa chạy thật được, hãy '+settings.join(', ')+' rồi Lưu.':errorMessages[e.message]||e.message;
+}
 function clearError(){ $('error').textContent='';$('panelError').textContent=''; }
 const labels={CONFIGURED:'Đã cấu hình',STARTING:'Đang khởi động',LOGGING_IN:'Đang đăng nhập',IN_GAME:'Trong game',RUNNING:'Đang chạy',RECONNECTING:'Đang kết nối lại',STOPPING:'Đang dừng',ERROR:'Lỗi'};
 Object.assign(errorMessages,{BUFF_TARGET_SLOT_NOT_FOUND:'Ô mục tiêu không còn tồn tại.',BUFF_TARGET_SERVER_MISMATCH:'Các ô mục tiêu phải cùng server với Quạt.',BUFF_SELF_TARGET:'Quạt không thể chọn chính ô của mình.',BUFF_TARGET_SLOT_LIST_INVALID:'Danh sách mục tiêu không hợp lệ hoặc có ô bị lặp.',BUFF_TARGET_SLOT_IN_USE:'Bỏ tick ô này trong cấu hình các Quạt trước khi xoá.'});
 const activityLabels={ZONE_REJECTED:'Khu không vào được; tạm bỏ chuyến và chờ thử lại',BUFF_STATION:'Buff theo điểm chờ',WAITING_ACTIVATION:'Đang bật auto buff',BUFF_HOME:'Đã về điểm chờ',BUFF_WAITING_READY:'Chờ skill / hồi MP tại điểm chờ',BUFF_RETURNING:'Đang quay về điểm chờ',BUFF_OUTBOUND:'Đang tới buff',WAITING_ZONE_POLE:'Chưa tìm thấy cột khu; hãy chọn vị trí lúc bắt đầu nếu map không có cột',WAITING_SHARED_TARGET:'Chờ vị trí mục tiêu; không dò khu',FOLLOW_SHARED_ZONE:'Đang tới đúng khu được chia sẻ',FOLLOW_MAP_COOLDOWN:'Đang chờ lượt đổi map',GRINDING:'Đang đánh quái',BUFFING:'Đang buff',WAITING_TARGET:'Đang chờ mục tiêu',RECOVERING_MP:'Đang hồi MP',FOLLOW_TARGET_MAP:'Đang tới map của mục tiêu',FOLLOW_SEARCHING_ZONE:'Đang tìm khu của mục tiêu',FOLLOW_WAITING_ZONE_ACK:'Đang chờ đổi khu',FOLLOW_TRAVELLING:'Đang di chuyển tới mục tiêu',FOLLOW_APPROACHING:'Đang tiến vào tầm buff',FOLLOW_WAITING_VISIBILITY:'Đang tìm lại mục tiêu',FOLLOW_ZONE_COOLDOWN:'Đang chờ lượt đổi khu',FOLLOW_MOVE_COOLDOWN:'Đang tiếp cận mục tiêu',FOLLOW_PATH_BLOCKED:'Chưa đi được tới mục tiêu; sẽ thử lại',FOLLOW_IN_RANGE:'Mục tiêu đã trong tầm buff',WAITING_SUPPORT_SKILL:'Chưa có skill hỗ trợ phù hợp',FAN_CLASS_REQUIRED:'Nhân vật cần thuộc phái Quạt',BUFF_WATCHDOG_DISABLED:'Auto buff đã dừng do xung đột chế độ; hãy Dừng rồi Bắt đầu lại'};
-function activity(s){if(s.error)return errorMessages[s.error]||s.error;if(['RECOVERING_MP','BUFF_WATCHDOG_DISABLED'].includes(s.reason))return activityLabels[s.reason]||s.reason;const follow=s.snapshot.followReason;if(s.state==='RUNNING'&&s.role==='BUFFER'&&follow&&follow!=='DISABLED')return activityLabels[follow]||activityLabels[s.reason]||s.reason;return activityLabels[s.reason]||s.reason;}
+function activity(s){if(s.error)return errorMessages[s.error]||s.error;if(s.appControl&&s.state==='RUNNING')return 'Điều khiển từ app · farm/buff website tạm ngưng';if(['RECOVERING_MP','BUFF_WATCHDOG_DISABLED'].includes(s.reason))return activityLabels[s.reason]||s.reason;const follow=s.snapshot.followReason;if(s.state==='RUNNING'&&s.role==='BUFFER'&&follow&&follow!=='DISABLED')return activityLabels[follow]||activityLabels[s.reason]||s.reason;return activityLabels[s.reason]||s.reason;}
 const networkLabel=n=>n==='shared'?'Chung IP':n==='auto'?'Tự gán proxy':n;
 const uptime=sec=>{const m=Math.floor((sec||0)/60);return m<60?m+' phút':Math.floor(m/60)+' giờ '+(m%60)+' phút';};
 function slotCard(s){
@@ -64,10 +80,10 @@ function openFrom(button,label,key,fn){
 }
 /* While a panel request is in flight the form is inert, so edits cannot be made and then lost when save() replaces `current`. */
 async function panelAction(button,label,fn){
- if(panelBusy)return;panelBusy=true;clearError();$('settings').inert=true;
+ if(panelBusy||appBusy)return;panelBusy=true;clearError();$('settings').inert=true;
  try{await busy(button,label,fn,['save','start','stop','delete','prepareP5','close'].map($));}catch(e){report(e,'panelError');}finally{panelBusy=false;$('settings').inert=false;render();}
 }
-$('login').onsubmit=e=>{e.preventDefault();clearError();busy(e.submitter||$('login').querySelector('button'),'Đang kết nối…',async()=>{token=$('token').value.trim();try{const info=await api('info');[servers,proxies,slots]=await Promise.all([api('servers'),api('proxies'),api('slots')]);$('token').value='';$('auth').hidden=true;$('workspace').hidden=false;$('prepareP5').hidden=info.mode==='live'||info.mode==='p5'&&!info.profileApprovalRequired;$('p5Review').hidden=$('prepareP5').hidden;$('prepareP5').parentElement.hidden=$('prepareP5').hidden;$('banner').textContent=(info.mode==='fake'?'MÔ PHỎNG OFFLINE · ':info.mode==='live'?'CHẠY THẬT · ':info.mode==='p5'?'P5 · ':'OFFLINE · ')+info.message+' Cài đặt chưa map đầy đủ sẽ không được áp dụng vào game thật.';render();events();}catch(err){report(err);token='';}});};
+$('login').onsubmit=e=>{e.preventDefault();clearError();busy(e.submitter||$('login').querySelector('button'),'Đang kết nối…',async()=>{token=$('token').value.trim();try{const info=await api('info');unsupported=new Set(info.unsupported||[]);appCatalog=info.appEntries||[];grinderRequired=new Set(info.grinderRequired||[]);[servers,proxies,slots]=await Promise.all([api('servers'),api('proxies'),api('slots')]);$('token').value='';$('auth').hidden=true;$('workspace').hidden=false;$('prepareP5').hidden=info.mode==='live'||info.mode==='p5'&&!info.profileApprovalRequired;$('p5Review').hidden=$('prepareP5').hidden;$('prepareP5').parentElement.hidden=$('prepareP5').hidden;$('banner').textContent=(info.mode==='fake'?'MÔ PHỎNG OFFLINE · ':info.mode==='live'?'CHẠY THẬT · ':info.mode==='p5'?'P5 · ':'OFFLINE · ')+info.message+' Mở Chức năng app để dùng đầy đủ menu gốc.';render();events();}catch(err){report(err);token='';}});};
 async function events(){streamController?.abort();streamController=new AbortController();while(!streamController.signal.aborted){try{const r=await fetch('/api/events',{headers:{Authorization:authHeader()},signal:streamController.signal});if(!r.ok)throw Error('SSE '+r.status);$('connection').textContent='Daemon đã kết nối';const reader=r.body.getReader(),decoder=new TextDecoder();let text='';while(true){const chunk=await reader.read();if(chunk.done)throw Error('Daemon offline');text+=decoder.decode(chunk.value,{stream:true});let end;while((end=text.indexOf('\n\n'))>=0){const event=text.slice(0,end);text=text.slice(end+2);const data=event.split('\n').find(l=>l.startsWith('data: '));if(data){slots=JSON.parse(data.slice(6));render();}}}}catch(e){$('connection').textContent='Mất kết nối · đang thử lại';if(streamController.signal.aborted)return;await new Promise(r=>setTimeout(r,2000));}}}
 $('shared').onclick=()=>{group='shared';$('shared').classList.add('selected');$('private').classList.remove('selected');render();};$('private').onclick=()=>{group='private';$('private').classList.add('selected');$('shared').classList.remove('selected');render();};
 $('add').onclick=()=>openFrom($('add'),'Đang tạo…','add',()=>{let n=1;while(slots.some(s=>s.id===String(n).padStart(2,'0')))n++;return openSlot(String(n).padStart(2,'0'));});
@@ -75,9 +91,14 @@ function field(parent,title,path,type='text',options){
  const label=el('label'),value=get(current,path);let input;
  if(options){input=el('select');for(const option of options){const [v,t]=Array.isArray(option)?option:[option,option],o=el('option',t);o.value=v;input.append(o);}input.value=value;}
  else{input=el('input');input.type=type;if(type==='checkbox'){label.classList.add('check');input.checked=value;}else input.value=Array.isArray(value)?value.join(', '):value;}
- if(type==='checkbox'){const phase=title.match(/^(.*) · (P\d+)$/),text=el('span',phase?phase[1]:title);if(phase)text.append(el('span',phase[2],'tag'));label.append(input,text);}
- else label.append(title,input);
- input.dataset.path=path;input.onchange=()=>{let v=type==='checkbox'?input.checked:type==='number'?Number(input.value):input.value;if(Array.isArray(value))v=input.value.split(',').map(s=>s.trim()).filter(Boolean);set(current,path,v);if(['account.server','role'].includes(path))featureFields();if(['buff.farBuff','buff.farRevive'].includes(path)&&v){current.buff.returnAfterBuff=true;featureFields();}if(path==='buff.returnAfterBuff'&&!v){current.buff.farBuff=false;current.buff.farRevive=false;featureFields();}};
+ /* Unsupported settings can only be switched off, grinder-required ones only on; a stored invalid value stays editable so it can be fixed. */
+ const off=unsupported.has(path),req=!off&&grinderRequired.has(path)&&current.role!=='BUFFER';
+ if(type==='checkbox'){
+  const phase=title.match(/^(.*) · (P\d+)$/),text=el('span',phase?phase[1]:title),tag=off?'chưa hỗ trợ':req?'bắt buộc':phase?.[2];if(tag)text.append(el('span',tag,'tag'));label.append(input,text);
+  if(off||req){input.disabled=off?!input.checked:input.checked;label.classList.toggle('locked',input.disabled);label.classList.toggle('invalid',!input.disabled);if(input.disabled)label.title=off?'Chưa hỗ trợ khi chạy thật':'Bắt buộc với ô đánh quái';}
+ }
+ else{const t=el('span',title);if(off)t.append(el('span','chưa hỗ trợ','tag'));label.append(t,input);if(off){input.disabled=!input.value;input.placeholder='Chưa hỗ trợ';label.classList.toggle('locked',input.disabled);label.classList.toggle('invalid',!input.disabled);}}
+ input.dataset.path=path;input.onchange=()=>{let v=type==='checkbox'?input.checked:type==='number'?Number(input.value):input.value;if(Array.isArray(value))v=input.value.split(',').map(s=>s.trim()).filter(Boolean);set(current,path,v);if(['account.server','role'].includes(path)||off||req)featureFields();if(['buff.farBuff','buff.farRevive'].includes(path)&&v){current.buff.returnAfterBuff=true;featureFields();}if(path==='buff.returnAfterBuff'&&!v){current.buff.farBuff=false;current.buff.farRevive=false;featureFields();}};
  parent.append(label);return input;}
 function section(parent,title,hint){const g=el('section',undefined,'group'),head=el('div',undefined,'group-head');head.append(el('h3',title));if(hint)head.append(el('p',hint,'hint'));g.append(head);parent.append(g);return g;}
 const grid=(g,cls='fields')=>{const d=el('div',undefined,cls);g.append(d);return d;};
@@ -89,14 +110,14 @@ async function openSlot(id,game=false){clearError();$('p5Review').textContent=''
  const label=el('label','Mật khẩu'),password=el('input');password.id='password';password.type='password';password.autocomplete='new-password';password.placeholder='Để trống để giữ nguyên';label.append(password);g.append(label);
  field(g,'Nhóm mạng','network.group','text',[['shared','Chung IP'],['auto','Tự gán proxy còn chỗ'],...Object.keys(proxies)]);
  featureTabs();featureFields();showGame(game);render();}
-const tabs=['Tính năng','Nhóm / Buff','Nhặt / Lọc','Tàn sát','PK âm','Đập đồ','Danh vọng','Hang động','Auto 20'],supportedTabs=new Set(tabs.slice(0,4));
-function featureTabs(){const nav=$('features');nav.replaceChildren();for(const t of tabs){const b=el('button',t,(t===tab?'selected ':'')+(supportedTabs.has(t)?'':'soon'));b.type='button';if(!supportedTabs.has(t))b.title='Chưa hỗ trợ · cần mapping client';b.onclick=()=>{tab=t;featureTabs();featureFields();};nav.append(b);}}
+const tabs=['Tính năng','Nhóm / Buff','Nhặt / Lọc','Tàn sát','PK âm','Đập đồ','Danh vọng','Hang động','Auto 20'];
+function featureTabs(){const nav=$('features');nav.replaceChildren();for(const t of tabs){const b=el('button',t,t===tab?'selected':'');b.type='button';b.onclick=()=>{tab=t;featureTabs();featureFields();};nav.append(b);}}
 function featureFields(){const f=$('featureFields');f.replaceChildren();const check=(p,label,path)=>field(p,label,path,'checkbox'),number=(p,label,path)=>field(p,label,path,'number');
  if(tab==='Tính năng'){
   const heal=grid(section(f,'Hồi phục','Bật tự hồi và đặt ngưỡng kích hoạt.'));
   for(const [n,k] of [['HP','autoHp'],['MP','autoMp']]){check(heal,'Tự hồi '+n,'support.'+k+'.enabled');number(heal,'Ngưỡng '+n+' (%)','support.'+k+'.belowPercent');}
   check(heal,'Tự ăn thức ăn','support.autoFood.enabled');number(heal,'Cấp thức ăn','support.autoFood.foodLevel');
-  const auto=grid(section(f,'Tự động','Mục gắn nhãn P7 chưa áp dụng vào game thật.'),'checks');
+  const auto=grid(section(f,'Tự động','Mục gắn nhãn “chưa hỗ trợ” chưa áp dụng vào game thật, chỉ tắt được.'),'checks');
   for(const [label,key] of [['Tự kết nối lại','autoReconnect'],['Dùng skill hỗ trợ','useSupportSkill'],['Tự mua thức ăn','autoBuyFood'],['Tránh PK ở cửa map','antiPkAtMapEntry'],['Đổi map khi hết boss · P7','changeMapWhenNoBoss'],['Remap · P7','remap'],['Tự sát hết MP · P7','suicideWhenOutOfMp']])check(auto,label,'support.'+key);
   number(grid(section(f,'Chiến đấu')),'Khoảng cách đánh','combat.attackRange');
  }
@@ -117,9 +138,18 @@ function featureFields(){const f=$('featureFields');f.replaceChildren();const ch
   const all=el('label',undefined,'check'),input=el('input');input.type='checkbox';input.checked=current.buff.skills==='ALL_BUFF';input.onchange=()=>{current.buff.skills=input.checked?'ALL_BUFF':[];featureFields();};all.append(input,el('span','Toàn bộ skill buff đã học'));list.append(all);
   for(const skill of skills){const l=el('label',undefined,'check'),c=el('input');c.type='checkbox';c.checked=current.buff.skills==='ALL_BUFF'||current.buff.skills.includes(skill.id);c.onchange=()=>{if(current.buff.skills==='ALL_BUFF')current.buff.skills=skills.map(s=>s.id);current.buff.skills=c.checked?[...new Set([...current.buff.skills,skill.id])]:current.buff.skills.filter(id=>id!==skill.id);input.checked=false;};l.append(c,el('span',skill.name+' · ID '+skill.id));list.append(l);}
  }
- else if(tab==='Nhặt / Lọc'){const g=grid(section(f,'Nhặt đồ'));number(g,'Khoảng cách nhặt','loot.range');field(g,'ID item lọc','loot.filter').placeholder='Cách nhau bởi dấu phẩy';}
+ else if(tab==='Nhặt / Lọc'){const g=grid(section(f,'Nhặt đồ'));number(g,'Khoảng cách nhặt','loot.range');const lf=field(g,'ID item lọc','loot.filter');if(!unsupported.has('loot.filter'))lf.placeholder='Cách nhau bởi dấu phẩy';}
  else if(tab==='Tàn sát'){const g=grid(section(f,'Đánh quái','Tự tắt với vai trò Quạt buff.'),'checks');for(const [label,key] of [['Quái thường','normal'],['Tinh anh','elite'],['Thủ lĩnh','leader'],['Săn tinh anh / thủ lĩnh','huntTatl'],['Theo nhóm','followParty'],['Tránh PK','dodgePk'],['Dùng đan','usePill'],['Dùng phân thân','useClone'],['Hồi sinh lượng','autoHsl']])check(g,label,'combat.'+key);}
- else section(f,tab).append(el('p','Chưa hỗ trợ · cần mapping client.','empty'));
+ else {
+  const entry={'PK âm':'pk-negative','Hang động':'cave','Auto 20':'auto-level','Đập đồ':'upgrade','Danh vọng':'reputation'}[tab];
+  const hints={'Đập đồ':'Form riêng để chọn trang bị, đá/bảo hiểm và phương pháp nâng cấp.','Danh vọng':'Form riêng hiển thị 10 chỉ số danh vọng và tiến độ nhiệm vụ hiện có trong game.'};
+  const g=section(f,tab,hints[tab]||'Các ô nhập, lựa chọn và nút lưu được đọc trực tiếp từ app.');
+  const b=el('button','Mở '+tab+' trong app');b.type='button';b.onclick=()=>showApp(entry);g.append(b);
+ }
+ if(['Tính năng','Nhóm / Buff','Nhặt / Lọc','Tàn sát'].includes(tab)){
+  const entry={'Tính năng':'automation','Nhóm / Buff':'party','Nhặt / Lọc':'loot','Tàn sát':'menu'}[tab],g=section(f,'Chức năng đầy đủ trong app','Dùng menu gốc để thao tác các mục ngoài cấu hình farm/buff bên trên.');
+  const b=el('button','Mở trong app','secondary');b.type='button';b.onclick=()=>showApp(entry);g.append(b);
+ }
 }
 function targetCheckboxes(parent){
  const g=section(parent,'Các ô mục tiêu (cùng server)','Không tick ô nào: không tự chọn các ô cùng server. Nick ngoài hệ thống để giai đoạn sau.');
@@ -135,7 +165,7 @@ function targetCheckboxes(parent){
  const invalid=selected.filter(id=>!peers.some(s=>s.id===id));
  if(invalid.length){const actions=el('div',undefined,'inline-actions');for(const id of invalid){const button=el('button','Bỏ Ô '+id+' (khác server / không còn tồn tại)','secondary');button.type='button';button.onclick=()=>{current.buff.targetSlots=current.buff.targetSlots.filter(slot=>slot!==id);featureFields();};actions.append(button);}g.append(actions);}
 }
-function closePanel(){if(panelBusy)return;$('panel').hidden=true;$('shade').hidden=true;clearInterval(frameTimer);frameTimer=null;if(frameUrl){URL.revokeObjectURL(frameUrl);frameUrl=null;}current=null;}
+function closePanel(){if(panelBusy||appBusy)return;$('panel').hidden=true;$('shade').hidden=true;clearInterval(frameTimer);frameTimer=null;if(frameUrl){URL.revokeObjectURL(frameUrl);frameUrl=null;}current=null;appView=null;appRequest++;}
 $('close').onclick=closePanel;$('shade').onclick=closePanel;document.addEventListener('keydown',e=>{if(e.key==='Escape')closePanel();});
 async function save(){if(!current)return;const id=current.slot,currentProfile=current;const saved=await api('slots/'+id+'/profile','PUT',currentProfile);current=saved;const password=$('password').value;if(password){try{await api('slots/'+id+'/credentials','PUT',{password});}finally{$('password').value='';}}slots=await api('slots');render();}
 $('prepareP5').onclick=()=>panelAction($('prepareP5'),'Đang kiểm tra…',async()=>{await save();const review=await api('slots/'+current.slot+'/prepare-p5','POST');$('p5Review').textContent=JSON.stringify(review,null,2);});
@@ -143,8 +173,8 @@ $('save').onclick=()=>panelAction($('save'),'Đang lưu…',save);
 $('start').onclick=()=>panelAction($('start'),'Đang khởi động…',async()=>{await save();await api('slots/'+current.slot+'/start','POST');slots=await api('slots');});
 $('stop').onclick=()=>panelAction($('stop'),'Đang dừng…',async()=>{await api('slots/'+current.slot+'/stop','POST');slots=await api('slots');});
 $('delete').onclick=()=>{if(!current||panelBusy||!confirm('Xoá ô '+current.slot+'? Cấu hình của ô sẽ bị xoá.'))return;let deleted=false;panelAction($('delete'),'Đang xoá…',async()=>{await api('slots/'+current.slot,'DELETE');deleted=true;slots=await api('slots');}).then(()=>{if(deleted)closePanel();});};
-function showGame(game){$('settings').hidden=game;$('game').hidden=!game;$('settingsTab').classList.toggle('selected',!game);$('gameTab').classList.toggle('selected',game);clearInterval(frameTimer);frameTimer=null;if(game){updateFrame();frameTimer=setInterval(updateFrame,500);}}
-async function updateFrame(){if(loadingFrame||!current)return;loadingFrame=true;const id=current.slot;try{const r=await fetch('/api/slots/'+id+'/frame',{headers:{Authorization:authHeader()}});if(!r.ok)throw Error('Frame chưa có; hãy bắt đầu ô.');const blob=await r.blob();if(current?.slot!==id)return;const url=URL.createObjectURL(blob);$('gameFrame').src=url;if(frameUrl)URL.revokeObjectURL(frameUrl);frameUrl=url;}catch(e){$('gameFrame').alt=e.message;}finally{loadingFrame=false;}}
+function showGame(game){if(appBusy)return;$('save').hidden=false;$('app').hidden=true;$('appTab').classList.remove('selected');$('settings').hidden=game;$('game').hidden=!game;$('settingsTab').classList.toggle('selected',!game);$('gameTab').classList.toggle('selected',game);clearInterval(frameTimer);frameTimer=null;if(game){updateFrame();frameTimer=setInterval(updateFrame,500);}}
+async function updateFrame(){if(loadingFrame||!current)return;loadingFrame=true;const id=current.slot,target=$('app').hidden?$('gameFrame'):$('appFrame');try{const r=await fetch('/api/slots/'+id+'/frame',{headers:{Authorization:authHeader()}});if(!r.ok)throw Error('Frame chưa có; hãy bắt đầu ô.');const blob=await r.blob();if(current?.slot!==id)return;const url=URL.createObjectURL(blob);target.src=url;if(frameUrl)URL.revokeObjectURL(frameUrl);frameUrl=url;}catch(e){target.alt=e.message;}finally{loadingFrame=false;}}
 $('settingsTab').onclick=()=>showGame(false);$('gameTab').onclick=()=>showGame(true);
 async function proxyRows(){proxies=await api('proxies');const rows=$('proxyRows');rows.replaceChildren();for(const [id,p] of Object.entries(proxies)){const row=el('div',undefined,'proxy-row');row.append(el('span',id+' · '+p.host+':'+p.port+' · tối đa '+p.maxSlots+' ô'));const b=el('button','Xoá','danger');if(deletingProxies.has(id)){b.disabled=true;b.classList.add('busy');b.textContent='Đang xoá…';}b.onclick=()=>{if(deletingProxies.has(id)||!confirm('Xoá proxy '+id+'?'))return;deletingProxies.add(id);proxyTask(b,'Đang xoá…',async()=>{try{await api('proxies/'+id,'DELETE');}catch(e){report(e,'proxyError');}finally{deletingProxies.delete(id);}try{await proxyRows();render();}catch(e){report(e,'proxyError');}});};row.append(b);rows.append(row);}}
 /* The dialog stays open while a proxy request runs, so its result and errors are never shown into a closed dialog. */
@@ -152,3 +182,99 @@ let proxyBusy=0;const deletingProxies=new Set();
 function proxyTask(button,label,fn){proxyBusy++;$('proxyClose').disabled=true;return busy(button,label,fn).finally(()=>{if(!--proxyBusy)$('proxyClose').disabled=false;});}
 $('proxies').addEventListener('cancel',e=>{if(proxyBusy)e.preventDefault();});
 $('proxySettings').onclick=()=>busy($('proxySettings'),'Đang tải…',async()=>{try{await proxyRows();$('proxies').showModal();}catch(e){report(e);}});$('proxyClose').onclick=()=>{if(!proxyBusy)$('proxies').close();};$('proxyForm').onsubmit=e=>{e.preventDefault();const form=e.target,p=new FormData(form),id=p.get('id');$('proxyError').textContent='';const submit=form.querySelector('button');proxyTask(submit,'Đang lưu…',async()=>{for(const input of form.elements)if(input!==submit)input.readOnly=true;try{await api('proxies/'+id,'PUT',{host:p.get('host'),port:Number(p.get('port')),username:p.get('username'),maxSlots:Number(p.get('maxSlots'))});if(p.get('password'))await api('proxies/'+id+'/credentials','PUT',{password:p.get('password')});form.elements.password.value='';await proxyRows();render();}catch(err){report(err,'proxyError');}finally{for(const input of form.elements)input.readOnly=false;}});};
+
+// Project the actual PC menu/forms into HTML. The worker owns command IDs, validation and stale-view checks.
+let appView=null,appBusy=false,appRequest=0,pendingAppEntry='menu';
+let appCatalog=[];
+function appEntries(entries=appCatalog){
+ if(entries.length)appCatalog=entries;
+ const select=$('appEntry');select.replaceChildren();
+ for(const item of entries){const option=el('option',item.label);option.value=item.id;select.append(option);}select.value=pendingAppEntry;
+}
+async function appTask(fn){
+ if(appBusy||panelBusy||!current)return;appBusy=true;const id=current.slot,request=++appRequest;
+ $('appError').textContent='';$('appView').inert=true;$('appKeys').inert=true;
+ for(const key of ['appEnable','appResume','appRefresh','appEntry','save','start','stop','delete','close'])$(key).disabled=true;
+ try{await fn(id,request);}catch(e){if(current?.slot===id&&request===appRequest)report(e,'appError');}
+ finally{appBusy=false;$('appView').inert=false;$('appKeys').inert=false;
+  for(const key of ['appEnable','appResume','appRefresh','save','delete','close'])$(key).disabled=false;
+  $('appEntry').disabled=!appView?.control;render();}
+}
+async function showApp(entry='menu'){
+ if(appBusy||panelBusy||!current)return;appKeys();pendingAppEntry=entry;appView=null;renderApp({control:false,entries:appCatalog});$('appStatus').textContent='Đang đọc trạng thái app…';$('appError').textContent='';
+ $('app').hidden=false;$('settings').hidden=true;$('game').hidden=true;$('save').hidden=true;
+ $('appTab').classList.add('selected');$('gameTab').classList.remove('selected');$('settingsTab').classList.remove('selected');
+ clearInterval(frameTimer);frameTimer=setInterval(updateFrame,500);updateFrame();
+ await appTask(async(id,request)=>{
+  const view=await api('slots/'+id+'/app');if(current?.slot!==id||request!==appRequest)return;
+  renderApp(view);
+  if(view.control)await appOpen(id,entry,request);
+ });
+}
+async function appOpen(id,entry,request){
+ const view=await api('slots/'+id+'/app','POST',{op:'open',entry});
+ if(current?.slot===id&&request===appRequest){pendingAppEntry=entry;renderApp(view);updateFrame();}
+}
+function appValues(){
+ const values={};for(const field of appView?.fields||[]){
+  if(field.type==='input'&&!field.readOnly){const input=document.querySelector('[data-app-input="'+field.id+'"]');if(input&&(!field.password||input.value))values[field.id]=input.value;}
+  if(field.type==='choice'){const select=document.querySelector('[data-app-select="'+field.id+'"]');values[field.id]=field.options.map((_,index)=>select?Number(select.value)===index:!!document.querySelector('[data-app-choice="'+field.id+'-'+index+'"]')?.checked);}
+ }return values;
+}
+function appSubmit(operation,action){
+ const revision=appView?.revision,values=action&&[2,3,7].includes(action.commandType)?{}:appValues();
+ return appTask(async(id,request)=>{
+  const view=await api('slots/'+id+'/app','POST',{op:operation,revision,values,...(action?{action:action.id}:{})});
+  if(current?.slot===id&&request===appRequest){renderApp(view);updateFrame();}
+ });
+}
+function renderApp(view){
+ appView=view;if(view.entry)pendingAppEntry=view.entry;appEntries(view.entries);$('appEntry').disabled=!view.control;
+ $('appEnable').hidden=!!view.control;$('appResume').hidden=!view.control;
+ $('appStatus').textContent=view.control?'App đang điều khiển ô. Farm/buff của website đang tạm ngưng.':'Farm/buff vẫn do website điều khiển.';
+ const parent=$('appView');parent.replaceChildren();if(!view.control||!view.fields)return;
+ const group=section(parent,view.title||'App');
+ if(view.quote)upgradeQuote(group,view.quote);
+ const form=grid(group);
+ group.classList.add('app-form');if(view.kind==='reputation')group.classList.add('reputation-form');
+ for(const field of view.fields){
+  if(field.type==='text'){const p=el('p',field.text,'hint wide');if(field.label)p.prepend(el('strong',field.label+' '));form.append(p);continue;}
+  if(field.type==='input'){
+   const label=el('label',(field.label||'Nội dung')+(field.min===undefined?'':' ('+field.min+'–'+field.max+')')),input=el('input');input.type=field.password?'password':'text';input.value=field.value;input.maxLength=field.maxLength;input.readOnly=field.readOnly;input.dataset.appInput=field.id;input.autocomplete='off';if(field.numeric)input.inputMode='numeric';label.append(input);form.append(label);
+  }else if(field.type==='choice'){
+   const box=el('fieldset',undefined,'app-choice wide');box.append(el('legend',field.label||'Lựa chọn'));
+   if(!field.multiple&&view.kind==='upgrade'){
+    const select=el('select');select.dataset.appSelect=field.id;
+    field.options.forEach((option,index)=>{const item=el('option',option);item.value=String(index);select.append(item);});select.value=String(field.selected.indexOf(true));select.onchange=()=>appSubmit('edit');box.append(select);form.append(box);continue;
+   }
+   if(!field.options.length)box.append(el('p','Không có vật phẩm phù hợp trong hành trang.','hint'));
+   field.options.forEach((option,index)=>{const label=el('label',undefined,'check'),input=el('input');input.type=field.multiple?'checkbox':'radio';input.name='app-'+field.id;input.dataset.appChoice=field.id+'-'+index;input.checked=field.selected[index];input.disabled=(field.locked||[]).includes(index)&&!input.checked;input.onchange=()=>appSubmit('edit');label.append(input,el('span',option));box.append(label);});form.append(box);
+  }
+ }
+ const actions=el('div',undefined,'inline-actions');
+ for(const action of view.actions||[]){const button=el('button',action.label,[2,3,7].includes(action.commandType)?'secondary':'');button.type='button';button.disabled=!!action.disabled;button.onclick=()=>appSubmit('action',action);actions.append(button);}group.append(actions);
+ if(!view.fields.length&&!view.actions.length)group.append(el('p','Thao tác trên màn hình app hoặc mở một chức năng từ danh sách phía trên.','hint'));
+}
+function upgradeQuote(parent,quote={}){
+ const box=el('div',undefined,'upgrade-quote');
+ const money=n=>new Intl.NumberFormat('vi-VN').format(n??0);
+ const rows=[['Trang bị',quote.equipment?(quote.equipment+' · +'+quote.level+' → +'+quote.nextLevel):'Chưa chọn'],['Tài sản',money(quote.yen)+' yên · '+money(quote.xu)+' xu · '+money(quote.gold)+' lượng'],['Vật liệu',(quote.stones??0)+' ô đá · '+(quote.insurance??0)+' bảo hiểm']];
+ if(quote.quoteAvailable)rows.push(['Phí theo client',money(quote.moneyCost)+' yên/xu'+(quote.goldCost?' + '+money(quote.goldCost)+' lượng':'')],['Tỉ lệ hiển thị trong game',quote.successPercent+'%']);
+ for(const [label,value] of rows){const row=el('div');row.append(el('span',label),el('strong',value));box.append(row);}parent.append(box);
+ if(quote.quoteAvailable&&!quote.enoughMoney)parent.append(el('p','Chưa đủ yên/xu hoặc lượng cho phương pháp đang chọn.','notice'));
+ if(quote.equipment&&!quote.quoteAvailable)parent.append(el('p',quote.atMaxLevel?'Trang bị đã đạt giới hạn nâng cấp +'+quote.maxLevel+'.':'Client chưa có bảng phí/tỉ lệ hợp lệ cho lựa chọn hiện tại.','notice'));
+}
+$('appTab').onclick=()=>showApp();
+$('appEnable').onclick=()=>appTask(async(id,request)=>{const control=await api('slots/'+id+'/app','POST',{op:'control',enabled:true});if(current?.slot!==id||request!==appRequest)return;renderApp(control);await appOpen(id,pendingAppEntry,request);});
+$('appResume').onclick=()=>appTask(async(id,request)=>{const view=await api('slots/'+id+'/app','POST',{op:'control',enabled:false});if(current?.slot===id&&request===appRequest){renderApp(view);slots=await api('slots');render();}});
+$('appRefresh').onclick=()=>appTask(async(id,request)=>{const view=await api('slots/'+id+'/app');if(current?.slot===id&&request===appRequest)renderApp(view);});
+$('appEntry').onchange=()=>{const entry=$('appEntry').value;appTask((id,request)=>appOpen(id,entry,request));};
+function appKey(key){if(!appView?.control)return;return appTask(async(id,request)=>{await api('slots/'+id+'/app-key','POST',{key});await new Promise(resolve=>setTimeout(resolve,150));const view=await api('slots/'+id+'/app');if(current?.slot===id&&request===appRequest){renderApp(view);updateFrame();}});}
+function appKeys(){if($('appKeys').children.length)return;for(const [key,label] of [['SOFT1','Phím trái'],['UP','↑'],['SOFT2','Phím phải'],['LEFT','←'],['FIRE','Chọn'],['RIGHT','→'],['STAR','*'],['DOWN','↓'],['POUND','#'],...Array.from({length:10},(_,n)=>[String(n),String(n)])]){const button=el('button',label,'secondary');button.type='button';button.onclick=()=>appKey(key);$('appKeys').append(button);}}
+$('appFrame').onkeydown=e=>{const key={ArrowUp:'UP',ArrowDown:'DOWN',ArrowLeft:'LEFT',ArrowRight:'RIGHT',Enter:'FIRE',F1:'SOFT1',F2:'SOFT2','*':'STAR','#':'POUND'}[e.key]||(/^[0-9]$/.test(e.key)?e.key:null);if(key){e.preventDefault();if(!e.repeat)appKey(key);}};
+$('appFrame').onclick=e=>{
+ if(!appView?.control||appBusy)return;const frame=$('appFrame'),rect=frame.getBoundingClientRect();
+ if(!frame.naturalWidth||!frame.naturalHeight)return;
+ const x=Math.max(0,Math.min(frame.naturalWidth-1,Math.floor((e.clientX-rect.left)*frame.naturalWidth/rect.width))),y=Math.max(0,Math.min(frame.naturalHeight-1,Math.floor((e.clientY-rect.top)*frame.naturalHeight/rect.height)));
+ frame.focus();appTask(async(id,request)=>{await api('slots/'+id+'/app-pointer','POST',{x,y});await new Promise(resolve=>setTimeout(resolve,150));const view=await api('slots/'+id+'/app');if(current?.slot===id&&request===appRequest){renderApp(view);updateFrame();}});
+};
