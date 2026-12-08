@@ -125,7 +125,7 @@ public final class FarmDaemon implements AutoCloseable {
     public static void main(String[] args)throws Exception {
         Path root=Path.of(System.getProperty("user.home"),"Library/Application Support/NSO/farm");
         int port=8787;
-        String mode="offline",prepareP5=null,approveP5=null,catalogServer=null;Path policyFile=null,catalogSuite=null;
+        String mode="offline",prepareP5=null,approveP5=null,catalogServer=null;Path policyFile=null,catalogSuite=null;boolean openBrowser=false;
         for(int i=0;i<args.length;i++){
             switch(args[i]){
                 case "--state":root=Path.of(args[++i]);
@@ -144,7 +144,9 @@ public final class FarmDaemon implements AutoCloseable {
                 break;
                 case "--server":catalogServer=args[++i];
                 break;
-                default:throw new IllegalArgumentException("usage: nso-farmd [--mode fake|offline|live|p5] [--policy FILE] [--state DIR] [--port 8787] [--prepare-p5 SLOT|--approve-p5 SLOT] [--import-catalog RMS_SUITE_DIR --server NAME]");
+                case "--open":openBrowser=true;
+                break;
+                default:throw new IllegalArgumentException("usage: nso-farmd [--mode fake|offline|live|p5] [--policy FILE] [--state DIR] [--port 8787] [--prepare-p5 SLOT|--approve-p5 SLOT] [--import-catalog RMS_SUITE_DIR --server NAME] [--open]");
             }
         }
         if(!Set.of("offline","fake","live","p5").contains(mode))throw new IllegalArgumentException("MODE_MUST_BE_fake_OR_offline_OR_live_OR_p5");
@@ -184,7 +186,14 @@ public final class FarmDaemon implements AutoCloseable {
         }));
         daemon.start();
         System.out.println("NSO farm: http://127.0.0.1:"+daemon.port()+" · mode="+mode+" · token file="+root.resolve("token"));
+        // The token travels in the URL fragment: the browser keeps it client-side (never in a request line or log).
+        String login=daemon.loginUrl();
+        System.out.println("Mở dashboard (tự đăng nhập): "+login);
+        if(openBrowser)try{new ProcessBuilder("/usr/bin/open",login).inheritIO().start();}
+        catch(Exception failed){System.out.println("Không mở được trình duyệt; hãy mở link ở trên.");}
     }
+    /** Dashboard link that signs in by itself (the token is in the fragment, read by app.js and removed at once). */
+    public String loginUrl(){return "http://127.0.0.1:"+port()+"/#token="+token;}
     private void handle(HttpExchange x)throws IOException {
         try {
             String path=x.getRequestURI().getPath(),method=x.getRequestMethod();

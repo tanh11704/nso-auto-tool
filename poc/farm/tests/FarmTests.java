@@ -146,7 +146,8 @@ public final class FarmTests {
         });
         test("HTTP auth, origin, loopback host, profile, secrets redaction, SSE, frame",()->{
             Path root=Files.createTempDirectory("nso-http-test");try(var daemon=new FarmDaemon(root,0,true,new Secrets.Memory())){
-                daemon.start();String token=Files.readString(root.resolve("token")).trim(),base="http://127.0.0.1:"+daemon.port();HttpClient client=HttpClient.newBuilder().connectTimeout(java.time.Duration.ofSeconds(3)).build();check(client.send(HttpRequest.newBuilder(URI.create(base+"/api/slots")).build(),HttpResponse.BodyHandlers.ofString()).statusCode()==401,"missing auth");var wrong=HttpRequest.newBuilder(URI.create(base+"/api/slots")).header("Authorization","Bearer "+token).header("Origin","https://evil.invalid").build();check(client.send(wrong,HttpResponse.BodyHandlers.ofString()).statusCode()==403,"origin");
+                daemon.start();String token=Files.readString(root.resolve("token")).trim(),base="http://127.0.0.1:"+daemon.port();
+                check(daemon.loginUrl().equals(base+"/#token="+token),"login link must carry this run's token in the fragment only: "+daemon.loginUrl());HttpClient client=HttpClient.newBuilder().connectTimeout(java.time.Duration.ofSeconds(3)).build();check(client.send(HttpRequest.newBuilder(URI.create(base+"/api/slots")).build(),HttpResponse.BodyHandlers.ofString()).statusCode()==401,"missing auth");var wrong=HttpRequest.newBuilder(URI.create(base+"/api/slots")).header("Authorization","Bearer "+token).header("Origin","https://evil.invalid").build();check(client.send(wrong,HttpResponse.BodyHandlers.ofString()).statusCode()==403,"origin");
                 var put=HttpRequest.newBuilder(URI.create(base+"/api/slots/01/profile")).header("Authorization","Bearer "+token).header("Content-Type","application/json").PUT(HttpRequest.BodyPublishers.ofString(Json.write(profile("01")))).build();check(client.send(put,HttpResponse.BodyHandlers.ofString()).statusCode()==200,"save");
                 var get=HttpRequest.newBuilder(URI.create(base+"/api/slots")).header("Authorization","Bearer "+token).build();var credentialRequest=HttpRequest.newBuilder(URI.create(base+"/api/slots/01/credentials")).header("Authorization","Bearer "+token).header("Content-Type","application/json").PUT(HttpRequest.BodyPublishers.ofString("{\"password\":\"nso-test-canary-credential\"}")).build();
                 var credentialResponse=client.send(credentialRequest,HttpResponse.BodyHandlers.ofString());check(credentialResponse.statusCode()==200&&!credentialResponse.body().contains("nso-test-canary"),"credential response leak");
@@ -275,6 +276,11 @@ public final class FarmTests {
                 try{LegacyBridge.validateActivation(p);throw new AssertionError("accepted missing "+path);}catch(IllegalArgumentException expected){}
             }
             LegacyBridge.validateActivation(defaults);
+            // Remap is the client's own death handling in its grind task: allowed for a GRINDER, refused for a Fan.
+            check(!LegacyBridge.unsupportedPaths().contains("support.remap"),"remap still locked");
+            var remap=Data.copy(defaults);Data.section(remap,"support").put("remap",true);LegacyBridge.validateActivation(remap);
+            var fanRemap=Data.copy(remap);fanRemap.put("role","BUFFER");for(String k:LegacyBridge.GRINDER_MOB_FILTER)Data.section(fanRemap,"combat").put(k,false);
+            rejects(()->LegacyBridge.validateActivation(fanRemap),"REMAP_GRINDER_ONLY");
         });
         test("live mode pins each slot's catalog server without approval, window or slot scope, and never spawns on start",()->{
             Path root=Files.createTempDirectory("nso-live");var secrets=new Secrets.Memory();Path dir=root.resolve("live-policy");

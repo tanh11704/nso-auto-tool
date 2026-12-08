@@ -70,6 +70,10 @@ public final class LegacyBridge {
         // finds no target or has to dodge (c.a / c.B), and with "Né PK" (bJ) it dodges every nearby player.
         // These options are still rejected when ON (UNSUPPORTED_*), so this only forces them off in the client.
         writes.put("aM.bK",Data.bool(support,"changeMapWhenNoBoss"));
+        // "Remap" (aM.bW) is supported: the grind task w.F() handles a dead character only when it is on (c.a(true):
+        // wait "Chờ hồi sinh" for a living Fan in the party when "Đánh theo nhóm" aM.bL is on, otherwise return to the
+        // village with bK.di()); w then walks back to its own map c.F and zone c.G set at activation (B.e(-1,map) ->
+        // w.a(-1,map,cF.Y)). Off, w.F() returns at once and the character lies dead for good.
         writes.put("aM.bW",Data.bool(support,"remap"));
         writes.put("aM.bN",Data.bool(support,"suicideWhenOutOfMp"));
         writes.put("aM.bM",Data.bool(combat,"huntTatl"));
@@ -271,7 +275,7 @@ public final class LegacyBridge {
         }catch(Exception failed){port.deactivate();throw failed;}
     }
     /** Settings with no client mapping yet: must stay off. Single source for validation and the dashboard (/api/info). */
-    public static final List<String> UNSUPPORTED_SUPPORT=List.of("changeMapWhenNoBoss","remap","suicideWhenOutOfMp","antiPkAtMapEntry");
+    public static final List<String> UNSUPPORTED_SUPPORT=List.of("changeMapWhenNoBoss","suicideWhenOutOfMp","antiPkAtMapEntry");
     /** The food levels the client's own menu offers (bP.b): it eats exactly this level. */
     public static final List<Integer> FOOD_LEVELS=List.of(1,10,20,30,40,50,60,70,90);
     /** B.aV buys only levels up to 50 (level 50 is shop item 7, lower ones level/10). */
@@ -300,6 +304,8 @@ public final class LegacyBridge {
             if(Data.bool(support,field))throw new IllegalArgumentException("UNSUPPORTED_SETTING");
         foodLevel(p);
         if("BUFFER".equals(p.get("role"))&&Data.bool(support,"useSupportSkill"))throw new IllegalArgumentException("SUPPORT_SKILL_GRINDER_ONLY");
+        // A Fan runs no client task, so the client's remap would never act for it.
+        if("BUFFER".equals(p.get("role"))&&Data.bool(support,"remap"))throw new IllegalArgumentException("REMAP_GRINDER_ONLY");
         for(String field:UNSUPPORTED_COMBAT)
             if(Data.bool(combat,field))throw new IllegalArgumentException("UNSUPPORTED_COMBAT_SETTING");
         if(!"BUFFER".equals(p.get("role"))) {

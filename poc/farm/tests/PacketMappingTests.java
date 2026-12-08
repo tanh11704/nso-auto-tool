@@ -222,6 +222,11 @@ public final class PacketMappingTests {
                 back=Data.section(bridge.apply(fed),"readback");
                 for(String f:List.of("bK","bW","bN","bM","bJ","bL","bY"))check(Boolean.FALSE.equals(back.get("aM."+f)),"client toggle aM."+f+" left on: "+back);
                 ok("zone rotation, remap, suicide, TATL, dodge PK, party and clone toggles are written off from the profile");
+                Data.section(fed,"support").put("remap",true);LegacyBridge.validateActivation(fed);
+                back=Data.section(bridge.apply(fed),"readback");
+                check(Boolean.TRUE.equals(back.get("aM.bW"))&&Boolean.FALSE.equals(back.get("aM.bL")),"remap readback "+back);
+                Data.section(fed,"support").put("remap",false);bridge.apply(fed);
+                ok("remap on writes the client's own aM.bW (its grind task handles death only with it), and only that toggle");
                 Data.section(fed,"combat").put("attackRange",0);check(((Number)Data.section(bridge.apply(fed),"readback").get("B.aF:I")).intValue()==-1,"range 0 is not unlimited");
                 Data.section(fed,"combat").put("attackRange",200);check(((Number)Data.section(bridge.apply(fed),"readback").get("B.aF:I")).intValue()==200,"range 200");
                 ok("attack range 0 means no limit (-1, like the client's kts 0); other values are written as is");
@@ -324,6 +329,27 @@ public final class PacketMappingTests {
                     port.activate(hunt,false);check(port.grindActive(),"grinding not re-activated after Tà Thú");port.deactivate();
                 }finally{r.put("B","c",type("c"),null,null);r.put("aM","cT",int.class,self,oldTurns);}
                 ok("Tà Thú: real task v starts alone on the stack with the turn counter, is refused without turns or for a Fan, and stops cleanly");
+            }
+            {
+                // Death in the real grind task w: without remap (aM.bW) w.F() does nothing, so the character lies dead;
+                // with it, and "Đánh theo nhóm" (aM.bL) off, the client asks to return to the village (bK.di, command -9).
+                var remapProfile=Profiles.defaults("01");int oldHp=((Number)r.get("aM","cz",int.class,self)).intValue();
+                boolean oldAq=(boolean)r.get("B","aq",boolean.class,null);
+                try {
+                    port.activate(remapProfile,false);Object task=r.get("B","c",type("c"),null);
+                    check(type("w").isInstance(task),"grind task not active");
+                    put("B","c",type("c"),null,null); // drive F() by hand only, not from the auto loop as well
+                    put("B","aq",boolean.class,null,false);put("c","x",boolean.class,null,false);put("c","y",boolean.class,null,false);
+                    put("aM","cz",int.class,self,0);
+                    java.util.function.Function<List<Object>,Long> village=packets->packets.stream().filter(x->{try{return command(x)==247;}catch(Exception e){throw new RuntimeException(e);}}).count();
+                    put("aM","bW",boolean.class,null,false);put("aM","bL",boolean.class,null,false);
+                    check(village.apply(capture(()->r.invoke("w","F",void.class,task,new Class<?>[0])))==0,"remap off still left the dead character");
+                    put("aM","bW",boolean.class,null,true);
+                    check(village.apply(capture(()->r.invoke("w","F",void.class,task,new Class<?>[0])))==1,"remap on did not return to the village");
+                    check(((Number)r.get("c","F",int.class,task)).intValue()==((Number)r.get("cF","W",short.class,null)).intValue()
+                        &&((Number)r.get("c","G",int.class,task)).intValue()==((Number)r.get("cF","Y",byte.class,null)).intValue(),"grind task does not remember the map/zone to walk back to");
+                }finally{put("B","c",type("c"),null,null);put("aM","cz",int.class,self,oldHp);put("aM","bW",boolean.class,null,false);put("B","aq",boolean.class,null,oldAq);port.deactivate();}
+                ok("remap: the real grind task leaves a dead character alone when off, returns to the village when on, and keeps its map/zone");
             }
             REPORT.println("TOTAL pass="+pass+" fail=0");System.exit(0);
         }catch(Throwable e){REPORT.println("FAIL packet fixture: "+e);e.printStackTrace(REPORT);System.exit(1);}

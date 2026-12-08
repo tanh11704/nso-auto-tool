@@ -11,7 +11,7 @@ poc/build.sh
 poc/nso-farmd --mode fake --state /private/tmp/nso-farm-demo --port 8787
 ```
 
-Mở `http://127.0.0.1:8787`, nhập nội dung file `/private/tmp/nso-farm-demo/token`. Token chỉ ở bộ nhớ trang; không vào URL/localStorage. State mặc định khi không có `--state`: `~/Library/Application Support/NSO/farm`.
+Daemon in ra dòng `Mở dashboard (tự đăng nhập): http://127.0.0.1:8787/#token=…`; mở link đó (hoặc chạy daemon thêm `--open` để tự mở) là vào thẳng. Token nằm sau `#` nên trình duyệt không gửi lên daemon và không vào log HTTP; trang xoá nó khỏi thanh địa chỉ ngay rồi nhớ trong `localStorage` của `127.0.0.1:8787` để tải lại trang không phải nhập. Daemon tạo token mới mỗi lần khởi động, nên token đã nhớ hết hiệu lực: lần gọi API đầu tiên nhận 401, trang quên token và hiện lại ô nhập. Vẫn có thể dán tay nội dung file `token`. State mặc định khi không có `--state`: `~/Library/Application Support/NSO/farm`.
 
 - Ô 01: Đánh quái, tên tài khoản giả; Lưu → Bắt đầu.
 - Ô 02: Quạt buff; Nhóm / Buff → Trưởng nhóm → ô 01; Lưu → Bắt đầu.
@@ -112,7 +112,7 @@ Danh sách 14 server/pin nằm tại `resources/farm/servers.json` và `.sha256`
 - Supervisor retry 5 lần, backoff 2–32 s, stop có xác nhận process chết; delete dọn state/ref. Desired RUNNING không tự phục hồi khi mở daemon (chỉ hiện `resumable`, chạy lại bằng `POST /api/resume` khi người dùng bấm).
 - HTTP loopback + token/Host/Origin/CSP; SSE mỗi giây, tối đa 4 stream; card/panel/tab, PNG (tab Xem game: chọn 1/2/5/10/15 FPS, mặc định 2, trình duyệt nhớ lựa chọn; khung cao hết panel, giữ đúng tỉ lệ; nút **Phóng to** hoặc bấm đúp để xem toàn màn hình, Esc để thoát) và pool proxy.
 - Snapshot/readback, năm mảng server trùng tên khác descriptor, frame PNG và key input.
-- Chưa mở các tùy chọn chưa map: thức ăn/mua đồ, lọc loot/quái riêng, đan/phân thân, far buff, tự cộng điểm, remap và các engine P7. Activate thật từ chối cấu hình đó thay vì lặng lẽ bỏ qua.
+- Chưa mở các tùy chọn chưa map: thức ăn/mua đồ, lọc loot/quái riêng, đan/phân thân, far buff, tự cộng điểm và các engine P7 (Remap đã mở, xem mục "Chết thì về làng rồi quay lại"). Activate thật từ chối cấu hình đó thay vì lặng lẽ bỏ qua.
 - `B.aY()` trong grinder không kiểm cờ tắt HP/MP; cấu hình muốn tắt hồi HP/MP bị từ chối khi activate grinder. Buffer dùng cờ idle và ngưỡng đã map.
 - Proxy SOCKS5 đã nối vào GCF game trong `--mode live` và được kiểm bằng proxy/server giả trên loopback trong sandbox. Chưa chạy qua proxy thật tới server game (lượt proxy của gate P5 vẫn còn mở).
 - UI được kiểm tra JS/static assets/API/SSE/PNG; chưa kiểm tra trực quan do browser access host không khả dụng trong phiên trước.
@@ -130,6 +130,7 @@ python3 tooling/check_legacy_descriptors.py   # mọi member legacy khớp descr
 node poc/farm/tests/UICatalogTests.js
 node poc/farm/tests/UIDailyTests.js
 node poc/farm/tests/UITaThuTests.js
+node poc/farm/tests/UILoginTests.js
 node poc/farm/tests/UIGameViewTests.js
 poc/scripts/run-tests.sh all     # regression lifecycle/RMS/network PoC
 node --check poc/farm/resources/farm/app.js
@@ -318,6 +319,17 @@ Cách nối vào hệ thống:
 - **Dừng an toàn:** task chạy mà không có nhiệm vụ quá 90 giây (hiệu trưởng không giao: hết lượt, chưa đủ cấp…) → `NO_QUEST`; 10 phút không tiến triển → `STALLED`; quá 3 giờ → `TIMEOUT`. Tất cả đều gỡ task rồi về map up. Vòng không trừ lượt (ví dụ nhiệm vụ cũ đã xong sẵn) không được lặp lại, nên không có vòng lặp vô hạn.
 - **Đã kiểm offline:** logic thuần và luồng đủ với fake worker (`FarmTests`: NV ngày trước rồi Tà Thú, làm hết 2 lượt, về map up, không chạy lần 2 trong ngày, giữ qua khởi động lại daemon, từ chối khi hết lượt, `NO_QUEST` khi không được giao). Trên `game.jar` thật dưới sandbox chặn mạng (`PacketMappingTests`): task `v` thật nằm một mình trên ngăn xếp, đọc được bộ đếm lượt, bị từ chối khi `aM.cT=0` hoặc với Quạt, dừng sạch. UI test `UITaThuTests.js`.
 - **Chưa kiểm trên server thật (UNKNOWN):** menu `bP.e(25,2,0)` có đúng nhận Tà Thú trên mọi server TeamObi không; phần thưởng có được trao ngay khi giết Tà Thú hay còn phải trả nhiệm vụ với hiệu trưởng (engine của client không trả, hệ thống làm đúng như engine); Tà Thú ở map đông người / bị người khác giết trước (sẽ rơi vào `STALLED` sau 10 phút).
+
+## Chết thì về làng rồi quay lại (Remap)
+
+Đọc từ bytecode của `game.jar` đã ghim (VERIFIED bằng `javap`; nhãn từ menu Tự động gốc: `aM.bW` = "Remap", `aM.bL` = "Đánh theo nhóm"):
+
+- Task đánh quái `w.F()`: nếu nhân vật chết (`c.a(aM)`: `cz<=0` hoặc trạng thái 14/5) thì **chỉ khi `aM.bW` bật** mới gọi `c.a(true)`; tắt thì `return` luôn, nhân vật nằm chết mãi. Trước đây website khoá Remap ở "chưa hỗ trợ", nên ô Đánh quái chết là đứng yên (đã gặp trên server thật: HP 0 nhiều phút ở map 16 khu 5).
+- `c.a(true)`: nếu "Đánh theo nhóm" bật và trong nhóm có Quạt (phái 6) còn sống thì báo "Chờ hồi sinh" và đợi; nếu không thì về làng (`bK.di()`, gói lệnh -9). Sau khi hồi sinh, task `w` tự đi lại map `c.F` và khu `c.G`, là map và khu lúc bắt đầu up (`B.e(-1,map)` → `w.a(-1,map,cF.Y)`).
+- Website: mục **"Chết thì về làng rồi quay lại map/khu up (Remap)"** trong Tính năng, chỉ cho ô Đánh quái. Quạt không chạy task của client nên bật cho Quạt bị từ chối (`REMAP_GRINDER_ONLY`).
+- Task Tà Thú `v` cũng chỉ xử lý chết khi `aM.bW` bật. Task NV hằng ngày `o` luôn về làng (`c.a(false)`).
+- Đã kiểm trên `game.jar` thật dưới sandbox chặn mạng (`PacketMappingTests`): `w.F()` thật với nhân vật HP 0 không gửi gì khi tắt, gửi đúng một lệnh về làng khi bật, task giữ map/khu. **Chưa kiểm trên server thật:** đường đi bộ từ làng về map up.
+- **Quạt hồi sinh:** game chỉ cho hồi sinh **đồng đội**, nên Quạt chỉ đi hồi sinh ô Đánh quái khi hai nhân vật cùng nhóm. Nếu không cùng nhóm, ô Đánh quái chết thì Quạt không có skill hợp lệ để dùng và đứng ở điểm chờ. Lập nhóm bằng Nhóm / Buff (tự lập nhóm: ô Đánh quái mời, Quạt xin vào), hoặc bật Remap để ô Đánh quái tự về.
 
 ## Thức ăn và hồi phục
 

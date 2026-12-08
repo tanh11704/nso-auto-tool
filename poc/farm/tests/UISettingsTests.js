@@ -12,13 +12,13 @@ const document={getElementById(id){if(!elements.has(id))elements.set(id,new Elem
 const context=vm.createContext({document,assert,console});
 vm.runInContext(fs.readFileSync(require('node:path').join(__dirname,'../resources/farm/app.js'),'utf8'),context);
 vm.runInContext(`
-unsupported=new Set(['support.autoBuyFood','support.remap','loot.filter']);
+unsupported=new Set(['support.autoBuyFood','support.suicideWhenOutOfMp','loot.filter']);
 grinderRequired=new Set(['combat.normal','combat.elite','support.autoHp.enabled']);
 slots=[];
-current={slot:'01',role:'GRINDER',account:{server:'Bokken'},support:{autoBuyFood:true,remap:false,autoHp:{enabled:true}},combat:{normal:false,elite:true},loot:{filter:[]},points:{},buff:{}};
+current={slot:'01',role:'GRINDER',account:{server:'Bokken'},support:{autoBuyFood:true,suicideWhenOutOfMp:false,autoHp:{enabled:true}},combat:{normal:false,elite:true},loot:{filter:[]},points:{},buff:{}};
 const p=el('div'),box=(title,path)=>field(p,title,path,'checkbox');
 assert.equal(box('Tự mua thức ăn','support.autoBuyFood').disabled,false,'a stored unsupported value must stay editable so it can be switched off');
-assert.equal(box('Remap · P7','support.remap').disabled,true,'an unsupported setting cannot be switched on');
+assert.equal(box('Tự sát hết MP · P7','support.suicideWhenOutOfMp').disabled,true,'an unsupported setting cannot be switched on');
 assert.equal(box('Quái thường','combat.normal').disabled,false,'a missing required setting must stay editable so it can be switched on');
 assert.equal(box('Tinh anh','combat.elite').disabled,true,'a required setting cannot be switched off');
 assert.equal(field(p,'ID item lọc','loot.filter').disabled,true,'empty unsupported text field is locked');
