@@ -19,6 +19,8 @@ run() {
   node "$here/farm/tests/UISettingsTests.js" || return
   node "$here/farm/tests/UICatalogTests.js" || return
   node "$here/farm/tests/UIDailyTests.js" || return
+  node "$here/farm/tests/UIGameViewTests.js" || return
+  node "$here/farm/tests/UIAppTests.js" || return
   python3 "$here/../tooling/check_legacy_descriptors.py" || return
   after=$(shasum -a 256 "$here/build/nso-poc.jar")
   test "$before" = "$after" || return

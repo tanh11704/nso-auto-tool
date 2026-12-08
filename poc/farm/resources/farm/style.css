@@ -104,9 +104,18 @@ label.invalid .tag{color:var(--danger);border-color:#633344}
 .feature-tabs button.soon{color:#6f8099;background:transparent;border:1px dashed #2f3d54}
 
 /* Game + P5 */
-#game{text-align:center;padding-top:16px}
-#gameFrame{max-width:100%;max-height:65vh;image-rendering:pixelated;border:1px solid #3b4b60;background:#09101a;border-radius:6px}
-#game p{margin-top:8px}#skillList{text-align:left}
+#game{text-align:center;padding-top:12px}
+#game:not([hidden]){display:flex;flex-direction:column;gap:10px;height:100%;min-height:420px}
+.game-bar{display:flex;justify-content:center;align-items:center;gap:8px;flex:none}
+.game-bar label{color:var(--muted)}.game-bar select{width:auto;height:34px;padding:4px 8px}.game-bar button{padding:6px 14px}
+/* The frame fills the available height; width follows the game's aspect ratio (never stretched). */
+#gameStage{flex:1;min-height:0;display:flex;justify-content:center;align-items:center}
+#gameFrame{height:100%;width:auto;max-width:100%;object-fit:contain;image-rendering:pixelated;border:1px solid #3b4b60;background:#09101a;border-radius:6px}
+#unzoom{display:none}
+#gameStage.zoomed{position:fixed;inset:0;z-index:1000;background:#05080d;padding:0}
+#gameStage.zoomed #gameFrame{border:0;border-radius:0;max-height:100vh}
+#gameStage.zoomed #unzoom{display:block;position:absolute;top:14px;right:14px;opacity:.85}
+#game p{flex:none}#skillList{text-align:left;flex:none}
 .p5{align-items:flex-start}
 #p5Review{white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px;color:#9fb3cf;max-height:320px;overflow:auto;margin:0;width:100%}#p5Review:empty{display:none}
 

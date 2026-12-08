@@ -110,7 +110,7 @@ Danh sách 14 server/pin nằm tại `resources/farm/servers.json` và `.sha256`
 
 - Profile/schema strict, chống vòng leader/cùng server, BUFFER loại trừ Tàn sát, tối đa 16 ô, giới hạn/tự gán proxy, atomic 0600/0700 store.
 - Supervisor retry 5 lần, backoff 2–32 s, stop có xác nhận process chết; delete dọn state/ref. Desired RUNNING không tự phục hồi khi mở daemon (chỉ hiện `resumable`, chạy lại bằng `POST /api/resume` khi người dùng bấm).
-- HTTP loopback + token/Host/Origin/CSP; SSE mỗi giây, tối đa 4 stream; card/panel/tab, PNG 2 fps và pool proxy.
+- HTTP loopback + token/Host/Origin/CSP; SSE mỗi giây, tối đa 4 stream; card/panel/tab, PNG (tab Xem game: chọn 1/2/5/10/15 FPS, mặc định 2, trình duyệt nhớ lựa chọn; khung cao hết panel, giữ đúng tỉ lệ; nút **Phóng to** hoặc bấm đúp để xem toàn màn hình, Esc để thoát) và pool proxy.
 - Snapshot/readback, năm mảng server trùng tên khác descriptor, frame PNG và key input.
 - Chưa mở các tùy chọn chưa map: thức ăn/mua đồ, lọc loot/quái riêng, đan/phân thân, far buff, tự cộng điểm, remap và các engine P7. Activate thật từ chối cấu hình đó thay vì lặng lẽ bỏ qua.
 - `B.aY()` trong grinder không kiểm cờ tắt HP/MP; cấu hình muốn tắt hồi HP/MP bị từ chối khi activate grinder. Buffer dùng cờ idle và ngưỡng đã map.
@@ -129,6 +129,7 @@ poc/farm/soak-offline.sh 5 2     # soak worker thật offline (phút, số worke
 python3 tooling/check_legacy_descriptors.py   # mọi member legacy khớp descriptor game.jar ghim
 node poc/farm/tests/UICatalogTests.js
 node poc/farm/tests/UIDailyTests.js
+node poc/farm/tests/UIGameViewTests.js
 poc/scripts/run-tests.sh all     # regression lifecycle/RMS/network PoC
 node --check poc/farm/resources/farm/app.js
 python3 tooling/audit_snapshot.py --check

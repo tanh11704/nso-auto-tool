@@ -196,15 +196,30 @@ function targetCheckboxes(parent){
  const invalid=selected.filter(id=>!peers.some(s=>s.id===id));
  if(invalid.length){const actions=el('div',undefined,'inline-actions');for(const id of invalid){const button=el('button','Bỏ Ô '+id+' (khác server / không còn tồn tại)','secondary');button.type='button';button.onclick=()=>{current.buff.targetSlots=current.buff.targetSlots.filter(slot=>slot!==id);featureFields();};actions.append(button);}g.append(actions);}
 }
-function closePanel(){if(panelBusy||appBusy)return;$('panel').hidden=true;$('shade').hidden=true;clearInterval(frameTimer);frameTimer=null;if(frameUrl){URL.revokeObjectURL(frameUrl);frameUrl=null;}current=null;appView=null;appRequest++;}
-$('close').onclick=closePanel;$('shade').onclick=closePanel;document.addEventListener('keydown',e=>{if(e.key==='Escape')closePanel();});
+function closePanel(){if(panelBusy||appBusy)return;setZoom(false);$('panel').hidden=true;$('shade').hidden=true;clearInterval(frameTimer);frameTimer=null;if(frameUrl){URL.revokeObjectURL(frameUrl);frameUrl=null;}current=null;appView=null;appRequest++;}
+// Game view: frames per second (remembered in this browser) and a zoom that fills the screen without distortion.
+const FPS_OPTIONS=[1,2,5,10,15];
+let fps=(()=>{try{const v=Number(globalThis.localStorage?.getItem('nso.farm.fps'));return FPS_OPTIONS.includes(v)?v:2;}catch{return 2;}})();
+function frameInterval(){return Math.round(1000/fps);}
+function restartFrames(){if(frameTimer){clearInterval(frameTimer);frameTimer=setInterval(updateFrame,frameInterval());}}
+function fpsNote(){$('fpsNote').textContent='Frame cập nhật '+fps+' lần/giây khi worker đang chạy'+(fps>5?' · FPS cao tốn CPU của máy và worker hơn.':'.');}
+function setFps(value){if(!FPS_OPTIONS.includes(value))return;fps=value;try{globalThis.localStorage?.setItem('nso.farm.fps',String(value));}catch{}fpsNote();restartFrames();}
+let fpsReady=false;
+function fpsControl(){if(fpsReady)return;fpsReady=true;const select=$('fps');select.replaceChildren(...FPS_OPTIONS.map(v=>{const o=el('option',v+' FPS'+(v===2?' (mặc định)':''));o.value=String(v);return o;}));select.value=String(fps);select.onchange=()=>setFps(Number(select.value));fpsNote();}
+let isZoomed=false;
+function zoomed(){return isZoomed;}
+function setZoom(on){const stage=$('gameStage');if(on===isZoomed)return;isZoomed=on;stage.classList.toggle('zoomed',on);
+ if(on){stage.requestFullscreen?.().catch(()=>{});}else if(document.fullscreenElement){document.exitFullscreen?.().catch(()=>{});}}
+$('zoom').onclick=()=>setZoom(true);$('unzoom').onclick=()=>setZoom(false);$('gameFrame').ondblclick=()=>setZoom(!zoomed());
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&isZoomed){isZoomed=false;$('gameStage').classList.remove('zoomed');}});
+$('close').onclick=closePanel;$('shade').onclick=closePanel;document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(zoomed()){setZoom(false);return;}closePanel();});
 async function save(){if(!current)return;const id=current.slot,currentProfile=current;const saved=await api('slots/'+id+'/profile','PUT',currentProfile);current=saved;const password=$('password').value;if(password){try{await api('slots/'+id+'/credentials','PUT',{password});}finally{$('password').value='';}}slots=await api('slots');render();}
 $('prepareP5').onclick=()=>panelAction($('prepareP5'),'Đang kiểm tra…',async()=>{await save();const review=await api('slots/'+current.slot+'/prepare-p5','POST');$('p5Review').textContent=JSON.stringify(review,null,2);});
 $('save').onclick=()=>panelAction($('save'),'Đang lưu…',save);
 $('start').onclick=()=>panelAction($('start'),'Đang khởi động…',async()=>{await save();await api('slots/'+current.slot+'/start','POST');slots=await api('slots');});
 $('stop').onclick=()=>panelAction($('stop'),'Đang dừng…',async()=>{await api('slots/'+current.slot+'/stop','POST');slots=await api('slots');});
 $('delete').onclick=()=>{if(!current||panelBusy||!confirm('Xoá ô '+current.slot+'? Cấu hình của ô sẽ bị xoá.'))return;let deleted=false;panelAction($('delete'),'Đang xoá…',async()=>{await api('slots/'+current.slot,'DELETE');deleted=true;slots=await api('slots');}).then(()=>{if(deleted)closePanel();});};
-function showGame(game){if(appBusy)return;$('save').hidden=false;$('app').hidden=true;$('appTab').classList.remove('selected');$('settings').hidden=game;$('game').hidden=!game;$('settingsTab').classList.toggle('selected',!game);$('gameTab').classList.toggle('selected',game);clearInterval(frameTimer);frameTimer=null;if(game){updateFrame();frameTimer=setInterval(updateFrame,500);}}
+function showGame(game){if(appBusy)return;$('save').hidden=false;$('app').hidden=true;$('appTab').classList.remove('selected');$('settings').hidden=game;$('game').hidden=!game;$('settingsTab').classList.toggle('selected',!game);$('gameTab').classList.toggle('selected',game);clearInterval(frameTimer);frameTimer=null;if(!game)setZoom(false);if(game){fpsControl();updateFrame();frameTimer=setInterval(updateFrame,frameInterval());}}
 async function updateFrame(){if(loadingFrame||!current)return;loadingFrame=true;const id=current.slot,target=$('app').hidden?$('gameFrame'):$('appFrame');try{const r=await fetch('/api/slots/'+id+'/frame',{headers:{Authorization:authHeader()}});if(!r.ok)throw Error('Frame chưa có; hãy bắt đầu ô.');const blob=await r.blob();if(current?.slot!==id)return;const url=URL.createObjectURL(blob);target.src=url;if(frameUrl)URL.revokeObjectURL(frameUrl);frameUrl=url;}catch(e){target.alt=e.message;}finally{loadingFrame=false;}}
 $('settingsTab').onclick=()=>showGame(false);$('gameTab').onclick=()=>showGame(true);
 async function proxyRows(){proxies=await api('proxies');const rows=$('proxyRows');rows.replaceChildren();for(const [id,p] of Object.entries(proxies)){const row=el('div',undefined,'proxy-row');row.append(el('span',id+' · '+p.host+':'+p.port+' · tối đa '+p.maxSlots+' ô'));const b=el('button','Xoá','danger');if(deletingProxies.has(id)){b.disabled=true;b.classList.add('busy');b.textContent='Đang xoá…';}b.onclick=()=>{if(deletingProxies.has(id)||!confirm('Xoá proxy '+id+'?'))return;deletingProxies.add(id);proxyTask(b,'Đang xoá…',async()=>{try{await api('proxies/'+id,'DELETE');}catch(e){report(e,'proxyError');}finally{deletingProxies.delete(id);}try{await proxyRows();render();}catch(e){report(e,'proxyError');}});};row.append(b);rows.append(row);}}
@@ -235,7 +250,7 @@ async function showApp(entry='menu'){
  if(appBusy||panelBusy||!current)return;appKeys();pendingAppEntry=entry;appView=null;renderApp({control:false,entries:appCatalog});$('appStatus').textContent='Đang đọc trạng thái app…';$('appError').textContent='';
  $('app').hidden=false;$('settings').hidden=true;$('game').hidden=true;$('save').hidden=true;
  $('appTab').classList.add('selected');$('gameTab').classList.remove('selected');$('settingsTab').classList.remove('selected');
- clearInterval(frameTimer);frameTimer=setInterval(updateFrame,500);updateFrame();
+ setZoom(false);clearInterval(frameTimer);frameTimer=setInterval(updateFrame,frameInterval());updateFrame();
  await appTask(async(id,request)=>{
   const view=await api('slots/'+id+'/app');if(current?.slot!==id||request!==appRequest)return;
   renderApp(view);

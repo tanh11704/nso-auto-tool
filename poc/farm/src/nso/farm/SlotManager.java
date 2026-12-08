@@ -29,6 +29,8 @@ public final class SlotManager implements AutoCloseable {
         final FarmRates rates=new FarmRates();
         final DailyQuestController daily=new DailyQuestController();
         String dailyDate="",dailyResult="",loginMessage="";
+        // Where an unfinished daily run must return (kept across slot stops and daemon restarts, for that day only).
+        int pendingMap=-1,pendingZone=-1;String pendingDate="";
         String reason="",error="";
         Boolean lastBuff;
         Slot(String id,Map<String,Object> p){
@@ -109,6 +111,10 @@ public final class SlotManager implements AutoCloseable {
                 Object date=row.get("date"),result=row.get("result");
                 if(date instanceof String d&&d.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}"))slots.get(e.getKey()).dailyDate=d;
                 if(result instanceof String r&&r.matches("[A-Z_]{1,60}"))slots.get(e.getKey()).dailyResult=r;
+                if(row.get("pendingDate") instanceof String pd&&pd.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}")
+                    &&row.get("returnMap") instanceof Number rm&&rm.intValue()>=0&&rm.intValue()<=255&&row.get("returnZone") instanceof Number rz&&rz.intValue()>=-1&&rz.intValue()<=127){
+                    Slot slot=slots.get(e.getKey());slot.pendingDate=pd;slot.pendingMap=rm.intValue();slot.pendingZone=rz.intValue();
+                }
             }
         }catch(RuntimeException|java.io.IOException corrupt){/* a lost record at worst repeats today's quests */}
         // Shown, never acted on: a daemon restart does not start any slot by itself.
@@ -334,7 +340,12 @@ public final class SlotManager implements AutoCloseable {
         int fixed=Data.integer(Data.section(s.profile,"daily"),"returnMap",-1,255);
         int map=fixed>=0?fixed:((Number)s.snapshot.getOrDefault("map",-1)).intValue();
         int zone=fixed>=0?-1:((Number)s.snapshot.getOrDefault("zone",-1)).intValue();
+        String today=java.time.LocalDate.ofInstant(java.time.Instant.ofEpochMilli(clock.getAsLong()),this.zone).toString();
+        // A run cut short today (slot stopped, daemon restarted) left the character on a quest map: go back to the
+        // original grind spot, not to wherever the quest stopped.
+        if(fixed<0&&s.pendingMap>=0&&today.equals(s.pendingDate)){map=s.pendingMap;zone=s.pendingZone;}
         s.daily.start(trigger,map,zone,clock.getAsLong());
+        s.pendingMap=map;s.pendingZone=zone;s.pendingDate=today;saveDaily();
     }
     private void runDaily(Slot s)throws Exception {
         long now=clock.getAsLong();
@@ -351,7 +362,7 @@ public final class SlotManager implements AutoCloseable {
             case RESUME->{
                 // Today counts as run whatever the outcome, so a stalled run is not repeated all day by the schedule.
                 s.dailyDate=java.time.LocalDate.ofInstant(java.time.Instant.ofEpochMilli(now),zone).toString();
-                s.dailyResult=s.daily.result();saveDaily();
+                s.dailyResult=s.daily.result();s.pendingMap=-1;s.pendingZone=-1;s.pendingDate="";saveDaily();
                 s.applied=false;s.lastBuff=null; // the normal path re-activates grinding on the next tick
             }
             case NONE->{}
@@ -359,7 +370,12 @@ public final class SlotManager implements AutoCloseable {
     }
     private void saveDaily() {
         Map<String,Object> out=new TreeMap<>();
-        for(Slot s:slots.values())if(!s.dailyDate.isEmpty())out.put(s.id,Map.of("date",s.dailyDate,"result",s.dailyResult));
+        for(Slot s:slots.values()) {
+            if(s.dailyDate.isEmpty()&&s.pendingMap<0)continue;
+            Map<String,Object> row=new LinkedHashMap<>();row.put("date",s.dailyDate);row.put("result",s.dailyResult);
+            if(s.pendingMap>=0){row.put("pendingDate",s.pendingDate);row.put("returnMap",s.pendingMap);row.put("returnZone",s.pendingZone);}
+            out.put(s.id,row);
+        }
         try{Data.save(root.resolve("daily.json"),Json.write(out));}catch(java.io.IOException ignored){/* advisory */}
     }
     /** Dashboard action: start or stop today's quests on a running GRINDER slot. */

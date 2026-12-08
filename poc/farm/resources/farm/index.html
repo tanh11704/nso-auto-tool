@@ -16,7 +16,7 @@
 <div class="panel-body">
 <div id="settings"><div id="account"></div><nav id="features" class="feature-tabs" aria-label="Nhóm tính năng"></nav><div id="featureFields"></div>
 <section class="group p5"><button id="prepareP5" class="secondary">Chuẩn bị gate P5 (offline)</button><pre id="p5Review"></pre></section></div>
-<div id="game" hidden><img id="gameFrame" alt="Màn hình game hiện tại"><p class="muted">Frame cập nhật 2 lần/giây khi worker đang chạy.</p><div id="skillList"></div></div>
+<div id="game" hidden><div class="game-bar"><label for="fps">FPS</label><select id="fps" title="Số khung hình mỗi giây"></select><button id="zoom" class="secondary" type="button" title="Xem game toàn màn hình, giữ đúng tỉ lệ">Phóng to</button></div><div id="gameStage"><img id="gameFrame" alt="Màn hình game hiện tại"><button id="unzoom" class="secondary" type="button">Thu nhỏ (Esc)</button></div><p class="muted" id="fpsNote">Frame cập nhật 2 lần/giây khi worker đang chạy.</p><div id="skillList"></div></div>
 <div id="app" hidden>
 <section class="group"><div class="group-head"><h3>Chức năng từ app</h3><p class="hint">Menu, lựa chọn và nút bấm dùng cùng hành vi với app. Bật điều khiển để tạm ngưng farm/buff của website; phiên game vẫn giữ kết nối.</p></div>
 <p id="appStatus" role="status"></p><p class="hint">Khi trở lại farm/buff, các cài đặt trước lúc điều khiển app được khôi phục. Nút Lưu trong app dùng kho cài đặt riêng của ô game.</p><div class="inline-actions"><button id="appEnable">Điều khiển app</button><button id="appResume" class="secondary" hidden>Trở lại farm / buff</button><button id="appRefresh" class="secondary">Làm mới</button></div>

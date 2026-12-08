@@ -583,6 +583,18 @@ public final class FarmTests {
                 m.daily("01","stop");check("RETURNING".equals(Data.map(first(m).get("daily")).get("phase")),"manual stop");
                 m.stop("01");check("IDLE".equals(Data.map(first(m).get("daily")).get("phase")),"stop leaves a run behind");
             }
+            // A run cut short (slot stopped mid-quest, daemon restarted) still returns to the original grind spot.
+            check(Files.readString(root.resolve("daily.json")).contains("\"returnMap\":1"),"pending return not persisted");
+            try(var m=new SlotManager(root,id->{var w=new ProcessWorker(work.resolve(id),true);workers.put(id,w);return w;},new Secrets.Memory(),true,clock::get)) {
+                m.zone(java.time.ZoneOffset.UTC);var manual=profile("01");m.save("01",manual); // schedule off: start by hand
+                m.start("01");m.tick();
+                workers.get("01").request(Map.of("cmd","simulate","map",22,"zone",3,"dailyStepMs",600_000));clock.addAndGet(1000);m.tick();
+                check(((Number)Data.map(first(m).get("snapshot")).get("map")).intValue()==22,"not on the quest map");
+                m.daily("01","start");clock.addAndGet(1000);m.tick();
+                var resumed=Data.map(first(m).get("daily"));
+                check(((Number)resumed.get("returnMap")).intValue()==1&&((Number)resumed.get("returnZone")).intValue()==0,"interrupted run forgot the grind spot: "+resumed);
+                m.stop("01");
+            }
         });
         test("a failed login reports the controller's own reason and the game's message, not LOGIN_TIMEOUT",()->{
             Path root=Files.createTempDirectory("nso-loginerr");Path work=Path.of("/private/tmp/nso-poc/loginerr-"+UUID.randomUUID().toString().substring(0,6));Map<String,ProcessWorker> workers=new HashMap<>();

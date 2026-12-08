@@ -39,7 +39,7 @@ poc/farm/test-packets.sh      # real game.jar, fake world/socket, sandbox deny-a
 poc/farm/test-bridge.sh       # real worker over UDS, guard agent, readback/PNG
 poc/farm/test-p5-network.sh   # relay + sandbox + GCF, loopback TCP only
 poc/farm/test-follow.sh | test-visit.sh | test-app-mapping.sh   # aggregate suites in an ISOLATED build
-node poc/farm/tests/UIAppTests.js   # (also UIAuthTests, UISettingsTests, UIVisitTests, UICatalogTests, UIDailyTests)
+node poc/farm/tests/UIAppTests.js   # (also UIAuthTests, UISettingsTests, UIVisitTests, UICatalogTests, UIDailyTests, UIGameViewTests)
 poc/farm/soak-offline.sh 5 2  # real guarded workers offline (minutes, workers), isolated build, RSS/thread/FD verdict
 python3 tooling/check_legacy_descriptors.py   # every legacy member reference vs javap of pinned game.jar (--self-test)
 python3 tooling/check_docs.py --matrix   # docs links / required paths
