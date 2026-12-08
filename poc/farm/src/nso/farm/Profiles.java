@@ -19,6 +19,7 @@ public final class Profiles {
         "buff":{"buff":true,"revive":true,"target":"BY_NAME","targetName":"","skills":"ALL_BUFF","farBuff":false,"farRevive":false,"mpReserve":30,"targetSlot":"","targetSlots":[],"returnAfterBuff":false,"anchorMode":"ZONE_POLE","followTarget":false,"followZoneCount":30,"followMap":-1},
         "points":{"autoPotential":false,"autoSkill":false},
         "daily":{"schedule":false,"time":"","returnMap":-1},
+        "taThu":{"schedule":false,"time":"","returnMap":-1},
         "display":{"screen":"176x220","hideHud":false}}
         """.formatted(id,id));
     }
@@ -42,6 +43,7 @@ public final class Profiles {
         Data.section(p,"buff").putIfAbsent("followZoneCount",30);
         Data.section(p,"buff").putIfAbsent("followMap",-1);
         if(!p.containsKey("daily"))p.put("daily",new LinkedHashMap<>(Map.of("schedule",false,"time","","returnMap",-1)));
+        if(!p.containsKey("taThu"))p.put("taThu",new LinkedHashMap<>(Map.of("schedule",false,"time","","returnMap",-1)));
         if(!p.containsKey("display"))p.put("display",new LinkedHashMap<>(Map.of("screen","176x220","hideHud",false)));
         rejectSecrets(p);
         // Reject unknown keys/types recursively: a misspelled setting must never be silently ignored.
@@ -73,6 +75,11 @@ public final class Profiles {
         if(Data.bool(daily,"schedule")&&dailyAt<0)throw new IllegalArgumentException("DAILY_TIME_REQUIRED");
         // Only a GRINDER has a grinding spot to return to; a Fan's schedule would be silently ignored, so it is refused.
         if(Data.bool(daily,"schedule")&&!"GRINDER".equals(p.get("role")))throw new IllegalArgumentException("DAILY_GRINDER_ONLY");
+        var taThu=Data.section(p,"taThu");
+        Data.integer(taThu,"returnMap",-1,255);
+        int taThuAt=DailyQuestController.minuteOfDay(Data.str(taThu,"time"),"INVALID_TA_THU_TIME");
+        if(Data.bool(taThu,"schedule")&&taThuAt<0)throw new IllegalArgumentException("TA_THU_TIME_REQUIRED");
+        if(Data.bool(taThu,"schedule")&&!"GRINDER".equals(p.get("role")))throw new IllegalArgumentException("TA_THU_GRINDER_ONLY");
         if(!"BUFFER".equals(p.get("role"))){buff.put("followTarget",false);buff.put("returnAfterBuff",false);buff.put("targetSlot","");buff.put("targetSlots",List.of());}
         Object skills=buff.get("skills");
         if(!"ALL_BUFF".equals(skills)){
@@ -181,7 +188,7 @@ public final class Profiles {
             if(path.equals("buff.")&&k.equals("skills")&&a instanceof List<?>)continue;
             if(b instanceof Map<?,?>)shape(Data.map(a),Data.map(b),path+k+".");
             else if(b instanceof Boolean)Data.bool(value,k);
-            else if(b instanceof Number)Data.integer(value,k,Set.of("buff.followMap","daily.returnMap").contains(path+k)?-1:0,Integer.MAX_VALUE);
+            else if(b instanceof Number)Data.integer(value,k,Set.of("buff.followMap","daily.returnMap","taThu.returnMap").contains(path+k)?-1:0,Integer.MAX_VALUE);
             else if(b instanceof String)Data.str(value,k);
             else if(!(a instanceof List<?>))throw new IllegalArgumentException("LIST_REQUIRED: "+path+k);
         }

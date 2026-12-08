@@ -156,6 +156,7 @@ public final class LegacyBridge {
             m.put("exp",get("aM","ar",long.class,ch));
             m.put("effects",port.effects(ch));
             m.put("daily",port.dailyStatus());
+            m.put("taThu",port.taThuStatus());
         }
         m.put("hudHidden",LegacyGuardAgent.hudHidden());
         m.put("loginPhase",login.phase().name());
@@ -228,6 +229,20 @@ public final class LegacyBridge {
             case "travel": return port.travel(Data.integer(command,"map",0,255));
             case "zone": return port.changeZone(Data.integer(command,"zone",0,127));
             default: throw new IllegalArgumentException("UNSUPPORTED_DAILY_ACTION");
+        }
+    }
+    /** Tà Thú for a GRINDER: the same shape as {@link #daily}, driving the client's own task v. */
+    public Map<String,Object> taThu(Map<String,Object> command)throws Exception {
+        requireGameplay();
+        if(appControl)throw new IllegalStateException("APP_CONTROL_ACTIVE");
+        if(profile==null)throw new IllegalStateException("CONFIGURE_REQUIRED");
+        if(!"GRINDER".equals(profile.get("role")))throw new IllegalStateException("TA_THU_GRINDER_ONLY");
+        switch(Data.str(command,"action")) {
+            case "start": return port.startTaThu(profile);
+            case "stop": return port.stopTaThu();
+            case "travel": return port.travel(Data.integer(command,"map",0,255));
+            case "zone": return port.changeZone(Data.integer(command,"zone",0,127));
+            default: throw new IllegalArgumentException("UNSUPPORTED_TA_THU_ACTION");
         }
     }
     public Map<String,Object> coordination(Map<String,Object> target,Map<String,Object> home)throws Exception {

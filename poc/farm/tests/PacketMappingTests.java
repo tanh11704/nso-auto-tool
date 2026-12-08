@@ -303,6 +303,28 @@ public final class PacketMappingTests {
                 port.activate(daily,false);check(port.grindActive(),"grinding not re-activated after daily");port.deactivate();
                 ok("daily: user stop removes the task, a Fan is refused, and grinding re-activates on the normal path");
             }
+            {
+                // Tà Thú drives the client's own task v (chat "att": v.al(); B.a(v)), also alone on an empty stack.
+                var hunt=Profiles.defaults("01");int oldTurns=((Number)r.get("aM","cT",int.class,self)).intValue();
+                try {
+                    r.put("aM","cT",int.class,self,0);
+                    check(r.invoke("aM","a",type("bn"),null,new Class<?>[]{int.class},1)==null,"fixture already holds a Tà Thú quest");
+                    try{port.startTaThu(hunt);throw new AssertionError("started without turns");}catch(IllegalStateException expected){check("TA_THU_NO_TURNS".equals(expected.getMessage()),"no-turn refusal "+expected.getMessage());}
+                    check(r.get("B","c",type("c"),null)==null,"refused start left a task");
+                    r.put("aM","cT",int.class,self,2);
+                    port.activate(hunt,false);check(port.grindActive(),"grinder before Tà Thú");
+                    var started=port.startTaThu(hunt);Object task=r.get("B","c",type("c"),null);
+                    check(type("v").isInstance(task)&&task==r.get("B","a",type("v"),null)&&r.get("c","a",type("c"),task)==null,"Tà Thú task not alone on the stack");
+                    check(((Number)r.get("B","aF",int.class,null)).intValue()==-1,"attack range still limited while hunting");
+                    check(!port.grindActive()&&Boolean.TRUE.equals(started.get("running"))&&((Number)started.get("remaining")).intValue()==2&&Boolean.FALSE.equals(started.get("hasQuest")),"Tà Thú start state "+started);
+                    check("Auto Tà Thú".equals(task.toString()),"task name "+task);
+                    port.stopTaThu();check(r.get("B","c",type("c"),null)==null&&!Boolean.TRUE.equals(port.taThuStatus().get("running")),"stopTaThu");
+                    var fanHunt=Data.copy(p);fanHunt.put("role","BUFFER");
+                    try{port.startTaThu(fanHunt);throw new AssertionError("Fan Tà Thú accepted");}catch(IllegalStateException expected){check("TA_THU_GRINDER_ONLY".equals(expected.getMessage()),"fan refusal");}
+                    port.activate(hunt,false);check(port.grindActive(),"grinding not re-activated after Tà Thú");port.deactivate();
+                }finally{r.put("B","c",type("c"),null,null);r.put("aM","cT",int.class,self,oldTurns);}
+                ok("Tà Thú: real task v starts alone on the stack with the turn counter, is refused without turns or for a Fan, and stops cleanly");
+            }
             REPORT.println("TOTAL pass="+pass+" fail=0");System.exit(0);
         }catch(Throwable e){REPORT.println("FAIL packet fixture: "+e);e.printStackTrace(REPORT);System.exit(1);}
     }

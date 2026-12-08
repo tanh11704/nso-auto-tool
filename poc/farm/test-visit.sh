@@ -19,6 +19,7 @@ run() {
   node "$here/farm/tests/UISettingsTests.js" || return
   node "$here/farm/tests/UICatalogTests.js" || return
   node "$here/farm/tests/UIDailyTests.js" || return
+  node "$here/farm/tests/UITaThuTests.js" || return
   node "$here/farm/tests/UIGameViewTests.js" || return
   node "$here/farm/tests/UIAppTests.js" || return
   python3 "$here/../tooling/check_legacy_descriptors.py" || return

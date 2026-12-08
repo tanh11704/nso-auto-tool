@@ -585,6 +585,60 @@ public final class LegacyGamePort implements LoginController.Port {
         if(self!=null&&inGame())out.put("serverDoneToday",number("aM","cS",int.class,self)); // INFERRED: "Hoàn thành NV mỗi ngày: N/20"
         return out;
     }
+    /**
+     * Start the client's own Tà Thú task ({@code v}, what its chat command "att" does: {@code v.al(); B.a(v)}) on an
+     * empty task stack. The engine takes a Tà Thú quest from the headmaster when it holds none (NPC 25, menu 2/0, in a
+     * school; otherwise it walks to map 1 first), hunts the quest's mob on the quest map and pops itself with "Xong Tà
+     * Thú" once the kill is counted. Refused when the server reports no turns left and no quest is held, because the
+     * engine would then ask the headmaster on every tick.
+     */
+    public Map<String,Object> startTaThu(Map<String,Object> profile)throws Exception {
+        LegacyGuardAgent.require();
+        if(!inGame())throw new IllegalStateException("NOT_IN_GAME");
+        if(!"GRINDER".equals(profile.get("role")))throw new IllegalStateException("TA_THU_GRINDER_ONLY");
+        if(travelThread!=null&&travelThread.isAlive())throw new IllegalStateException("TRAVEL_IN_PROGRESS");
+        r.method("v","al",void.class);r.method("B","a",void.class,type("c"));r.method("B","J",void.class);
+        Object task=r.get("B","a",type("v"),null);
+        if(task==null)throw new IllegalStateException("MAPPING_MISMATCH");
+        if(taThuQuest()==null&&number("aM","cT",int.class,character())<=0)throw new IllegalStateException("TA_THU_NO_TURNS");
+        deactivate();
+        r.put("B","aF",int.class,null,-1); // the hunt is on the quest map: no grind-anchor range while it runs
+        synchronized(type("B")) {
+            r.put("B","c",type("c"),null,null);
+            r.invoke("v","al",void.class,task,new Class<?>[0]);
+            r.invoke("B","a",void.class,null,new Class<?>[]{type("c")},task);
+        }
+        r.invoke("B","J",void.class,r.get("B","a",type("B"),null),new Class<?>[0]);
+        return taThuStatus();
+    }
+    /** Remove the Tà Thú task if it is still on top of the stack (user stop, stall, no quest or timeout). */
+    public Map<String,Object> stopTaThu()throws Exception {
+        synchronized(type("B")) { if(type("v").isInstance(r.get("B","c",type("c"),null)))r.put("B","c",type("c"),null,null); }
+        return taThuStatus();
+    }
+    /** The character's Tà Thú quest, as the engine itself looks it up ({@code aM.a(1)}); null when none is held. */
+    private Object taThuQuest()throws Exception{return r.invoke("aM","a",type("bn"),null,new Class<?>[]{int.class},1);}
+    /**
+     * running: the Tà Thú task is the current task. remaining: the server's "Truy bắt Tà Thú còn" counter
+     * ({@code aM.cT}, INFERRED from the client's own Danh vọng labels). hasQuest/progress/target/questMap/questMob: the
+     * held quest, read only while the task runs.
+     */
+    public Map<String,Object> taThuStatus()throws Exception {
+        Map<String,Object> out=new LinkedHashMap<>();
+        boolean running=type("v").isInstance(r.get("B","c",type("c"),null));
+        out.put("running",running);
+        Object self=character();
+        if(self!=null&&inGame())out.put("remaining",number("aM","cT",int.class,self));
+        if(running) {
+            Object quest=taThuQuest();
+            out.put("hasQuest",quest!=null);
+            if(quest!=null) {
+                out.put("progress",number("bn","bR",int.class,quest));out.put("target",number("bn","a",int.class,quest));
+                out.put("questMap",number("bn","bS",int.class,quest));out.put("questMob",number("bn","cc",int.class,quest));
+            }
+        }
+        return out;
+    }
     public boolean buffActive(){return bufferActive;}
     public boolean grindActive()throws Exception{return grinderActive&&type("w").isInstance(r.get("B","c",type("c"),null));}
     public String buffReason(){return buffReason;}

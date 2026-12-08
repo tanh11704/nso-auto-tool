@@ -351,6 +351,7 @@ public final class WorkerMain {
                 case "travel": return bridge.travel(nso.farm.Data.integer(command,"map",0,255));
                 case "zone": return bridge.changeZone(nso.farm.Data.integer(command,"zone",0,127));
                 case "daily": return bridge.daily(command);
+                case "taThu": return bridge.taThu(command);
                 case "setServers": return bridge.setServers((java.util.List<?>)command.get("servers"));
                 case "frame": return framePng();
                 case "appControl": return bridge.appControl(nso.farm.Data.bool(command,"enabled"));

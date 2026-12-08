@@ -31,6 +31,8 @@ public final class FakeWorkerMain {
             int map=1,zone=0,mp=100;
             // Simulated daily quests: one quest per dailyStepMs at the "school" map 22, 20 a day, then the task ends.
             long dailyStartedAt=0,dailyStepMs=2000;int dailyCount=0;boolean dailyRunning=false,dailyStalled=false;String loginError="",loginMessage="";
+            // Simulated Tà Thú: each start takes one turn (when no quest is held) and kills the quest mob after taThuStepMs.
+            long taThuStartedAt=0,taThuStepMs=2000;int taThuRemaining=2;boolean taThuRunning=false,taThuQuest=false,taThuRefused=false;
             long started=System.currentTimeMillis();
             String name="";
             Runtime.getRuntime().addShutdownHook(new Thread(()->{
@@ -47,7 +49,7 @@ public final class FakeWorkerMain {
                 }
                 b.flip();
                 Map<String,Object> cmd=Data.object(StandardCharsets.UTF_8.decode(b).toString().trim());
-                Object result;
+                Object result;String refusal=null; // a refused command answers {"ok":false,"error":CODE}, like the real worker
                 switch(Data.str(cmd,"cmd")) {
                     case "ping":result=Map.of("ready",true);
                     break;
@@ -81,6 +83,9 @@ public final class FakeWorkerMain {
                         if(dailyCount>20)dailyRunning=false;
                     }
                     snap.put("daily",dailyRunning?Map.of("running",true,"count",dailyCount,"progress",0,"target",10,"questMap",2):Map.of("running",false,"count",dailyCount));
+                    if(taThuRunning&&taThuQuest&&System.currentTimeMillis()-taThuStartedAt>=taThuStepMs){taThuRunning=false;taThuQuest=false;}
+                    snap.put("taThu",taThuRunning?Map.of("running",true,"remaining",taThuRemaining,"hasQuest",taThuQuest,"progress",0,"target",1,"questMap",30)
+                        :Map.of("running",false,"remaining",taThuRemaining));
                     result=snap;
                     break;
                     case "applyConfig":if(profile==null)throw new IllegalStateException();
@@ -104,6 +109,22 @@ public final class FakeWorkerMain {
                     }
                     result=Map.of("running",dailyRunning,"map",map,"zone",zone);
                     break;
+                    case "taThu":
+                    if(profile==null)throw new IllegalStateException("CONFIGURE_REQUIRED");
+                    if(!"GRINDER".equals(profile.get("role")))throw new IllegalStateException("TA_THU_GRINDER_ONLY");
+                    switch(Data.str(cmd,"action")) {
+                        case "start"->{
+                            if(!taThuQuest&&taThuRemaining<=0){refusal="TA_THU_NO_TURNS";break;}
+                            taThuRunning=true;taThuStartedAt=System.currentTimeMillis();map=1;zone=0;
+                            if(!taThuQuest&&!taThuRefused){taThuQuest=true;taThuRemaining--;}
+                        }
+                        case "stop"->taThuRunning=false;
+                        case "travel"->map=Data.integer(cmd,"map",0,255);
+                        case "zone"->zone=Data.integer(cmd,"zone",0,127);
+                        default->throw new IllegalArgumentException("UNSUPPORTED_TA_THU_ACTION");
+                    }
+                    result=Map.of("running",taThuRunning,"map",map,"zone",zone);
+                    break;
                     case "frame":result=Base64.getEncoder().encodeToString(frame(name));
                     break;
                     case "simulate":if(cmd.containsKey("inGame"))inGame=Data.bool(cmd,"inGame");
@@ -112,6 +133,9 @@ public final class FakeWorkerMain {
                     if(cmd.containsKey("mp"))mp=Data.integer(cmd,"mp",0,100);
                     if(cmd.containsKey("dailyStepMs"))dailyStepMs=Data.integer(cmd,"dailyStepMs",1,600_000);
                     if(cmd.containsKey("dailyStalled"))dailyStalled=Data.bool(cmd,"dailyStalled");
+                    if(cmd.containsKey("taThuStepMs"))taThuStepMs=Data.integer(cmd,"taThuStepMs",1,600_000);
+                    if(cmd.containsKey("taThuRemaining"))taThuRemaining=Data.integer(cmd,"taThuRemaining",0,100);
+                    if(cmd.containsKey("taThuRefused"))taThuRefused=Data.bool(cmd,"taThuRefused");
                     if(cmd.containsKey("loginError")){loginError=Data.str(cmd,"loginError");loginMessage=Data.str(cmd,"loginMessage");inGame=false;}
                     if(cmd.containsKey("watchdogOff")){
                         watchdogOff=Data.bool(cmd,"watchdogOff");
@@ -125,7 +149,7 @@ public final class FakeWorkerMain {
                     return;
                     default:throw new IllegalArgumentException("UNKNOWN_COMMAND");
                 }
-                ByteBuffer out=StandardCharsets.UTF_8.encode(Json.write(Map.of("ok",true,"result",result))+"\n");
+                ByteBuffer out=StandardCharsets.UTF_8.encode(Json.write(refusal!=null?Map.of("ok",false,"error",refusal):Map.of("ok",true,"result",result))+"\n");
                 while(out.hasRemaining())ch.write(out);
             }
         }

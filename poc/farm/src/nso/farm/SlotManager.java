@@ -29,8 +29,10 @@ public final class SlotManager implements AutoCloseable {
         int reconnects;
         final FarmRates rates=new FarmRates();
         final DailyQuestController daily=new DailyQuestController();
-        String dailyDate="",dailyResult="",loginMessage="";
-        // Where an unfinished daily run must return (kept across slot stops and daemon restarts, for that day only).
+        final DailyQuestController taThu=new DailyQuestController(DailyQuestController.Spec.TA_THU);
+        String dailyDate="",dailyResult="",taThuDate="",taThuResult="",loginMessage="";
+        // Where an unfinished daily/Tà Thú run must return (kept across slot stops and daemon restarts, for that day only).
+        // Only one of the two runs at a time, so they share it.
         int pendingMap=-1,pendingZone=-1;String pendingDate="";
         String reason="",error="";
         Boolean lastBuff;
@@ -112,6 +114,8 @@ public final class SlotManager implements AutoCloseable {
                 Object date=row.get("date"),result=row.get("result");
                 if(date instanceof String d&&d.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}"))slots.get(e.getKey()).dailyDate=d;
                 if(result instanceof String r&&r.matches("[A-Z_]{1,60}"))slots.get(e.getKey()).dailyResult=r;
+                if(row.get("taThuDate") instanceof String d&&d.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}"))slots.get(e.getKey()).taThuDate=d;
+                if(row.get("taThuResult") instanceof String r&&r.matches("[A-Z_]{1,60}"))slots.get(e.getKey()).taThuResult=r;
                 if(row.get("pendingDate") instanceof String pd&&pd.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}")
                     &&row.get("returnMap") instanceof Number rm&&rm.intValue()>=0&&rm.intValue()<=255&&row.get("returnZone") instanceof Number rz&&rz.intValue()>=-1&&rz.intValue()<=127){
                     Slot slot=slots.get(e.getKey());slot.pendingDate=pd;slot.pendingMap=rm.intValue();slot.pendingZone=rz.intValue();
@@ -219,7 +223,7 @@ public final class SlotManager implements AutoCloseable {
             if(s.worker.alive())throw new IllegalStateException("STOP_FAILED");
             s.worker=null;
         }
-        s.daily.reset();
+        s.daily.reset();s.taThu.reset();
         s.state=State.CONFIGURED;
         s.snapshot=Map.of();
         s.observedAt=0;
@@ -266,7 +270,7 @@ public final class SlotManager implements AutoCloseable {
             s.state=State.STARTING;
             s.worker=factory.create(s.id);
             s.worker.display(Data.section(s.profile,"display"));
-            s.daily.workerReplaced(clock.getAsLong());
+            s.daily.workerReplaced(clock.getAsLong());s.taThu.workerReplaced(clock.getAsLong());
             s.worker.start();
             s.state=State.LOGGING_IN;
             s.worker.request(Map.of("cmd","configure","profile",effectiveProfile(s)));
@@ -320,10 +324,14 @@ public final class SlotManager implements AutoCloseable {
             if(!s.applied){s.worker.request(Map.of("cmd","appControl","enabled",true));s.applied=true;}
             s.state=State.RUNNING;s.reason="APP_CONTROL";return;
         }
-        if("GRINDER".equals(s.profile.get("role"))&&s.applied&&!s.daily.active()
-            &&DailyQuestController.due(s.profile,s.dailyDate,java.time.LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(clock.getAsLong()),zone)))
-            beginDaily(s,"SCHEDULE");
-        if(s.daily.active()){runDaily(s);s.state=State.RUNNING;return;}
+        if("GRINDER".equals(s.profile.get("role"))&&s.applied&&activeQuest(s)==null) {
+            var local=java.time.LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(clock.getAsLong()),zone);
+            // Both due at once: the daily quests first; Tà Thú on a later tick, once grinding was re-activated.
+            if(DailyQuestController.due(s.profile,"daily",s.dailyDate,local))beginQuest(s,s.daily,"SCHEDULE");
+            else if(DailyQuestController.due(s.profile,"taThu",s.taThuDate,local))beginQuest(s,s.taThu,"SCHEDULE");
+        }
+        var quest=activeQuest(s);
+        if(quest!=null){runQuest(s,quest);s.state=State.RUNNING;return;}
         if(Boolean.TRUE.equals(s.lastBuff)&&!Boolean.TRUE.equals(s.snapshot.get("buffActive")))s.watchdog=true;
         Map<String,Object> leaderSnap=leader==null?null:leader.snapshot;
         var decision=BuffPolicy.decide(s.profile,s.snapshot,leaderSnap,s.watchdog);
@@ -341,34 +349,38 @@ public final class SlotManager implements AutoCloseable {
         if(!coordinated&&"BUFFER".equals(s.profile.get("role")))coordinate(s);
         s.state=State.RUNNING;
     }
-    /** Remember where the slot grinds (profile daily.returnMap, else its current map/zone) and start the quest run. */
-    private void beginDaily(Slot s,String trigger) {
-        int fixed=Data.integer(Data.section(s.profile,"daily"),"returnMap",-1,255);
+    private static DailyQuestController activeQuest(Slot s){return s.daily.active()?s.daily:s.taThu.active()?s.taThu:null;}
+    /** Remember where the slot grinds (profile daily/taThu.returnMap, else its current map/zone) and start the quest run. */
+    private void beginQuest(Slot s,DailyQuestController quest,String trigger) {
+        int fixed=Data.integer(Data.section(s.profile,quest.spec().section()),"returnMap",-1,255);
         int map=fixed>=0?fixed:((Number)s.snapshot.getOrDefault("map",-1)).intValue();
         int zone=fixed>=0?-1:((Number)s.snapshot.getOrDefault("zone",-1)).intValue();
         String today=java.time.LocalDate.ofInstant(java.time.Instant.ofEpochMilli(clock.getAsLong()),this.zone).toString();
         // A run cut short today (slot stopped, daemon restarted) left the character on a quest map: go back to the
         // original grind spot, not to wherever the quest stopped.
         if(fixed<0&&s.pendingMap>=0&&today.equals(s.pendingDate)){map=s.pendingMap;zone=s.pendingZone;}
-        s.daily.start(trigger,map,zone,clock.getAsLong());
+        quest.start(trigger,map,zone,clock.getAsLong());
         s.pendingMap=map;s.pendingZone=zone;s.pendingDate=today;saveDaily();
     }
-    private void runDaily(Slot s)throws Exception {
+    /** Perform one controller action; the worker command is named like the snapshot section ("daily" / "taThu"). */
+    private void runQuest(Slot s,DailyQuestController quest)throws Exception {
         long now=clock.getAsLong();
-        var action=s.daily.tick(s.snapshot,now);
+        String cmd=quest.spec().section();
+        var action=quest.tick(s.snapshot,now);
         s.reason=action.reason();
         switch(action.kind()) {
             case START->{
-                try{s.worker.request(Map.of("cmd","daily","action","start"));s.daily.started(now);}
-                catch(IllegalStateException refused){s.daily.refused(safeError(refused),now);s.reason="DAILY_RETURNING";}
+                try{s.worker.request(Map.of("cmd",cmd,"action","start"));quest.started(now);}
+                catch(IllegalStateException refused){quest.refused(safeError(refused),now);s.reason=quest.spec().prefix()+"_RETURNING";}
             }
-            case STOP->{try{s.worker.request(Map.of("cmd","daily","action","stop"));}catch(IllegalStateException ignored){/* gone already */}}
-            case TRAVEL->{try{s.worker.request(Map.of("cmd","daily","action","travel","map",action.value()));}catch(IllegalStateException retryLater){/* retried by the controller */}}
-            case ZONE->{try{s.worker.request(Map.of("cmd","daily","action","zone","zone",action.value()));}catch(IllegalStateException retryLater){/* bounded tries */}}
+            case STOP->{try{s.worker.request(Map.of("cmd",cmd,"action","stop"));}catch(IllegalStateException ignored){/* gone already */}}
+            case TRAVEL->{try{s.worker.request(Map.of("cmd",cmd,"action","travel","map",action.value()));}catch(IllegalStateException retryLater){/* retried by the controller */}}
+            case ZONE->{try{s.worker.request(Map.of("cmd",cmd,"action","zone","zone",action.value()));}catch(IllegalStateException retryLater){/* bounded tries */}}
             case RESUME->{
                 // Today counts as run whatever the outcome, so a stalled run is not repeated all day by the schedule.
-                s.dailyDate=java.time.LocalDate.ofInstant(java.time.Instant.ofEpochMilli(now),zone).toString();
-                s.dailyResult=s.daily.result();s.pendingMap=-1;s.pendingZone=-1;s.pendingDate="";saveDaily();
+                String today=java.time.LocalDate.ofInstant(java.time.Instant.ofEpochMilli(now),zone).toString();
+                if(quest==s.daily){s.dailyDate=today;s.dailyResult=quest.result();}else{s.taThuDate=today;s.taThuResult=quest.result();}
+                s.pendingMap=-1;s.pendingZone=-1;s.pendingDate="";saveDaily();
                 s.applied=false;s.lastBuff=null; // the normal path re-activates grinding on the next tick
             }
             case NONE->{}
@@ -377,8 +389,9 @@ public final class SlotManager implements AutoCloseable {
     private void saveDaily() {
         Map<String,Object> out=new TreeMap<>();
         for(Slot s:slots.values()) {
-            if(s.dailyDate.isEmpty()&&s.pendingMap<0)continue;
+            if(s.dailyDate.isEmpty()&&s.taThuDate.isEmpty()&&s.pendingMap<0)continue;
             Map<String,Object> row=new LinkedHashMap<>();row.put("date",s.dailyDate);row.put("result",s.dailyResult);
+            if(!s.taThuDate.isEmpty()){row.put("taThuDate",s.taThuDate);row.put("taThuResult",s.taThuResult);}
             if(s.pendingMap>=0){row.put("pendingDate",s.pendingDate);row.put("returnMap",s.pendingMap);row.put("returnZone",s.pendingZone);}
             out.put(s.id,row);
         }
@@ -392,18 +405,36 @@ public final class SlotManager implements AutoCloseable {
                 if(!"GRINDER".equals(s.profile.get("role")))throw new IllegalStateException("DAILY_GRINDER_ONLY");
                 if(s.appControl)throw new IllegalStateException("APP_CONTROL_ACTIVE");
                 if(!s.desired||s.worker==null||s.state!=State.RUNNING||!Boolean.TRUE.equals(s.snapshot.get("inGame")))throw new IllegalStateException("DAILY_REQUIRES_RUNNING_SLOT");
-                beginDaily(s,"MANUAL");
+                if(s.taThu.active())throw new IllegalStateException("QUEST_ALREADY_RUNNING");
+                beginQuest(s,s.daily,"MANUAL");
             }
             case "stop"->s.daily.stop(clock.getAsLong());
             default->throw new IllegalArgumentException("UNSUPPORTED_DAILY_ACTION");
         }
         return dailyStatus(s);
     }
-    private Map<String,Object> dailyStatus(Slot s) {
-        Map<String,Object> out=new LinkedHashMap<>(s.daily.status());
-        var cfg=Data.section(s.profile,"daily");
+    /** Dashboard action: start or stop the Tà Thú hunt on a running GRINDER slot. */
+    public synchronized Map<String,Object> taThu(String id,String action)throws Exception {
+        Slot s=required(id);
+        switch(action) {
+            case "start"->{
+                if(!"GRINDER".equals(s.profile.get("role")))throw new IllegalStateException("TA_THU_GRINDER_ONLY");
+                if(s.appControl)throw new IllegalStateException("APP_CONTROL_ACTIVE");
+                if(!s.desired||s.worker==null||s.state!=State.RUNNING||!Boolean.TRUE.equals(s.snapshot.get("inGame")))throw new IllegalStateException("TA_THU_REQUIRES_RUNNING_SLOT");
+                if(s.daily.active())throw new IllegalStateException("QUEST_ALREADY_RUNNING");
+                beginQuest(s,s.taThu,"MANUAL");
+            }
+            case "stop"->s.taThu.stop(clock.getAsLong());
+            default->throw new IllegalArgumentException("UNSUPPORTED_TA_THU_ACTION");
+        }
+        return questStatus(s,s.taThu,s.taThuDate,s.taThuResult);
+    }
+    private Map<String,Object> dailyStatus(Slot s){return questStatus(s,s.daily,s.dailyDate,s.dailyResult);}
+    private Map<String,Object> questStatus(Slot s,DailyQuestController quest,String lastDate,String lastResult) {
+        Map<String,Object> out=new LinkedHashMap<>(quest.status());
+        var cfg=Data.section(s.profile,quest.spec().section());
         out.put("schedule",Data.bool(cfg,"schedule"));out.put("time",Data.str(cfg,"time"));
-        out.put("lastDate",s.dailyDate);out.put("lastResult",s.dailyResult);
+        out.put("lastDate",lastDate);out.put("lastResult",lastResult);
         return out;
     }
     /**
@@ -495,7 +526,7 @@ public final class SlotManager implements AutoCloseable {
         s.error=error;
         if(TERMINAL.contains(error)||!Data.bool(Data.section(s.profile,"support"),"autoReconnect")||s.retries>=5){
             s.appControl=false;
-            s.daily.reset();
+            s.daily.reset();s.taThu.reset();
             s.desired=false;
             s.state=State.ERROR;
             saveRunning();
@@ -533,6 +564,7 @@ public final class SlotManager implements AutoCloseable {
             row.put("rates",s.rates.summary(clock.getAsLong()));
             row.put("resumable",s.wasRunning&&!s.desired);
             row.put("daily",dailyStatus(s));
+            row.put("taThu",questStatus(s,s.taThu,s.taThuDate,s.taThuResult));
             row.put("snapshot",s.snapshot);
             out.add(row);
         }
@@ -618,7 +650,7 @@ public final class SlotManager implements AutoCloseable {
         if("control".equals(request.get("op"))) {
             boolean enabled=Data.bool(request,"enabled");
             Object result=ProcessWorker.result(s.worker.request(Map.of("cmd","appControl","enabled",enabled)));
-            s.appControl=enabled;s.applied=enabled;s.lastBuff=null;s.watchdog=false;s.daily.reset();
+            s.appControl=enabled;s.applied=enabled;s.lastBuff=null;s.watchdog=false;s.daily.reset();s.taThu.reset();
             s.reason=enabled?"APP_CONTROL":"WAITING_ACTIVATION";
             return result;
         }

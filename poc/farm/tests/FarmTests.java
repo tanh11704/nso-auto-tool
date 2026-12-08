@@ -619,6 +619,103 @@ public final class FarmTests {
                 m.stop("01");
             }
         });
+        test("Tà Thú controller: one round per turn while turns remain, NO_QUEST when refused, no loop on a held quest",()->{
+            var spec=DailyQuestController.Spec.TA_THU;
+            var c=new DailyQuestController(spec);long t=1_000_000;
+            c.start("MANUAL",14,-1,t);rejects(()->c.start("MANUAL",14,-1,t),"TA_THU_ALREADY_RUNNING");
+            var a=c.tick(Map.of("map",14,"zone",0,"taThu",Map.of("running",false,"remaining",2)),t);
+            check(a.kind()==DailyQuestController.Kind.START&&"TA_THU_STARTING".equals(a.reason()),"start "+a);c.started(t);
+            check(c.tick(Map.of("map",30,"zone",0,"taThu",Map.of("running",true,"remaining",1,"hasQuest",true,"progress",0,"target",1,"questMap",30)),t+1000).kind()==DailyQuestController.Kind.NONE,"hunting");
+            // Engine popped after the kill, a turn was used and one is left: another round, not home.
+            a=c.tick(Map.of("map",30,"zone",0,"taThu",Map.of("running",false,"remaining",1)),t+2000);
+            check(a.kind()==DailyQuestController.Kind.START&&c.phase()==DailyQuestController.Phase.STARTING,"second round "+a);c.started(t+2000);
+            c.tick(Map.of("map",30,"zone",0,"taThu",Map.of("running",true,"remaining",0,"hasQuest",true)),t+3000);
+            a=c.tick(Map.of("map",30,"zone",0,"taThu",Map.of("running",false,"remaining",0)),t+4000);
+            check(a.kind()==DailyQuestController.Kind.TRAVEL&&a.value()==14&&"DONE".equals(c.result()),"home after the last turn "+a);
+            check(((Number)c.status().get("rounds")).intValue()==2,"rounds "+c.status());
+            a=c.tick(Map.of("map",14,"zone",0),t+5000);check(a.kind()==DailyQuestController.Kind.RESUME&&"TA_THU_DONE".equals(a.reason()),"resume "+a);
+            // A round that took no turn (quest already held, finished without a new one) is not repeated.
+            var h=new DailyQuestController(spec);h.start("MANUAL",14,-1,0);h.tick(Map.of("taThu",Map.of("running",false,"remaining",3)),0);h.started(0);
+            h.tick(Map.of("taThu",Map.of("running",true,"remaining",3,"hasQuest",true)),1000);
+            a=h.tick(Map.of("map",14,"taThu",Map.of("running",false,"remaining",3)),2000);check("DONE".equals(h.result())&&a.kind()==DailyQuestController.Kind.RESUME,"looped on a held quest "+a);
+            // The headmaster gives nothing: the engine would retry forever, so the run stops after NO_QUEST_MS.
+            var n=new DailyQuestController(spec);n.start("MANUAL",14,-1,0);n.tick(Map.of(),0);n.started(0);
+            Map<String,Object> asking=Map.of("map",22,"zone",0,"taThu",Map.of("running",true,"remaining",0,"hasQuest",false));
+            check(n.tick(asking,1000).kind()==DailyQuestController.Kind.NONE,"too early");
+            a=n.tick(asking,1000+DailyQuestController.NO_QUEST_MS+1);check(a.kind()==DailyQuestController.Kind.STOP&&"NO_QUEST".equals(n.result()),"no quest "+a);
+            // The daily spec ignores hasQuest/remaining and keeps its own codes.
+            var d=new DailyQuestController();d.start("MANUAL",14,-1,0);check("DAILY_STARTING".equals(d.status().get("reason")),"daily codes "+d.status());
+        });
+        test("Tà Thú profile: schedule only for GRINDER, HH:MM required, legacy profiles gain the section",()->{
+            Set<String> servers=Set.of("Bokken");
+            var p=profile("01");var tt=Data.section(p,"taThu");check(!Data.bool(tt,"schedule")&&"".equals(tt.get("time"))&&((Number)tt.get("returnMap")).intValue()==-1,"default "+tt);
+            var legacy=profile("01");legacy.remove("taThu");check(Data.section(Profiles.validate("01",legacy,Map.of(),Map.of(),servers),"taThu").containsKey("time"),"legacy profile");
+            var on=profile("01");Data.section(on,"taThu").put("schedule",true);rejects(()->Profiles.validate("01",on,Map.of(),Map.of(),servers),"TA_THU_TIME_REQUIRED");
+            Data.section(on,"taThu").put("time","7:00");rejects(()->Profiles.validate("01",on,Map.of(),Map.of(),servers),"INVALID_TA_THU_TIME");
+            Data.section(on,"taThu").put("time","07:00");Data.section(on,"taThu").put("returnMap",14);Profiles.validate("01",on,Map.of(),Map.of(),servers);
+            Data.section(on,"taThu").put("returnMap",-2);rejects(()->Profiles.validate("01",on,Map.of(),Map.of(),servers),"returnMap");
+            var fan=buffer();Data.section(fan,"taThu").put("schedule",true);Data.section(fan,"taThu").put("time","07:00");
+            rejects(()->Profiles.validate("02",fan,Map.of(),Map.of(),servers),"TA_THU_GRINDER_ONLY");
+            var noon=java.time.LocalDateTime.of(2026,12,8,12,0);
+            check(DailyQuestController.due(on,"taThu","",noon)&&!DailyQuestController.due(on,"taThu","2026-12-08",noon)&&!DailyQuestController.due(on,"",noon),"due per section");
+        });
+        test("Tà Thú with a fake worker: after the daily quests, every turn, back to the grind map, once a day, refusals",()->{
+            AtomicLong clock=new AtomicLong(java.time.Instant.parse("2026-12-08T06:59:00Z").toEpochMilli());Path root=Files.createTempDirectory("nso-tathu");
+            Path work=Path.of("/private/tmp/nso-poc/tathutest-"+UUID.randomUUID().toString().substring(0,6));Map<String,ProcessWorker> workers=new HashMap<>();
+            try(var m=new SlotManager(root,id->{var w=new ProcessWorker(work.resolve(id),true);workers.put(id,w);return w;},new Secrets.Memory(),true,clock::get)) {
+                m.zone(java.time.ZoneOffset.UTC);
+                var p=profile("01");
+                Data.section(p,"daily").put("schedule",true);Data.section(p,"daily").put("time","07:00");
+                Data.section(p,"taThu").put("schedule",true);Data.section(p,"taThu").put("time","07:00");m.save("01",p);
+                m.save("02",buffer());rejects(()->m.taThu("02","start"),"TA_THU_GRINDER_ONLY");
+                rejects(()->m.taThu("01","start"),"TA_THU_REQUIRES_RUNNING_SLOT");
+                m.start("01");m.tick();check("GRINDING".equals(first(m).get("reason")),"grinding first: "+first(m));
+                workers.get("01").request(Map.of("cmd","simulate","dailyStepMs",600_000,"taThuStepMs",600_000));
+                clock.set(java.time.Instant.parse("2026-12-08T07:00:00Z").toEpochMilli());m.tick();
+                // Both due: the daily quests run first and Tà Thú cannot start beside them.
+                check("QUESTING".equals(Data.map(first(m).get("daily")).get("phase"))&&"IDLE".equals(Data.map(first(m).get("taThu")).get("phase")),"daily first: "+first(m));
+                rejects(()->m.taThu("01","start"),"QUEST_ALREADY_RUNNING");
+                clock.addAndGet(1000);m.tick();check(Boolean.TRUE.equals(Data.map(Data.map(first(m).get("snapshot")).get("daily")).get("running")),"daily task not visible");
+                workers.get("01").request(Map.of("cmd","simulate","dailyStepMs",1));Thread.sleep(50);
+                for(int i=0;i<3;i++){clock.addAndGet(1000);m.tick();}
+                check("DONE".equals(Data.map(first(m).get("daily")).get("lastResult"))&&"GRINDING".equals(first(m).get("reason")),"daily not finished: "+first(m));
+                clock.addAndGet(1000);m.tick();
+                var tt=Data.map(first(m).get("taThu"));check("QUESTING".equals(tt.get("phase"))&&"SCHEDULE".equals(tt.get("trigger")),"Tà Thú not started after daily: "+tt);
+                rejects(()->m.daily("01","start"),"QUEST_ALREADY_RUNNING");
+                clock.addAndGet(1000);m.tick();
+                check(((Number)Data.map(Data.map(first(m).get("snapshot")).get("taThu")).get("remaining")).intValue()==1,"turn not taken");
+                workers.get("01").request(Map.of("cmd","simulate","taThuStepMs",1));Thread.sleep(50);
+                clock.addAndGet(1000);m.tick(); // first kill -> second round started
+                check("QUESTING".equals(Data.map(first(m).get("taThu")).get("phase")),"second round not started: "+first(m));
+                workers.get("01").request(Map.of("cmd","simulate","taThuStepMs",600_000));
+                clock.addAndGet(1000);m.tick(); // second quest seen running
+                workers.get("01").request(Map.of("cmd","simulate","taThuStepMs",1));Thread.sleep(50);
+                for(int i=0;i<3;i++){clock.addAndGet(1000);m.tick();}
+                tt=Data.map(first(m).get("taThu"));
+                check("IDLE".equals(tt.get("phase"))&&"DONE".equals(tt.get("lastResult"))&&((Number)tt.get("rounds")).intValue()==2,"not every turn: "+tt);
+                check(((Number)Data.map(Data.map(first(m).get("snapshot")).get("taThu")).get("remaining")).intValue()==0,"turns left");
+                check(((Number)Data.map(first(m).get("snapshot")).get("map")).intValue()==1&&"GRINDING".equals(first(m).get("reason")),"not back grinding: "+first(m));
+                clock.addAndGet(3_600_000);m.tick();check("IDLE".equals(Data.map(first(m).get("taThu")).get("phase")),"ran twice on one day");
+                check(Files.readString(root.resolve("daily.json")).contains("\"taThuDate\":\"2026-12-08\""),"Tà Thú record not persisted");
+                // No turns left and no quest held: the worker refuses, the run is recorded and grinding goes on.
+                m.taThu("01","start");clock.addAndGet(1000);m.tick();
+                tt=Data.map(first(m).get("taThu"));check("REFUSED_TA_THU_NO_TURNS".equals(tt.get("result")),"no-turn refusal: "+tt);
+                for(int i=0;i<3;i++){clock.addAndGet(1000);m.tick();}
+                check("IDLE".equals(Data.map(first(m).get("taThu")).get("phase"))&&"GRINDING".equals(first(m).get("reason")),"refused run not closed: "+first(m));
+                m.stop("01");
+            }
+            try(var m=new SlotManager(root,id->{var w=new ProcessWorker(work.resolve(id),true);workers.put(id,w);return w;},new Secrets.Memory(),true,clock::get)) {
+                m.zone(java.time.ZoneOffset.UTC);m.start("01");m.tick();m.tick();
+                check("IDLE".equals(Data.map(first(m).get("taThu")).get("phase"))&&"2026-12-08".equals(Data.map(first(m).get("taThu")).get("lastDate")),"daemon restart repeated today's Tà Thú");
+                // The headmaster gives nothing although turns are left: stopped as NO_QUEST, not retried forever.
+                workers.get("01").request(Map.of("cmd","simulate","taThuRemaining",3,"taThuRefused",true));
+                m.taThu("01","start");clock.addAndGet(1000);m.tick();clock.addAndGet(1000);m.tick();
+                check("QUESTING".equals(Data.map(first(m).get("taThu")).get("phase")),"not questing");
+                clock.addAndGet(DailyQuestController.NO_QUEST_MS+2000);m.tick();
+                check("NO_QUEST".equals(Data.map(first(m).get("taThu")).get("result")),"no quest: "+first(m));
+                m.taThu("01","stop");m.stop("01");check("IDLE".equals(Data.map(first(m).get("taThu")).get("phase")),"stop leaves a run behind");
+            }
+        });
         test("a failed login reports the controller's own reason and the game's message, not LOGIN_TIMEOUT",()->{
             Path root=Files.createTempDirectory("nso-loginerr");Path work=Path.of("/private/tmp/nso-poc/loginerr-"+UUID.randomUUID().toString().substring(0,6));Map<String,ProcessWorker> workers=new HashMap<>();
             try(var m=new SlotManager(root,id->{var w=new ProcessWorker(work.resolve(id),true);workers.put(id,w);return w;},new Secrets.Memory(),true,System::currentTimeMillis)) {
