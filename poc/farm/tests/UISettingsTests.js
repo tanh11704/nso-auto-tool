@@ -34,4 +34,10 @@ assert.equal(!!box('Quái thường','combat.normal').disabled,false,'Fan mob fi
 current=null;report(Error('UNSUPPORTED_SETTING'),'error');
 assert.match($('error').textContent,/chưa hỗ trợ/,'card/global error falls back to the generic message');
 console.log('PASS start errors name exactly which settings to change');
+current={slot:'02',role:'BUFFER',account:{server:'Bokken'},support:{useSupportSkill:false},combat:{},loot:{filter:[]},points:{},buff:{}};
+const fanBox=box('Dùng skill hỗ trợ','support.useSupportSkill');assert.equal(fanBox.disabled,true,'a Fan cannot switch on game support skills');
+assert.match(p.children[p.children.length-1].title,/lịch buff riêng/,'the lock explains why');assert.ok(JSON.stringify(p.children[p.children.length-1].children[1].children.map(c=>c.textContent)).includes('chỉ ô Đánh quái'),'role tag shown');
+current.support.useSupportSkill=true;assert.equal(!!box('Dùng skill hỗ trợ','support.useSupportSkill').disabled,false,'a stored ON value on a Fan stays switchable off');
+current.role='GRINDER';current.support.useSupportSkill=false;assert.equal(!!box('Dùng skill hỗ trợ','support.useSupportSkill').disabled,false,'a grinder can switch it on');
+console.log('PASS support skills: grinder may switch on, Fan only off with a role tag');
 `,context);

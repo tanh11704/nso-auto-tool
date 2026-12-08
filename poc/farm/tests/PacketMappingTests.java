@@ -187,6 +187,104 @@ public final class PacketMappingTests {
                 check(port.grindActive(),"target map activation inactive");port.deactivate();
             }finally{System.clearProperty("nso.farm.targetMap");}
             ok("GRINDER retains explicit map 14 as legacy task destination for travel/reconnect");
+            {
+                // Food and potions: apply() maps the profile onto the client's own flags; its own code then decides.
+                var fed=Profiles.defaults("01");Data.section(fed,"account").put("username","fixture");
+                var sup=Data.section(fed,"support");Data.section(sup,"autoFood").put("enabled",true);Data.section(sup,"autoFood").put("foodLevel",30);sup.put("autoBuyFood",true);
+                Data.section(sup,"autoHp").put("enabled",false);Data.section(sup,"autoMp").put("enabled",false);
+                LegacyBridge.validateActivation(fed);
+                var back=Data.section(bridge.apply(fed),"readback");
+                check(Boolean.TRUE.equals(back.get("aM.bs"))&&((Number)back.get("aM.dp")).intValue()==30&&Boolean.TRUE.equals(back.get("aM.bO"))
+                    &&Boolean.FALSE.equals(back.get("aM.bq"))&&Boolean.FALSE.equals(back.get("aM.br")),"food/potion readback "+back);
+                check(Boolean.FALSE.equals(r.invoke("A","w",boolean.class,null,new Class<?>[0]))&&Boolean.FALSE.equals(r.invoke("A","u",boolean.class,null,new Class<?>[0])),"disabled HP/MP still used a potion");
+                ok("food on (level 30, auto-buy) and HP/MP off read back from the client's own flags; its potion hooks honour the off flags");
+                // The client's own auto toggles default to ON; a profile with them off must turn them off in the client
+                // (live: "Chuyển map hết boss" left on made the hunt rotate zones instead of fighting).
+                for(String f:List.of("bK","bW","bN","bM","bJ","bL","bY"))r.put("aM",f,boolean.class,null,true);
+                back=Data.section(bridge.apply(fed),"readback");
+                for(String f:List.of("bK","bW","bN","bM","bJ","bL","bY"))check(Boolean.FALSE.equals(back.get("aM."+f)),"client toggle aM."+f+" left on: "+back);
+                ok("zone rotation, remap, suicide, TATL, dodge PK, party and clone toggles are written off from the profile");
+                Data.section(fed,"combat").put("attackRange",0);check(((Number)Data.section(bridge.apply(fed),"readback").get("B.aF:I")).intValue()==-1,"range 0 is not unlimited");
+                Data.section(fed,"combat").put("attackRange",200);check(((Number)Data.section(bridge.apply(fed),"readback").get("B.aF:I")).intValue()==200,"range 200");
+                ok("attack range 0 means no limit (-1, like the client's kts 0); other values are written as is");
+                var dishType=type("aW").getConstructor(short.class,byte.class,byte.class,String.class,String.class,byte.class,short.class,short.class,boolean.class);
+                Object meal=construct("aT"),dish=dishType.newInstance((short)26,(byte)0,(byte)2,"Sashimi","",(byte)0,(short)0,(short)0,false);put("aW","y",byte.class,dish,(byte)18);put("aW","A",byte.class,dish,(byte)30);put("aT","a",type("aW"),meal,dish);
+                Object wrong=construct("aT"),other=dishType.newInstance((short)25,(byte)0,(byte)2,"Katsudon","",(byte)0,(short)0,(short)0,false);put("aW","y",byte.class,other,(byte)18);put("aW","A",byte.class,other,(byte)20);put("aT","a",type("aW"),wrong,other);
+                Object bag=java.lang.reflect.Array.newInstance(type("aT"),6);java.lang.reflect.Array.set(bag,1,wrong);java.lang.reflect.Array.set(bag,4,meal);
+                Object oldBag=r.get("aM","b",bag.getClass(),self);put("aM","b",bag.getClass(),self,bag);
+                Object oldEffects=r.get("aM","A",type("cu"),self);put("aM","A",type("cu"),self,construct("cu"));
+                put("a","f",int.class,null,0);put("bP","dw",boolean.class,null,false);put("aM","r",boolean.class,self,true);put("aM","co",int.class,self,0);
+                try {
+                    var reference=capture(()->r.invoke("bK","F",void.class,singleton("bK"),new Class<?>[]{int.class},4));
+                    var eaten=capture(()->r.invoke("aM","bN",void.class,self,new Class<?>[0]));
+                    int use=command(reference.get(0));
+                    var uses=new ArrayList<Integer>();for(Object packet:eaten)if(command(packet)==use)uses.add((int)payload(packet)[0]);
+                    check(uses.equals(List.of(4)),"client did not eat the level-30 food at bag slot 4: "+uses);
+                    put("aM","bs",boolean.class,null,false);
+                    var off=capture(()->r.invoke("aM","bN",void.class,self,new Class<?>[0]));
+                    for(Object packet:off)check(command(packet)!=use,"ate with auto food off");
+                }finally{put("aM","b",bag.getClass(),self,oldBag);put("aM","A",type("cu"),self,oldEffects);}
+                ok("client's own update eats exactly the configured food level (type 18) when no food effect is active, and never with auto food off");
+            }
+            {
+                // Support skills (aM.bt): the client's own idle self-buff and in-task support use; grinders only.
+                var sk=Profiles.defaults("01");Data.section(sk,"account").put("username","fixture");Data.section(sk,"support").put("useSupportSkill",true);
+                check(Boolean.TRUE.equals(Data.section(bridge.apply(sk),"readback").get("aM.bt")),"support skill flag not written");
+                var fanSk=Data.copy(p);Data.section(fanSk,"support").put("useSupportSkill",true);
+                check(Boolean.FALSE.equals(Data.section(bridge.apply(fanSk),"readback").get("aM.bt")),"a Fan profile enabled the client's own support casting");
+                bridge.apply(sk);
+                var selfCast=command(capture(()->r.invoke("bK","dp",void.class,singleton("bK"),new Class<?>[0])).get(0));
+                Object oldEffects=r.get("aM","A",type("cu"),self);
+                Object gear=java.lang.reflect.Array.newInstance(type("aT"),16),oldGear=r.get("aM","d",gear.getClass(),self);
+                java.lang.reflect.Array.set(gear,1,construct("aT")); // bP.aH() requires a weapon in slot 1 before any skill
+                put("aM","d",gear.getClass(),self,gear);
+                // Casting plays the skill animation from bP.a:[Laz; (indexed by skill group); the headless fixture has none loaded.
+                Object anims=java.lang.reflect.Array.newInstance(type("az"),128),oldAnims=r.get("bP","a",anims.getClass(),null);
+                for(int i=0;i<128;i++)java.lang.reflect.Array.set(anims,i,construct("az"));
+                put("bP","a",anims.getClass(),null,anims);
+                Runnable ready=()->{try{
+                    put("aM","A",type("cu"),self,construct("cu"));put("aM","au",long.class,self,0L);put("aM","r",boolean.class,self,true);put("aM","co",int.class,self,0);
+                    put("cF","em",boolean.class,null,false);put("aM","cz",int.class,self,100);
+                    for(Object skill:r.list(r.get("aM","y",type("cu"),self)))put("bj","aH",long.class,skill,0L);
+                }catch(Exception e){throw new RuntimeException(e);}};
+                // After a cast the client plays the skill animation (aM.cd), whose frames a headless fixture does not have.
+                // Only that exact failure is tolerated; the cast packets are sent before it.
+                PacketAction frame=()->{try{r.invoke("aM","bN",void.class,self,new Class<?>[0]);}catch(IllegalStateException e){
+                    Throwable root=e;while(root.getCause()!=null)root=root.getCause();
+                    if(!(root instanceof NullPointerException)||!"aM".equals(root.getStackTrace()[0].getClassName())||!"cd".equals(root.getStackTrace()[0].getMethodName()))throw e;}};
+                java.util.function.Function<List<Object>,Integer> casts=packets->{int n=0;try{for(Object packet:packets)if(command(packet)==selfCast)n++;}catch(Exception e){throw new RuntimeException(e);}return n;};
+                try {
+                    put("B","c",type("c"),null,null);ready.run();
+                    int idle=casts.apply(capture(frame));
+                    check(idle==1,"idle self-buff casts with support skills on: "+idle);
+                    put("aM","bt",boolean.class,null,false);ready.run();
+                    check(casts.apply(capture(frame))==0,"self-buff with support skills off");
+                    put("aM","bt",boolean.class,null,true);put("B","c",type("c"),null,construct("w"));ready.run();
+                    check(casts.apply(capture(frame))==0,"idle self-buff while a task runs");
+                }finally{put("B","c",type("c"),null,null);put("aM","bt",boolean.class,null,false);put("aM","A",type("cu"),self,oldEffects);put("aM","d",gear.getClass(),self,oldGear);put("bP","a",anims.getClass(),null,oldAnims);}
+                ok("support skills: the client's idle self-buff casts one learned self skill when on, none when off or while a task runs; a Fan never enables it");
+            }
+            {
+                // Daily quests drive the client's own task o (chat "anv"): pushed on an EMPTY stack, so it pops back to nothing.
+                var daily=Profiles.defaults("01");port.activate(daily,false);check(port.grindActive(),"grinder before daily");
+                var started=port.startDaily(daily);Object task=r.get("B","c",type("c"),null);
+                check(type("o").isInstance(task)&&r.get("c","a",type("c"),task)==null,"quest task not alone on the stack");
+                check(((Number)r.get("B","aF",int.class,null)).intValue()==-1,"attack range still limited while questing");
+                check(!port.grindActive()&&Boolean.TRUE.equals(started.get("running"))&&Boolean.TRUE.equals(r.get("B","ac",boolean.class,null)),"daily start state "+started);
+                r.invoke("o","j",void.class,null,new Class<?>[]{String.class},"Đây là lần nhận nhiệm vụ thứ 7 trong ngày hôm nay. Mỗi ngày được nhận tối đa 20 lần con nhé.");
+                check(((Number)port.dailyStatus().get("count")).intValue()==7,"headmaster count text not parsed by the real engine");
+                r.invoke("o","j",void.class,null,new Class<?>[]{String.class},"Hôm nay con đã làm hết nhiệm vụ ta giao. Hãy quay lại vào ngày hôm sau.");
+                long until=System.currentTimeMillis()+5000;
+                while(System.currentTimeMillis()<until&&Boolean.TRUE.equals(port.dailyStatus().get("running")))Thread.sleep(20);
+                check(!Boolean.TRUE.equals(port.dailyStatus().get("running"))&&r.get("B","c",type("c"),null)==null,"engine did not pop itself after 'done today'");
+                check(((Number)port.dailyStatus().get("count")).intValue()==21,"done-today counter");
+                ok("daily: real task o starts alone on the stack, syncs its counter from the headmaster text and pops itself when today is done");
+                port.startDaily(daily);port.stopDaily();check(r.get("B","c",type("c"),null)==null&&!port.grindActive(),"stopDaily");
+                var fanDaily=Data.copy(p);fanDaily.put("role","BUFFER");
+                try{port.startDaily(fanDaily);throw new AssertionError("Fan daily accepted");}catch(IllegalStateException expected){check("DAILY_GRINDER_ONLY".equals(expected.getMessage()),"fan refusal");}
+                port.activate(daily,false);check(port.grindActive(),"grinding not re-activated after daily");port.deactivate();
+                ok("daily: user stop removes the task, a Fan is refused, and grinding re-activates on the normal path");
+            }
             REPORT.println("TOTAL pass="+pass+" fail=0");System.exit(0);
         }catch(Throwable e){REPORT.println("FAIL packet fixture: "+e);e.printStackTrace(REPORT);System.exit(1);}
     }

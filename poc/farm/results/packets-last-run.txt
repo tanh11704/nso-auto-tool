@@ -17,4 +17,6 @@ PASS shared coordinates cannot bypass visible character identity/freshness; repl
 PASS two checked same-zone targets share a trip, cast counters are per target, duration is read from real option descriptors, and unchecked slots are refused
 PASS GRINDER activation enters real legacy w mode and deactivates cleanly
 PASS GRINDER retains explicit map 14 as legacy task destination for travel/reconnect
-TOTAL pass=19 fail=0
+PASS daily: real task o starts alone on the stack, syncs its counter from the headmaster text and pops itself when today is done
+PASS daily: user stop removes the task, a Fan is refused, and grinding re-activates on the normal path
+TOTAL pass=21 fail=0

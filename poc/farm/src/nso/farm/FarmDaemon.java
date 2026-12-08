@@ -283,6 +283,10 @@ public final class FarmDaemon implements AutoCloseable {
                         ok(x);
                         return;
                     }
+                    if(op.equals("daily")&&method.equals("POST")){
+                        json(x,200,manager.daily(id,Data.str(body(x),"action")));
+                        return;
+                    }
                     if(op.equals("skills")&&method.equals("GET")){
                         json(x,200,manager.skills(id));
                         return;

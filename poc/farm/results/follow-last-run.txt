@@ -1,4 +1,4 @@
-build OK: /private/tmp/nso-poc/build-follow-GEWnrg/nso-poc.jar /private/tmp/nso-poc/build-follow-GEWnrg/fake-midlet.jar
+build OK: /private/tmp/nso-poc/build-follow-Qyr2MY/nso-poc.jar /private/tmp/nso-poc/build-follow-Qyr2MY/fake-midlet.jar
 PASS visible target already in skill range causes no movement
 PASS approach uses bounded 300px steps and 1.5s throttle
 PASS lost target waits for visibility, searches sequentially and waits for zone ack
@@ -55,7 +55,10 @@ PASS farm rates: same-level EXP gains, net yen, no bridging across gaps or level
 PASS daemon restart shows previously running slots as resumable and never starts them by itself
 PASS soak recorder appends private JSON lines per slot with process metrics and no credentials, and rotates
 PASS daemon persists learned skill-to-effect bindings per server and sends them to every Fan coordination
-TOTAL pass=30 fail=0
+PASS daily quests: start, quest until the engine ends, travel home, zone, resume; stall and restart
+PASS daily profile: schedule only for GRINDER, HH:MM required, legacy profiles gain the section
+PASS daily schedule with a fake worker: due at 06:00, quests, back to the grind map, once a day, survives restart
+TOTAL pass=33 fail=0
 PASS bv.s patched in memory before HTTP/DNS, original JAR unchanged
 PASS login/select/buff/revive/activate descriptors resolve against real PC classes
 PASS real learned skill model includes 67/72 and revive, excludes attack
@@ -75,7 +78,9 @@ PASS shared coordinates cannot bypass visible character identity/freshness; repl
 PASS two checked same-zone targets share a trip, cast counters are per target, duration is read from real option descriptors, and unchecked slots are refused
 PASS GRINDER activation enters real legacy w mode and deactivates cleanly
 PASS GRINDER retains explicit map 14 as legacy task destination for travel/reconnect
-TOTAL pass=19 fail=0
+PASS daily: real task o starts alone on the stack, syncs its counter from the headmaster text and pops itself when today is done
+PASS daily: user stop removes the task, a Fan is refused, and grinding re-activates on the normal path
+TOTAL pass=21 fail=0
 PASS real bridge snapshot remains offline
 PASS real worker configure preflights guarded PC adapter
 PASS credentials cannot trigger login before P5 authorization
@@ -85,4 +90,4 @@ PASS real bridge PNG capture
 PASS deny-all canaries and audit hooks retained
 PASS worker stopped, no orphan
 PASS guarded worker logs exclude credential canary
-PASS active daemon/worker JAR unchanged; isolated build: /private/tmp/nso-poc/build-follow-GEWnrg
+PASS active daemon/worker JAR unchanged; isolated build: /private/tmp/nso-poc/build-follow-Qyr2MY

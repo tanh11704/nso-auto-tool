@@ -29,6 +29,8 @@ public final class FakeWorkerMain {
             List<?> sharedTargets=List.of();
             boolean buff=false,inGame=true,watchdogOff=false;
             int map=1,zone=0,mp=100;
+            // Simulated daily quests: one quest per dailyStepMs at the "school" map 22, 20 a day, then the task ends.
+            long dailyStartedAt=0,dailyStepMs=2000;int dailyCount=0;boolean dailyRunning=false,dailyStalled=false;String loginError="",loginMessage="";
             long started=System.currentTimeMillis();
             String name="";
             Runtime.getRuntime().addShutdownHook(new Thread(()->{
@@ -57,6 +59,7 @@ public final class FakeWorkerMain {
                     case "snapshot":
                     Map<String,Object> snap=new LinkedHashMap<>();
                     snap.put("inGame",inGame);
+                    if(!loginError.isEmpty()){snap.put("loginPhase","ERROR");snap.put("fatalError",loginError);if(!loginMessage.isEmpty())snap.put("loginMessage",loginMessage);}
                     snap.put("characterName",name);
                     snap.put("map",map);
                     snap.put("zone",zone);
@@ -73,6 +76,11 @@ public final class FakeWorkerMain {
                     snap.put("buffEnabled",buff);
                     snap.put("skills",List.of(Map.of("id",10,"name","Skill buff mô phỏng","type",2,"cooldownMs",10000,"mp",5)));
                     snap.put("visibleCharacters",List.of("external"));
+                    if(dailyRunning&&!dailyStalled) {
+                        dailyCount=(int)Math.min(21,(System.currentTimeMillis()-dailyStartedAt)/dailyStepMs);
+                        if(dailyCount>20)dailyRunning=false;
+                    }
+                    snap.put("daily",dailyRunning?Map.of("running",true,"count",dailyCount,"progress",0,"target",10,"questMap",2):Map.of("running",false,"count",dailyCount));
                     result=snap;
                     break;
                     case "applyConfig":if(profile==null)throw new IllegalStateException();
@@ -84,12 +92,27 @@ public final class FakeWorkerMain {
                     for(Object raw:sharedTargets)if(!Profiles.targetSlots(profile).contains(Data.str(Data.map(raw),"sourceSlot")))throw new IllegalArgumentException("BUFF_TARGET_SLOT_NOT_SELECTED");
                     sharedTarget=Data.copy(Data.section(cmd,"target"));homeAnchor=Data.copy(Data.section(cmd,"home"));
                     result=Map.of("updated",true);break;
+                    case "daily":
+                    if(profile==null)throw new IllegalStateException("CONFIGURE_REQUIRED");
+                    if(!"GRINDER".equals(profile.get("role")))throw new IllegalStateException("DAILY_GRINDER_ONLY");
+                    switch(Data.str(cmd,"action")) {
+                        case "start"->{dailyRunning=true;dailyStartedAt=System.currentTimeMillis();dailyCount=0;map=22;zone=0;}
+                        case "stop"->dailyRunning=false;
+                        case "travel"->map=Data.integer(cmd,"map",0,255);
+                        case "zone"->zone=Data.integer(cmd,"zone",0,127);
+                        default->throw new IllegalArgumentException("UNSUPPORTED_DAILY_ACTION");
+                    }
+                    result=Map.of("running",dailyRunning,"map",map,"zone",zone);
+                    break;
                     case "frame":result=Base64.getEncoder().encodeToString(frame(name));
                     break;
                     case "simulate":if(cmd.containsKey("inGame"))inGame=Data.bool(cmd,"inGame");
                     if(cmd.containsKey("map"))map=Data.integer(cmd,"map",0,999);
                     if(cmd.containsKey("zone"))zone=Data.integer(cmd,"zone",0,127);
                     if(cmd.containsKey("mp"))mp=Data.integer(cmd,"mp",0,100);
+                    if(cmd.containsKey("dailyStepMs"))dailyStepMs=Data.integer(cmd,"dailyStepMs",1,600_000);
+                    if(cmd.containsKey("dailyStalled"))dailyStalled=Data.bool(cmd,"dailyStalled");
+                    if(cmd.containsKey("loginError")){loginError=Data.str(cmd,"loginError");loginMessage=Data.str(cmd,"loginMessage");inGame=false;}
                     if(cmd.containsKey("watchdogOff")){
                         watchdogOff=Data.bool(cmd,"watchdogOff");
                         if(watchdogOff)buff=false;

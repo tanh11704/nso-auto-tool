@@ -110,6 +110,11 @@ public final class LegacyGamePort implements LoginController.Port {
         if(code.isEmpty()&&number("a","C",int.class,null)>0)return "LOGIN_REJECTED";
         return code;
     }
+    /** The client's own login/alert dialog text (shown to the player; no credentials), for diagnosing a refused login. */
+    public String alertText()throws Exception {
+        String text=(String)r.get("a","b",String.class,null);
+        return text==null?"":text.length()>200?text.substring(0,200):text;
+    }
     public static String classifyError(String text) {
         if(text==null)return "";
         String normalized=Normalizer.normalize(text,Normalizer.Form.NFD).replaceAll("\\p{M}+","").toLowerCase(Locale.ROOT).replace('đ','d');
@@ -274,10 +279,21 @@ public final class LegacyGamePort implements LoginController.Port {
                 if(targetMap<0)targetMap=number("cF","W",short.class,null);
                 Object accepted=r.invoke("B","e",boolean.class,null,new Class<?>[]{int.class,int.class},-1,targetMap);
                 if(!Boolean.TRUE.equals(accepted))throw new IllegalStateException("GRIND_ACTIVATION_REJECTED");
+                anchorAttackRange();
                 r.invoke("B","J",void.class,r.get("B","a",type("B"),null),new Class<?>[0]);grinderActive=true;
             }
         }
         return Map.of("buffActive",bufferActive,"grindActive",grinderActive,"activated",true);
+    }
+    /**
+     * The hunt only picks mobs within B.aF of the anchor (B.aD,B.aE) (c.a(aM,int,int,aM,boolean)); the client's own
+     * "kts N" command sets all three from the character's position. B.aF alone (written by apply) left the anchor at
+     * (0,0), the map corner, so the hunt found nothing. Anchor at the grind spot when grinding starts.
+     */
+    private void anchorAttackRange()throws Exception {
+        Object self=character();if(self==null)throw new IllegalStateException("NOT_IN_GAME");
+        r.put("B","aD",int.class,null,number("aM","ck",int.class,self));
+        r.put("B","aE",int.class,null,number("aM","cl",int.class,self));
     }
     public void configureParty(Map<String,Object> profile)throws Exception {
         var party=Data.section(profile,"party");
@@ -523,6 +539,51 @@ public final class LegacyGamePort implements LoginController.Port {
             return Map.of("reason",buffReason,"sentSkillId",selected.id(),"learnedId",selected.learnedId());
         }
         throw new IllegalStateException("SKILL_NOT_LEARNED");
+    }
+    /**
+     * Start the client's own daily-quest task ({@code o}, what its chat command "anv" does: {@code o.ab(); B.a(o)}) on
+     * an empty task stack, so it pops back to nothing when the server says today's quests are done. Grinding and
+     * buffing are stopped first; the daemon re-activates grinding afterwards through {@link #activate}.
+     */
+    public Map<String,Object> startDaily(Map<String,Object> profile)throws Exception {
+        LegacyGuardAgent.require();
+        if(!inGame())throw new IllegalStateException("NOT_IN_GAME");
+        if(!"GRINDER".equals(profile.get("role")))throw new IllegalStateException("DAILY_GRINDER_ONLY");
+        if(travelThread!=null&&travelThread.isAlive())throw new IllegalStateException("TRAVEL_IN_PROGRESS");
+        r.method("o","ab",void.class);r.method("B","a",void.class,type("c"));r.method("B","J",void.class);r.field("o","g",int.class);r.field("o","a",type("bn"));
+        Object task=r.get("B","a",type("o"),null);
+        if(task==null)throw new IllegalStateException("MAPPING_MISMATCH");
+        deactivate();
+        // The quest hunts on its own map, far from the grind anchor: no attack-range limit while questing (the
+        // activation after the trip home writes the profile's range and re-anchors).
+        r.put("B","aF",int.class,null,-1);
+        synchronized(type("B")) { // B.d(...) swaps the task stack under the same monitor
+            r.put("B","c",type("c"),null,null);
+            r.invoke("o","ab",void.class,task,new Class<?>[0]);
+            r.invoke("B","a",void.class,null,new Class<?>[]{type("c")},task);
+        }
+        r.invoke("B","J",void.class,r.get("B","a",type("B"),null),new Class<?>[0]); // no-op when the auto loop already runs
+        return dailyStatus();
+    }
+    /** Remove the daily-quest task if it is still on top of the stack (user stop, stall or timeout). */
+    public Map<String,Object> stopDaily()throws Exception {
+        synchronized(type("B")) { if(type("o").isInstance(r.get("B","c",type("c"),null)))r.put("B","c",type("c"),null,null); }
+        return dailyStatus();
+    }
+    /** running: the quest task is the current task. count: the client's own counter (synced from the headmaster's text). */
+    public Map<String,Object> dailyStatus()throws Exception {
+        Map<String,Object> out=new LinkedHashMap<>();
+        boolean running=type("o").isInstance(r.get("B","c",type("c"),null));
+        out.put("running",running);
+        out.put("count",number("o","g",int.class,null));
+        Object task=r.get("B","a",type("o"),null),quest=task==null?null:r.get("o","a",type("bn"),task);
+        if(running&&quest!=null) {
+            out.put("progress",number("bn","bR",int.class,quest));out.put("target",number("bn","a",int.class,quest));
+            out.put("questMap",number("bn","bS",int.class,quest));out.put("questMob",number("bn","cc",int.class,quest));
+        }
+        Object self=character();
+        if(self!=null&&inGame())out.put("serverDoneToday",number("aM","cS",int.class,self)); // INFERRED: "Hoàn thành NV mỗi ngày: N/20"
+        return out;
     }
     public boolean buffActive(){return bufferActive;}
     public boolean grindActive()throws Exception{return grinderActive&&type("w").isInstance(r.get("B","c",type("c"),null));}

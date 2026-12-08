@@ -493,6 +493,107 @@ public final class FarmTests {
                 check(Data.map(sent.get(sent.size()-1).get("buffEffects")).equals(Map.of("10",9L)),"restart lost bindings");
             }
         });
+        test("food and potions: HP/MP optional, food levels as the client menu, auto-buy only up to 50",()->{
+            var p=profile("01");var sup=Data.section(p,"support");
+            Data.section(sup,"autoHp").put("enabled",false);Data.section(sup,"autoMp").put("enabled",false);LegacyBridge.validateActivation(p);
+            check(!LegacyBridge.grinderRequiredPaths().contains("support.autoHp.enabled")&&!LegacyBridge.unsupportedPaths().contains("support.autoBuyFood")&&!LegacyBridge.unsupportedPaths().contains("support.autoFood.enabled"),"dashboard locks");
+            Data.section(sup,"autoFood").put("foodLevel",35);LegacyBridge.validateActivation(p); // unused level is not checked
+            Data.section(sup,"autoFood").put("enabled",true);rejects(()->LegacyBridge.validateActivation(p),"UNSUPPORTED_FOOD_LEVEL");
+            for(int level:LegacyBridge.FOOD_LEVELS){Data.section(sup,"autoFood").put("foodLevel",level);LegacyBridge.validateActivation(p);}
+            sup.put("autoBuyFood",true);rejects(()->LegacyBridge.validateActivation(p),"FOOD_LEVEL_NOT_BUYABLE");
+            Data.section(sup,"autoFood").put("foodLevel",50);LegacyBridge.validateActivation(p);
+            Data.section(sup,"autoFood").put("enabled",false);Data.section(sup,"autoFood").put("foodLevel",80);rejects(()->LegacyBridge.validateActivation(p),"UNSUPPORTED_FOOD_LEVEL");
+            var g=profile("01");Data.section(g,"support").put("useSupportSkill",true);LegacyBridge.validateActivation(g);
+            check(!LegacyBridge.unsupportedPaths().contains("support.useSupportSkill"),"support skill still locked");
+            var fan=buffer();Data.section(fan,"support").put("useSupportSkill",true);rejects(()->LegacyBridge.validateActivation(fan),"SUPPORT_SKILL_GRINDER_ONLY");
+        });
+        test("daily quests: start, quest until the engine ends, travel home, zone, resume; stall and restart",()->{
+            var d=new DailyQuestController();long t=1_000_000;
+            rejects(()->d.start("MANUAL",256,0,0),"INVALID_RETURN_MAP");
+            d.start("MANUAL",14,3,t);rejects(()->d.start("MANUAL",14,3,t),"DAILY_ALREADY_RUNNING");
+            var a=d.tick(Map.of("map",14,"zone",3),t);check(a.kind()==DailyQuestController.Kind.START,"start "+a);
+            check(d.tick(Map.of(),t+1000).kind()==DailyQuestController.Kind.NONE,"start repeated within 5 s");
+            d.started(t+1000);
+            Map<String,Object> running=Map.of("map",22,"zone",0,"daily",Map.of("running",true,"count",3,"progress",1,"target",10,"questMap",30));
+            check(d.tick(running,t+2000).kind()==DailyQuestController.Kind.NONE&&d.phase()==DailyQuestController.Phase.QUESTING,"questing");
+            a=d.tick(Map.of("map",22,"zone",0,"daily",Map.of("running",false,"count",21)),t+60_000);
+            check(a.kind()==DailyQuestController.Kind.TRAVEL&&a.value()==14&&"DONE".equals(d.result()),"travel home "+a+" "+d.result());
+            check(d.tick(Map.of("map",22,"zone",0,"travelActive",true),t+61_000).kind()==DailyQuestController.Kind.NONE,"no second route while travelling");
+            a=d.tick(Map.of("map",14,"zone",0),t+62_000);check(a.kind()==DailyQuestController.Kind.ZONE&&a.value()==3,"zone "+a);
+            a=d.tick(Map.of("map",14,"zone",3),t+80_000);check(a.kind()==DailyQuestController.Kind.RESUME&&!d.active(),"resume "+a);
+            // A run that stops progressing (inventory full, a quest kind the engine cannot do) is ended and still returns.
+            var s=new DailyQuestController();s.start("SCHEDULE",14,-1,0);s.tick(Map.of(),0);s.started(0);
+            s.tick(running,1000);
+            a=s.tick(running,1000+DailyQuestController.STALL_MS+1);check(a.kind()==DailyQuestController.Kind.STOP&&"STALLED".equals(s.result()),"stall "+a);
+            a=s.tick(Map.of("map",14,"zone",9),1000+DailyQuestController.STALL_MS+2);check(a.kind()==DailyQuestController.Kind.RESUME,"zone -1 is not enforced "+a);
+            // A reconnect replaces the worker: its task stack is empty, so the quest phase starts again.
+            var r=new DailyQuestController();r.start("MANUAL",14,-1,0);r.tick(Map.of(),0);r.started(0);r.tick(running,1000);
+            r.workerReplaced(2000);check(r.phase()==DailyQuestController.Phase.STARTING&&r.tick(Map.of(),9000).kind()==DailyQuestController.Kind.START,"restart after reconnect");
+            var n=new DailyQuestController();n.start("MANUAL",14,-1,0);n.tick(Map.of(),0);n.started(0);
+            a=n.tick(Map.of("map",14,"zone",0,"daily",Map.of("running",false,"count",0)),11_000);check("NOT_STARTED".equals(n.result())&&a.kind()==DailyQuestController.Kind.RESUME,"task never seen "+a);
+            var u=new DailyQuestController();u.start("MANUAL",14,-1,0);u.tick(Map.of(),0);u.started(0);u.tick(running,500);u.stop(1000);
+            check("STOPPED".equals(u.result())&&u.phase()==DailyQuestController.Phase.RETURNING,"user stop returns home");
+            var q=new DailyQuestController();q.start("MANUAL",14,-1,0);q.tick(Map.of(),0);q.refused("NOT_IN_GAME",1);check(q.result().equals("REFUSED_NOT_IN_GAME"),"refused");
+        });
+        test("daily profile: schedule only for GRINDER, HH:MM required, legacy profiles gain the section",()->{
+            Set<String> servers=Set.of("Bokken");
+            var p=profile("01");var dd=Data.section(p,"daily");check(!Data.bool(dd,"schedule")&&"".equals(dd.get("time"))&&((Number)dd.get("returnMap")).intValue()==-1,"default "+dd);
+            var legacy=profile("01");legacy.remove("daily");check(Data.section(Profiles.validate("01",legacy,Map.of(),Map.of(),servers),"daily").containsKey("time"),"legacy profile");
+            var on=profile("01");Data.section(on,"daily").put("schedule",true);rejects(()->Profiles.validate("01",on,Map.of(),Map.of(),servers),"DAILY_TIME_REQUIRED");
+            Data.section(on,"daily").put("time","24:00");rejects(()->Profiles.validate("01",on,Map.of(),Map.of(),servers),"INVALID_DAILY_TIME");
+            Data.section(on,"daily").put("time","6:00");rejects(()->Profiles.validate("01",on,Map.of(),Map.of(),servers),"INVALID_DAILY_TIME");
+            Data.section(on,"daily").put("time","06:30");Data.section(on,"daily").put("returnMap",14);Profiles.validate("01",on,Map.of(),Map.of(),servers);
+            Data.section(on,"daily").put("returnMap",256);rejects(()->Profiles.validate("01",on,Map.of(),Map.of(),servers),"returnMap");
+            var fan=buffer();Data.section(fan,"daily").put("schedule",true);Data.section(fan,"daily").put("time","06:30");
+            rejects(()->Profiles.validate("02",fan,Map.of(),Map.of(),servers),"DAILY_GRINDER_ONLY");
+            var noon=java.time.LocalDateTime.of(2026,12,8,12,0);
+            check(DailyQuestController.due(on,"",noon)&&!DailyQuestController.due(on,"2026-12-08",noon)&&!DailyQuestController.due(on,"",noon.withHour(6).withMinute(29)),"due once a day from the set time");
+        });
+        test("daily schedule with a fake worker: due at 06:00, quests, back to the grind map, once a day, survives restart",()->{
+            AtomicLong clock=new AtomicLong(java.time.Instant.parse("2026-12-08T05:59:00Z").toEpochMilli());Path root=Files.createTempDirectory("nso-daily");
+            Path work=Path.of("/private/tmp/nso-poc/dailytest-"+UUID.randomUUID().toString().substring(0,6));Map<String,ProcessWorker> workers=new HashMap<>();
+            Map<String,Object> daily;
+            try(var m=new SlotManager(root,id->{var w=new ProcessWorker(work.resolve(id),true);workers.put(id,w);return w;},new Secrets.Memory(),true,clock::get)) {
+                m.zone(java.time.ZoneOffset.UTC);
+                var p=profile("01");Data.section(p,"daily").put("schedule",true);Data.section(p,"daily").put("time","06:00");m.save("01",p);
+                m.save("02",buffer());rejects(()->m.daily("02","start"),"DAILY_GRINDER_ONLY");
+                rejects(()->m.daily("01","start"),"DAILY_REQUIRES_RUNNING_SLOT");
+                m.start("01");m.tick();check("RUNNING".equals(first(m).get("state"))&&"GRINDING".equals(first(m).get("reason")),"grinding first: "+first(m));
+                m.tick();check("IDLE".equals(Data.map(first(m).get("daily")).get("phase")),"ran before 06:00");
+                workers.get("01").request(Map.of("cmd","simulate","dailyStepMs",600_000));
+                clock.set(java.time.Instant.parse("2026-12-08T06:00:00Z").toEpochMilli());m.tick();
+                daily=Data.map(first(m).get("daily"));check("QUESTING".equals(daily.get("phase"))&&"SCHEDULE".equals(daily.get("trigger"))&&((Number)daily.get("returnMap")).intValue()==1,"not started: "+daily);
+                clock.addAndGet(1000);m.tick();check(Boolean.TRUE.equals(Data.map(Data.map(first(m).get("snapshot")).get("daily")).get("running")),"quest task not visible");
+                check(((Number)Data.map(first(m).get("snapshot")).get("map")).intValue()==22,"not at the quest NPC");
+                workers.get("01").request(Map.of("cmd","simulate","dailyStepMs",1));Thread.sleep(50);
+                clock.addAndGet(1000);m.tick(); // engine ended -> travel home
+                clock.addAndGet(1000);m.tick(); // home -> resume
+                daily=Data.map(first(m).get("daily"));check("IDLE".equals(daily.get("phase"))&&"DONE".equals(daily.get("lastResult"))&&"2026-12-08".equals(daily.get("lastDate")),"not finished: "+daily);
+                check(((Number)Data.map(first(m).get("snapshot")).get("map")).intValue()==1,"not back on the grind map");
+                clock.addAndGet(1000);m.tick();check("GRINDING".equals(first(m).get("reason"))&&"RUNNING".equals(first(m).get("state")),"grinding not resumed: "+first(m));
+                clock.addAndGet(3_600_000);m.tick();check("IDLE".equals(Data.map(first(m).get("daily")).get("phase")),"ran twice on one day");
+                check(Files.readString(root.resolve("daily.json")).contains("\"date\":\"2026-12-08\""),"daily record not persisted");
+                m.stop("01");
+            }
+            try(var m=new SlotManager(root,id->{var w=new ProcessWorker(work.resolve(id),true);workers.put(id,w);return w;},new Secrets.Memory(),true,clock::get)) {
+                m.zone(java.time.ZoneOffset.UTC);m.start("01");m.tick();m.tick();
+                check("IDLE".equals(Data.map(first(m).get("daily")).get("phase"))&&"DONE".equals(Data.map(first(m).get("daily")).get("lastResult")),"daemon restart repeated today's quests");
+                clock.set(java.time.Instant.parse("2026-12-09T06:01:00Z").toEpochMilli());m.tick();
+                check("QUESTING".equals(Data.map(first(m).get("daily")).get("phase")),"next day not started");
+                m.daily("01","stop");check("RETURNING".equals(Data.map(first(m).get("daily")).get("phase")),"manual stop");
+                m.stop("01");check("IDLE".equals(Data.map(first(m).get("daily")).get("phase")),"stop leaves a run behind");
+            }
+        });
+        test("a failed login reports the controller's own reason and the game's message, not LOGIN_TIMEOUT",()->{
+            Path root=Files.createTempDirectory("nso-loginerr");Path work=Path.of("/private/tmp/nso-poc/loginerr-"+UUID.randomUUID().toString().substring(0,6));Map<String,ProcessWorker> workers=new HashMap<>();
+            try(var m=new SlotManager(root,id->{var w=new ProcessWorker(work.resolve(id),true);workers.put(id,w);return w;},new Secrets.Memory(),true,System::currentTimeMillis)) {
+                m.save("01",profile("01"));m.start("01");m.tick();check("RUNNING".equals(first(m).get("state")),"not running: "+first(m));
+                workers.get("01").request(Map.of("cmd","simulate","loginError","DISCONNECTED","loginMessage","Tài khoản đang được sử dụng"));
+                m.tick();var row=first(m);
+                check("DISCONNECTED".equals(row.get("error"))&&"Tài khoản đang được sử dụng".equals(row.get("loginMessage")),"masked login error: "+row);
+                m.stop("01");
+            }
+        });
         System.out.println("TOTAL pass="+pass+" fail="+fail);
         System.exit(fail==0?0:1);
     }

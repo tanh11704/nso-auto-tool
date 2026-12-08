@@ -128,6 +128,7 @@ poc/farm/test-p5-network.sh      # relay + sandbox + GCF + expiry + SOCKS5, ch�
 poc/farm/soak-offline.sh 5 2     # soak worker thật offline (phút, số worker); build riêng
 python3 tooling/check_legacy_descriptors.py   # mọi member legacy khớp descriptor game.jar ghim
 node poc/farm/tests/UICatalogTests.js
+node poc/farm/tests/UIDailyTests.js
 poc/scripts/run-tests.sh all     # regression lifecycle/RMS/network PoC
 node --check poc/farm/resources/farm/app.js
 python3 tooling/audit_snapshot.py --check
@@ -284,3 +285,27 @@ Không tải danh sách từ Internet. Tên lấy từ chính dữ liệu server
 - Daemon ghi `metrics/slot-XX.jsonl` (0600, xoay vòng ở 5 MB) mỗi 60 s cho mỗi ô đang chạy: trạng thái, thời gian chạy và kết nối liên tục, số lần kết nối lại, level/EXP/yên/map, tốc độ, hiệu ứng, cùng RSS/thread/FD của worker (`ps`/`lsof`, lấy ngoài lock supervisor). Không ghi tên tài khoản, mật khẩu, token hay địa chỉ mạng. Đây là nguồn số liệu cho bài 1 giờ P5 và soak P6, thay cho script tạm.
 - `poc/farm/soak-offline.sh PHÚT SỐ_WORKER` chạy worker game thật (không đăng nhập, sandbox deny-all), gọi snapshot/frame như daemon và đánh giá độ dốc RSS (chỉ xét khi chạy từ 30 phút trở lên) cùng độ trôi thread/FD sau warm-up. Script không kiểm logic trong game hay mạng; phần đó thuộc soak P6.
 
+
+## Nhiệm vụ hằng ngày (tự chạy theo giờ, xong về map up)
+
+Dùng chính auto nhiệm vụ có sẵn trong client PC, tức task `o` mà lệnh chat `anv` bật (`o.ab(); B.a(o)`). Task này tự đi tới trường/làng, nhận nhiệm vụ của hiệu trưởng (`bP.e(25,1,…)`), đánh quái theo nhiệm vụ (`bn`: map `bS`, quái `cc`, tiến độ `bR`/`a`), trả nhiệm vụ, tối đa 20 lượt mỗi ngày. Bộ đếm `o.g` đồng bộ từ lời hiệu trưởng ("Đây là lần nhận nhiệm vụ thứ N…"). Khi server báo "Hôm nay con đã làm hết nhiệm vụ…", bộ đếm thành 21 và task tự rời ngăn xếp `B.c` (`B.az()`).
+
+- **Chỉ dành cho ô Đánh quái.** Profile có thêm mục `daily`: `{"schedule":false,"time":"HH:MM","returnMap":-1}`. Bật lịch mà thiếu giờ, giờ sai dạng, hoặc bật lịch cho Quạt đều bị từ chối (`DAILY_TIME_REQUIRED`, `INVALID_DAILY_TIME`, `DAILY_GRINDER_ONLY`). Profile cũ được tự bổ sung mục này khi đọc.
+- **Chạy:** bấm **Làm NV ngày** trên thẻ ô đang chạy (`POST /api/slots/<id>/daily {"action":"start"|"stop"}`), hoặc tự chạy mỗi ngày từ giờ đã chọn (giờ máy Mac) cho tới nửa đêm. Ô vào game muộn thì vẫn chạy bù trong ngày. Mỗi ngày chạy một lần; kết quả lưu ở `daily.json`, nên daemon khởi động lại không chạy lặp.
+- **Luồng (daemon, `DailyQuestController`):** ghi nhớ map/khu đang up (hoặc `returnMap`) → tắt đánh quái, đặt task `o` lên ngăn xếp rỗng → chờ task tự kết thúc → đi về map rồi khu cũ (lệnh `daily travel/zone` của worker, chỉ khi không đánh quái) → bật lại đánh quái bằng đường activate thường.
+- **Dừng an toàn:** 10 phút không tiến triển (bộ đếm, tiến độ, map, khu, EXP không đổi; ví dụ đầy hành trang hoặc loại nhiệm vụ mà auto của client không làm được) → `STALLED`; quá 3 giờ → `TIMEOUT`. Cả hai đều gỡ task rồi vẫn về map up. Kết nối lại giữa chừng thì task được đặt lại, bộ đếm đồng bộ lại từ lời hiệu trưởng. Dừng ô hoặc chuyển sang điều khiển từ app sẽ huỷ lượt đang chạy.
+- **Đã kiểm offline:** logic thuần (`FarmTests`); luồng đủ với fake worker: tới 06:00 thì chạy, về map up, bật lại đánh quái, không chạy lần 2, giữ qua khởi động lại daemon, ngày sau chạy tiếp. Trên `game.jar` thật (`PacketMappingTests`): task `o` nằm một mình trên ngăn xếp; bộ phân tích lời hiệu trưởng của client (`o.j`, được `bH` gọi khi nhận lời thoại từ server) đặt bộ đếm 7 từ câu thật, và vòng auto thật (`B.run`) tự gỡ task sau câu "đã làm hết". Có thêm UI test `UIDailyTests.js`.
+- **Chưa kiểm trên server thật (UNKNOWN):** những loại nhiệm vụ mà auto của client làm được (auto chỉ đánh quái `cc`; loại khác sẽ rơi vào `STALLED`), đường đi khi nhân vật chưa vào trường, và việc `aM.cS` có đúng là "Hoàn thành NV mỗi ngày: N/20" hay không (INFERRED từ nhãn hiển thị; chỉ để xem, không dùng để điều khiển).
+- Chưa làm: Tà Thú (task `v`, lệnh `att`) và Hang động (task `j`) có engine riêng trong client, nhưng chưa nối vào. Nếu cần sẽ làm sau, vì chúng có điều kiện riêng (lượt còn lại, nhóm).
+
+## Thức ăn và hồi phục
+
+- **Tự hồi HP/MP là tuỳ chọn** (trước đây bắt buộc với ô Đánh quái). Client tự kiểm tra: `A.w()`/`A.u()` chỉ dùng bình khi `aM.bq`/`aM.br` bật. Vòng auto `B.aY()` chỉ so ngưỡng `aM.dn`/`aM.do`, rồi gọi hai hàm đó.
+- **Tự ăn thức ăn** → `aM.bs`, **Cấp thức ăn** → `aM.dp`. Khi `aM.bs` bật, nhân vật còn sống và không có hiệu ứng thức ăn, phần cập nhật nhân vật của client (`aM.bN()`, chạy cả khi không auto) dùng món thức ăn (item loại 18) đúng cấp `aM.dp` có trong hành trang (`bK.F(ô)`). Cấp hợp lệ là 9 lựa chọn trong menu của client: 1, 10, 20, 30, 40, 50, 60, 70, 90. Dữ liệu item của server Bisento khớp: Cơm nắm, Tempura, Katsudon, Sashimi, Gà quay, Đùi heo sữa, Gà Tây, Tôm hùm, Haggis.
+- **Tự mua thức ăn** → `aM.bO`. Trong vòng auto (`B.aV()`), client chỉ mua khi đứng ở trường/làng, hành trang còn trên 1 ô trống, chưa có món cấp đó, và cấp ≤ 50. Ví dụ: lúc làm nhiệm vụ hằng ngày (nhân vật về trường). Client mua 2 phần, hoặc 1 phần nếu đang có hiệu ứng thức ăn. Bật tự mua với cấp > 50 bị từ chối (`FOOD_LEVEL_NOT_BUYABLE`). Cấp ngoài danh sách bị từ chối (`UNSUPPORTED_FOOD_LEVEL`), chỉ khi có bật ăn hoặc mua.
+- Đã kiểm trên `game.jar` thật (offline): readback cờ, bình HP/MP không dùng khi tắt, và client ăn đúng món cấp 30 trong hành trang (bỏ qua món cấp 20) rồi không ăn khi tắt. Việc mua chưa quan sát trên server thật (UNKNOWN). Điều kiện `aM.cs > 3` trong `B.aV()` chưa rõ nghĩa.
+- **Dùng skill hỗ trợ** → `aM.bt`, **chỉ cho ô Đánh quái**. Client dùng cờ này ở hai chỗ:
+  - Khi không có task auto (`B.c` rỗng), `aM.bN()` cứ mỗi 500 ms tự dùng lên bản thân (`bK.dp`) một skill hỗ trợ đã học, đã hồi chiêu xong và chưa có hiệu ứng trên người.
+  - Trong task auto (đánh quái, nhiệm vụ hằng ngày), `c.E()`/`c.a(...)` chọn skill hỗ trợ đã hồi chiêu xong để dùng.
+  - Với Quạt buff, bộ lập lịch buff chạy khi không có task, nên client sẽ chen ngang. Vì vậy `apply()` luôn ghi `false` cho Quạt, còn kích hoạt Quạt có bật mục này thì bị từ chối (`SUPPORT_SKILL_GRINDER_ONLY`). Dashboard khoá mục này với Quạt (chỉ tắt được).
+  - Đã kiểm trên `game.jar` thật: bật thì client tự dùng đúng 1 skill lên bản thân lúc rảnh; tắt, hoặc đang có task, thì không dùng. Sau khi gửi gói cast, client nạp khung hình animation (`aM.cd`). Fixture headless không có khung hình nên test chỉ chấp nhận đúng lỗi đó. Việc dùng skill trong task chưa quan sát trên server thật.

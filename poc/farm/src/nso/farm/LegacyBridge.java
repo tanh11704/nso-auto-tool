@@ -57,7 +57,28 @@ public final class LegacyBridge {
         writes.put("aM.br",Data.bool(Data.section(support,"autoMp"),"enabled"));
         writes.put("aM.dn",Data.integer(Data.section(support,"autoHp"),"belowPercent",1,100));
         writes.put("aM.do",Data.integer(Data.section(support,"autoMp"),"belowPercent",1,100));
-        writes.put("B.aF",Data.integer(combat,"attackRange",0,2000));
+        // Food: the client eats aM.dp-level food from the bag when its food effect is gone (aM.bN, gated by aM.bs) and,
+        // standing in a school/village during auto, buys that level (B.aV, gated by aM.bO, levels up to 50 only).
+        writes.put("aM.bs",Data.bool(Data.section(support,"autoFood"),"enabled"));
+        writes.put("aM.dp",foodLevel(p));
+        writes.put("aM.bO",Data.bool(support,"autoBuyFood"));
+        // Support skills (aM.bt): idle self-buff in aM.bN when no task runs, and support skills mixed into the auto task
+        // (c.E / c.a). Never for a Fan: its buff scheduler runs with no task, so the client would cast over it.
+        writes.put("aM.bt",Data.bool(support,"useSupportSkill")&&!"BUFFER".equals(p.get("role")));
+        // The client's own auto menu toggles. Its defaults are ON (aM static init) and RMS may restore them, so they are
+        // always written from the profile: with "Chuyển map hết boss" (bK) left on, the hunt rotates zones whenever it
+        // finds no target or has to dodge (c.a / c.B), and with "Né PK" (bJ) it dodges every nearby player.
+        // These options are still rejected when ON (UNSUPPORTED_*), so this only forces them off in the client.
+        writes.put("aM.bK",Data.bool(support,"changeMapWhenNoBoss"));
+        writes.put("aM.bW",Data.bool(support,"remap"));
+        writes.put("aM.bN",Data.bool(support,"suicideWhenOutOfMp"));
+        writes.put("aM.bM",Data.bool(combat,"huntTatl"));
+        writes.put("aM.bJ",Data.bool(combat,"dodgePk"));
+        writes.put("aM.bL",Data.bool(combat,"followParty"));
+        writes.put("aM.bY",Data.bool(combat,"useClone"));
+        // 0 = no limit, as the client's own "kts 0" (-1). Otherwise a radius around the anchor set at grind start.
+        int range=Data.integer(combat,"attackRange",0,2000);
+        writes.put("B.aF",range==0?-1:range);
         writes.put("B.aI",Data.integer(Data.section(p,"loot"),"range",0,2000));
         // B.at exists with descriptors I and Z. Never use getDeclaredField(name).
         set("B","as",boolean.class,false);
@@ -87,8 +108,8 @@ public final class LegacyBridge {
         for(String name:List.of("aF","aI","aL","at"))m.put("B."+name+":I",get("B",name,int.class,null));
         m.put("B.l",get("B","l",String.class,null));
         m.put("B.i",get("B","i",String.class,null));
-        for(String name:List.of("dn","do"))m.put("aM."+name,get("aM",name,int.class,null));
-        for(String name:List.of("bq","br"))m.put("aM."+name,get("aM",name,boolean.class,null));
+        for(String name:List.of("dn","do","dp"))m.put("aM."+name,get("aM",name,int.class,null));
+        for(String name:List.of("bq","br","bs","bO","bt","bK","bW","bN","bM","bJ","bL","bY"))m.put("aM."+name,get("aM",name,boolean.class,null));
         return m;
     }
     public Map<String,Object> setServers(List<?> rows)throws Exception {
@@ -134,9 +155,11 @@ public final class LegacyBridge {
             for(var e:Map.of("hp","cz","maxHp","cB","mp","cx","maxMp","cy","level","cw","yen","de").entrySet())m.put(e.getKey(),get("aM",e.getValue(),int.class,ch));
             m.put("exp",get("aM","ar",long.class,ch));
             m.put("effects",port.effects(ch));
+            m.put("daily",port.dailyStatus());
         }
         m.put("loginPhase",login.phase().name());
         if(!login.error().isEmpty())m.put("fatalError",login.error());
+        if(!inGame){String alert=port.alertText();if(!alert.isEmpty())m.put("loginMessage",alert);}
         m.put("visibleCharacters",port.visibleNames());
         m.put("buffReason",port.buffReason());
         m.put("grindActive",port.grindActive());
@@ -189,6 +212,23 @@ public final class LegacyBridge {
         if(profile==null||!"BUFFER".equals(profile.get("role")))throw new IllegalStateException("BUFFER_ROLE_REQUIRED");
         return port.changeZone(zone);
     }
+    /**
+     * Daily quests for a GRINDER: start/stop the client's own quest task, and travel back to the grinding map/zone
+     * afterwards (only while grinding is off; activation resumes it). Other actions are rejected.
+     */
+    public Map<String,Object> daily(Map<String,Object> command)throws Exception {
+        requireGameplay();
+        if(appControl)throw new IllegalStateException("APP_CONTROL_ACTIVE");
+        if(profile==null)throw new IllegalStateException("CONFIGURE_REQUIRED");
+        if(!"GRINDER".equals(profile.get("role")))throw new IllegalStateException("DAILY_GRINDER_ONLY");
+        switch(Data.str(command,"action")) {
+            case "start": return port.startDaily(profile);
+            case "stop": return port.stopDaily();
+            case "travel": return port.travel(Data.integer(command,"map",0,255));
+            case "zone": return port.changeZone(Data.integer(command,"zone",0,127));
+            default: throw new IllegalArgumentException("UNSUPPORTED_DAILY_ACTION");
+        }
+    }
     public Map<String,Object> coordination(Map<String,Object> target,Map<String,Object> home)throws Exception {
         return coordination(target,home,List.of());
     }
@@ -215,28 +255,40 @@ public final class LegacyBridge {
         }catch(Exception failed){port.deactivate();throw failed;}
     }
     /** Settings with no client mapping yet: must stay off. Single source for validation and the dashboard (/api/info). */
-    public static final List<String> UNSUPPORTED_SUPPORT=List.of("useSupportSkill","changeMapWhenNoBoss","remap","suicideWhenOutOfMp","autoBuyFood","antiPkAtMapEntry");
+    public static final List<String> UNSUPPORTED_SUPPORT=List.of("changeMapWhenNoBoss","remap","suicideWhenOutOfMp","antiPkAtMapEntry");
+    /** The food levels the client's own menu offers (bP.b): it eats exactly this level. */
+    public static final List<Integer> FOOD_LEVELS=List.of(1,10,20,30,40,50,60,70,90);
+    /** B.aV buys only levels up to 50 (level 50 is shop item 7, lower ones level/10). */
+    public static final int MAX_BUY_FOOD_LEVEL=50;
+    static int foodLevel(Map<String,Object> p) {
+        var support=Data.section(p,"support");
+        int level=Data.integer(Data.section(support,"autoFood"),"foodLevel",1,130);
+        boolean used=Data.bool(Data.section(support,"autoFood"),"enabled")||Data.bool(support,"autoBuyFood");
+        if(used&&!FOOD_LEVELS.contains(level))throw new IllegalArgumentException("UNSUPPORTED_FOOD_LEVEL");
+        if(Data.bool(support,"autoBuyFood")&&level>MAX_BUY_FOOD_LEVEL)throw new IllegalArgumentException("FOOD_LEVEL_NOT_BUYABLE");
+        return level;
+    }
     public static final List<String> UNSUPPORTED_COMBAT=List.of("huntTatl","followParty","dodgePk","usePill","useClone","autoHsl");
     public static final List<String> GRINDER_MOB_FILTER=List.of("normal","elite","leader");
     /** Dotted profile paths the dashboard must keep off, and those a GRINDER must keep on. */
     public static List<String> unsupportedPaths(){
-        var paths=new ArrayList<String>();for(String f:UNSUPPORTED_SUPPORT)paths.add("support."+f);paths.add("support.autoFood.enabled");
+        var paths=new ArrayList<String>();for(String f:UNSUPPORTED_SUPPORT)paths.add("support."+f);
         for(String f:UNSUPPORTED_COMBAT)paths.add("combat."+f);paths.add("loot.filter");return List.copyOf(paths);
     }
     public static List<String> grinderRequiredPaths(){
-        var paths=new ArrayList<String>();for(String f:GRINDER_MOB_FILTER)paths.add("combat."+f);paths.add("support.autoHp.enabled");paths.add("support.autoMp.enabled");return List.copyOf(paths);
+        var paths=new ArrayList<String>();for(String f:GRINDER_MOB_FILTER)paths.add("combat."+f);return List.copyOf(paths);
     }
     public static void validateActivation(Map<String,Object> p) {
         var support=Data.section(p,"support");var combat=Data.section(p,"combat");var buff=Data.section(p,"buff");
         for(String field:UNSUPPORTED_SUPPORT)
             if(Data.bool(support,field))throw new IllegalArgumentException("UNSUPPORTED_SETTING");
-        if(Data.bool(Data.section(support,"autoFood"),"enabled"))throw new IllegalArgumentException("UNSUPPORTED_FOOD_SETTING");
+        foodLevel(p);
+        if("BUFFER".equals(p.get("role"))&&Data.bool(support,"useSupportSkill"))throw new IllegalArgumentException("SUPPORT_SKILL_GRINDER_ONLY");
         for(String field:UNSUPPORTED_COMBAT)
             if(Data.bool(combat,field))throw new IllegalArgumentException("UNSUPPORTED_COMBAT_SETTING");
         if(!"BUFFER".equals(p.get("role"))) {
             for(String field:GRINDER_MOB_FILTER)if(!Data.bool(combat,field))throw new IllegalArgumentException("UNSUPPORTED_MOB_FILTER");
-            if(!Data.bool(Data.section(support,"autoHp"),"enabled")||!Data.bool(Data.section(support,"autoMp"),"enabled"))
-                throw new IllegalArgumentException("LEGACY_RECOVERY_CANNOT_BE_DISABLED");
+            // HP/MP potions are optional: the client's A.w()/A.u() check aM.bq/aM.br before using a potion.
         }
         if((Data.bool(buff,"farBuff")||Data.bool(buff,"farRevive"))&&!Boolean.TRUE.equals(buff.get("returnAfterBuff")))throw new IllegalArgumentException("UNSUPPORTED_FAR_BUFF");
         if(!((List<?>)Data.section(p,"loot").get("filter")).isEmpty())throw new IllegalArgumentException("UNSUPPORTED_LOOT_FILTER");

@@ -28,4 +28,7 @@ PASS farm rates: same-level EXP gains, net yen, no bridging across gaps or level
 PASS daemon restart shows previously running slots as resumable and never starts them by itself
 PASS soak recorder appends private JSON lines per slot with process metrics and no credentials, and rotates
 PASS daemon persists learned skill-to-effect bindings per server and sends them to every Fan coordination
-TOTAL pass=30 fail=0
+PASS daily quests: start, quest until the engine ends, travel home, zone, resume; stall and restart
+PASS daily profile: schedule only for GRINDER, HH:MM required, legacy profiles gain the section
+PASS daily schedule with a fake worker: due at 06:00, quests, back to the grind map, once a day, survives restart
+TOTAL pass=33 fail=0

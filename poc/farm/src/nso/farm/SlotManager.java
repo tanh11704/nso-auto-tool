@@ -13,7 +13,7 @@ public final class SlotManager implements AutoCloseable {
     }
     public interface StartPolicy { void check(Map<String,Object> profile)throws Exception; }
     private final StartPolicy startPolicy;
-    private static final Set<String> TERMINAL=Set.of("BAD_PASSWORD","ACCOUNT_LOCKED","MAINTENANCE","PROXY_DOWN","PROXY_AUTH_FAILED","PROXY_CREDENTIALS_REQUIRED","PROXY_DNS_FAILED","PROXY_NOT_FOUND","ARTIFACT_PIN_MISMATCH","NETWORK_GATE_P5","CHARACTER_SELECTION_REQUIRED","CHARACTER_NOT_FOUND","NO_CHARACTER","LOGIN_REJECTED","MANUAL_VERIFICATION_REQUIRED","FAN_CLASS_REQUIRED","SKILL_NOT_LEARNED","RECONFIGURE_REQUIRED","CREDENTIALS_REQUIRED","PINNED_SERVER_CHANGED","LEGACY_FETCH_GUARD_REQUIRED","UNSUPPORTED_SETTING","UNSUPPORTED_COMBAT_SETTING","UNSUPPORTED_FOOD_SETTING","UNSUPPORTED_LOOT_FILTER","UNSUPPORTED_FAR_BUFF","UNSUPPORTED_MOB_FILTER","UNSUPPORTED_POINTS_SETTING","LEGACY_RECOVERY_CANNOT_BE_DISABLED","P5_WINDOW_EXPIRED","P5_PROFILE_CHANGED","P5_SINGLE_SLOT_ONLY","P5_DIRECT_ONLY","SECONDARY_ACCOUNT_CONFIRMATION_REQUIRED","SERVER_OWNERSHIP_UNVERIFIED");
+    private static final Set<String> TERMINAL=Set.of("BAD_PASSWORD","ACCOUNT_LOCKED","MAINTENANCE","PROXY_DOWN","PROXY_AUTH_FAILED","PROXY_CREDENTIALS_REQUIRED","PROXY_DNS_FAILED","PROXY_NOT_FOUND","ARTIFACT_PIN_MISMATCH","NETWORK_GATE_P5","CHARACTER_SELECTION_REQUIRED","CHARACTER_NOT_FOUND","NO_CHARACTER","LOGIN_REJECTED","MANUAL_VERIFICATION_REQUIRED","FAN_CLASS_REQUIRED","SKILL_NOT_LEARNED","RECONFIGURE_REQUIRED","CREDENTIALS_REQUIRED","PINNED_SERVER_CHANGED","LEGACY_FETCH_GUARD_REQUIRED","UNSUPPORTED_SETTING","UNSUPPORTED_COMBAT_SETTING","UNSUPPORTED_FOOD_SETTING","UNSUPPORTED_FOOD_LEVEL","FOOD_LEVEL_NOT_BUYABLE","SUPPORT_SKILL_GRINDER_ONLY","UNSUPPORTED_LOOT_FILTER","UNSUPPORTED_FAR_BUFF","UNSUPPORTED_MOB_FILTER","UNSUPPORTED_POINTS_SETTING","LEGACY_RECOVERY_CANNOT_BE_DISABLED","P5_WINDOW_EXPIRED","P5_PROFILE_CHANGED","P5_SINGLE_SLOT_ONLY","P5_DIRECT_ONLY","SECONDARY_ACCOUNT_CONFIRMATION_REQUIRED","SERVER_OWNERSHIP_UNVERIFIED");
     public static final class Slot {
         final String id;
         Map<String,Object> profile,snapshot=Map.of();
@@ -27,6 +27,8 @@ public final class SlotManager implements AutoCloseable {
         boolean catalogDone,wasRunning;
         int reconnects;
         final FarmRates rates=new FarmRates();
+        final DailyQuestController daily=new DailyQuestController();
+        String dailyDate="",dailyResult="",loginMessage="";
         String reason="",error="";
         Boolean lastBuff;
         Slot(String id,Map<String,Object> p){
@@ -46,6 +48,9 @@ public final class SlotManager implements AutoCloseable {
     private boolean closed;
     private final Map<String,String> targetOwners=new TreeMap<>(),routeKeys=new HashMap<>();
     private final Map<String,Long> routeSince=new HashMap<>();
+    private java.time.ZoneId zone=java.time.ZoneId.systemDefault();
+    /** Tests: the local time zone that daily schedules are evaluated in. */
+    void zone(java.time.ZoneId zone){this.zone=zone;}
     /** Sticky ownership avoids two active Fans visiting the same selected slot. */
     private void assignTargets() {
         Map<String,List<String>> candidates=new TreeMap<>();
@@ -98,6 +103,14 @@ public final class SlotManager implements AutoCloseable {
             }
         }
         for(Slot s:slots.values())s.profile=Profiles.validate(s.id,s.profile,profiles(),proxies,serverNames);
+        Path dailyFile=root.resolve("daily.json");
+        if(Files.exists(dailyFile))try {
+            for(var e:Data.object(Files.readString(dailyFile)).entrySet())if(slots.containsKey(e.getKey())&&e.getValue() instanceof Map<?,?> row) {
+                Object date=row.get("date"),result=row.get("result");
+                if(date instanceof String d&&d.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}"))slots.get(e.getKey()).dailyDate=d;
+                if(result instanceof String r&&r.matches("[A-Z_]{1,60}"))slots.get(e.getKey()).dailyResult=r;
+            }
+        }catch(RuntimeException|java.io.IOException corrupt){/* a lost record at worst repeats today's quests */}
         // Shown, never acted on: a daemon restart does not start any slot by itself.
         Path running=root.resolve("running.json");
         if(Files.exists(running))try {
@@ -167,7 +180,7 @@ public final class SlotManager implements AutoCloseable {
         if(!leader.isEmpty())start(leader,seen);
         s.desired=true;
         s.appControl=false;
-        s.retries=0;
+        s.retries=0;s.loginMessage="";
         s.nextRetry=0;
         s.error="";
         s.reason="";
@@ -199,6 +212,7 @@ public final class SlotManager implements AutoCloseable {
             if(s.worker.alive())throw new IllegalStateException("STOP_FAILED");
             s.worker=null;
         }
+        s.daily.reset();
         s.state=State.CONFIGURED;
         s.snapshot=Map.of();
         s.observedAt=0;
@@ -244,6 +258,7 @@ public final class SlotManager implements AutoCloseable {
             if(!fake)startPolicy.check(s.profile);
             s.state=State.STARTING;
             s.worker=factory.create(s.id);
+            s.daily.workerReplaced(clock.getAsLong());
             s.worker.start();
             s.state=State.LOGGING_IN;
             s.worker.request(Map.of("cmd","configure","profile",effectiveProfile(s)));
@@ -271,15 +286,19 @@ public final class SlotManager implements AutoCloseable {
             fail(s,fatal);
             return;
         }
+        if(s.snapshot.get("loginMessage") instanceof String m&&!m.isBlank())s.loginMessage=m;
         if(!Boolean.TRUE.equals(s.snapshot.get("inGame"))) {
             String phase=Objects.toString(s.snapshot.get("loginPhase"),"");
             if(!fake&&!s.loginFinished&&Set.of("CONNECTING","WAITING_CHARACTERS","WAITING_MAP").contains(phase)&&clock.getAsLong()<s.loginDeadline) {
                 s.state=State.LOGGING_IN;s.reason=phase;return;
             }
+            // The login controller already failed: report its own reason (DISCONNECTED, LOGIN_REJECTED...) instead of a timeout.
+            if("ERROR".equals(phase)&&s.snapshot.get("fatalError") instanceof String fatal&&fatal.matches("[A-Z][A-Z0-9_]{0,60}"))
+                throw new IllegalStateException(fatal);
             throw new IllegalStateException(!fake&&!s.loginFinished?"LOGIN_TIMEOUT":"DISCONNECTED");
         }
         if(!s.loginFinished)s.connectedSince=clock.getAsLong();
-        s.loginFinished=true;
+        s.loginFinished=true;s.loginMessage="";
         s.state=State.IN_GAME;
         s.error="";
         s.rates.add(clock.getAsLong(),s.snapshot);
@@ -289,6 +308,10 @@ public final class SlotManager implements AutoCloseable {
             if(!s.applied){s.worker.request(Map.of("cmd","appControl","enabled",true));s.applied=true;}
             s.state=State.RUNNING;s.reason="APP_CONTROL";return;
         }
+        if("GRINDER".equals(s.profile.get("role"))&&s.applied&&!s.daily.active()
+            &&DailyQuestController.due(s.profile,s.dailyDate,java.time.LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(clock.getAsLong()),zone)))
+            beginDaily(s,"SCHEDULE");
+        if(s.daily.active()){runDaily(s);s.state=State.RUNNING;return;}
         if(Boolean.TRUE.equals(s.lastBuff)&&!Boolean.TRUE.equals(s.snapshot.get("buffActive")))s.watchdog=true;
         Map<String,Object> leaderSnap=leader==null?null:leader.snapshot;
         var decision=BuffPolicy.decide(s.profile,s.snapshot,leaderSnap,s.watchdog);
@@ -305,6 +328,61 @@ public final class SlotManager implements AutoCloseable {
         }
         if(!coordinated&&"BUFFER".equals(s.profile.get("role")))coordinate(s);
         s.state=State.RUNNING;
+    }
+    /** Remember where the slot grinds (profile daily.returnMap, else its current map/zone) and start the quest run. */
+    private void beginDaily(Slot s,String trigger) {
+        int fixed=Data.integer(Data.section(s.profile,"daily"),"returnMap",-1,255);
+        int map=fixed>=0?fixed:((Number)s.snapshot.getOrDefault("map",-1)).intValue();
+        int zone=fixed>=0?-1:((Number)s.snapshot.getOrDefault("zone",-1)).intValue();
+        s.daily.start(trigger,map,zone,clock.getAsLong());
+    }
+    private void runDaily(Slot s)throws Exception {
+        long now=clock.getAsLong();
+        var action=s.daily.tick(s.snapshot,now);
+        s.reason=action.reason();
+        switch(action.kind()) {
+            case START->{
+                try{s.worker.request(Map.of("cmd","daily","action","start"));s.daily.started(now);}
+                catch(IllegalStateException refused){s.daily.refused(safeError(refused),now);s.reason="DAILY_RETURNING";}
+            }
+            case STOP->{try{s.worker.request(Map.of("cmd","daily","action","stop"));}catch(IllegalStateException ignored){/* gone already */}}
+            case TRAVEL->{try{s.worker.request(Map.of("cmd","daily","action","travel","map",action.value()));}catch(IllegalStateException retryLater){/* retried by the controller */}}
+            case ZONE->{try{s.worker.request(Map.of("cmd","daily","action","zone","zone",action.value()));}catch(IllegalStateException retryLater){/* bounded tries */}}
+            case RESUME->{
+                // Today counts as run whatever the outcome, so a stalled run is not repeated all day by the schedule.
+                s.dailyDate=java.time.LocalDate.ofInstant(java.time.Instant.ofEpochMilli(now),zone).toString();
+                s.dailyResult=s.daily.result();saveDaily();
+                s.applied=false;s.lastBuff=null; // the normal path re-activates grinding on the next tick
+            }
+            case NONE->{}
+        }
+    }
+    private void saveDaily() {
+        Map<String,Object> out=new TreeMap<>();
+        for(Slot s:slots.values())if(!s.dailyDate.isEmpty())out.put(s.id,Map.of("date",s.dailyDate,"result",s.dailyResult));
+        try{Data.save(root.resolve("daily.json"),Json.write(out));}catch(java.io.IOException ignored){/* advisory */}
+    }
+    /** Dashboard action: start or stop today's quests on a running GRINDER slot. */
+    public synchronized Map<String,Object> daily(String id,String action)throws Exception {
+        Slot s=required(id);
+        switch(action) {
+            case "start"->{
+                if(!"GRINDER".equals(s.profile.get("role")))throw new IllegalStateException("DAILY_GRINDER_ONLY");
+                if(s.appControl)throw new IllegalStateException("APP_CONTROL_ACTIVE");
+                if(!s.desired||s.worker==null||s.state!=State.RUNNING||!Boolean.TRUE.equals(s.snapshot.get("inGame")))throw new IllegalStateException("DAILY_REQUIRES_RUNNING_SLOT");
+                beginDaily(s,"MANUAL");
+            }
+            case "stop"->s.daily.stop(clock.getAsLong());
+            default->throw new IllegalArgumentException("UNSUPPORTED_DAILY_ACTION");
+        }
+        return dailyStatus(s);
+    }
+    private Map<String,Object> dailyStatus(Slot s) {
+        Map<String,Object> out=new LinkedHashMap<>(s.daily.status());
+        var cfg=Data.section(s.profile,"daily");
+        out.put("schedule",Data.bool(cfg,"schedule"));out.put("time",Data.str(cfg,"time"));
+        out.put("lastDate",s.dailyDate);out.put("lastResult",s.dailyResult);
+        return out;
     }
     /**
      * Once per run, after login, copy the server's map/item names from the client's own RMS caches into
@@ -395,6 +473,7 @@ public final class SlotManager implements AutoCloseable {
         s.error=error;
         if(TERMINAL.contains(error)||!Data.bool(Data.section(s.profile,"support"),"autoReconnect")||s.retries>=5){
             s.appControl=false;
+            s.daily.reset();
             s.desired=false;
             s.state=State.ERROR;
             saveRunning();
@@ -420,13 +499,14 @@ public final class SlotManager implements AutoCloseable {
             row.put("server",Data.section(s.profile,"account").get("server"));
             row.put("network",Data.section(s.profile,"network").get("group"));
             row.put("reason",s.reason);
-            row.put("error",s.error);
+            row.put("error",s.error);if(!s.loginMessage.isEmpty())row.put("loginMessage",s.loginMessage);
             row.put("retries",s.retries);
             row.put("uptimeSeconds",s.desired?(clock.getAsLong()-s.started)/1000:0);
             row.put("connectedSeconds",s.desired&&s.connectedSince>0?(clock.getAsLong()-s.connectedSince)/1000:0);
             row.put("reconnects",s.reconnects);
             row.put("rates",s.rates.summary(clock.getAsLong()));
             row.put("resumable",s.wasRunning&&!s.desired);
+            row.put("daily",dailyStatus(s));
             row.put("snapshot",s.snapshot);
             out.add(row);
         }
@@ -512,7 +592,7 @@ public final class SlotManager implements AutoCloseable {
         if("control".equals(request.get("op"))) {
             boolean enabled=Data.bool(request,"enabled");
             Object result=ProcessWorker.result(s.worker.request(Map.of("cmd","appControl","enabled",enabled)));
-            s.appControl=enabled;s.applied=enabled;s.lastBuff=null;s.watchdog=false;
+            s.appControl=enabled;s.applied=enabled;s.lastBuff=null;s.watchdog=false;s.daily.reset();
             s.reason=enabled?"APP_CONTROL":"WAITING_ACTIVATION";
             return result;
         }
