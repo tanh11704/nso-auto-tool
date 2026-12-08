@@ -7,6 +7,9 @@ public interface Worker extends AutoCloseable {
     void close() throws Exception;
     default void purge() throws Exception {
     }
+    /** Display options read at worker start (profile "display": screen size, hidden HUD); a running worker keeps its own. */
+    default void display(Map<String,Object> display) {
+    }
     /** A latched egress failure (for example PROXY_DOWN) that must stop the slot instead of letting the game reconnect. */
     default String networkFailure() {
         return null;

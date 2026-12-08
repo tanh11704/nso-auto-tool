@@ -8,12 +8,16 @@ import nso.poc.common.Json;
 public final class Data {
     private final String text;
     private int p, depth;
-    private Data(String s) {
+    private Data(String s,int limit) {
         text=s;
-        if(s.length()>65536) throw new IllegalArgumentException("JSON_TOO_LARGE");
+        if(s.length()>limit) throw new IllegalArgumentException("JSON_TOO_LARGE");
     }
     public static Object parse(String s) {
-        Data r=new Data(s);
+        return parse(s,65536);
+    }
+    /** Explicit larger limit, only for trusted local worker replies that carry a frame. */
+    public static Object parse(String s,int limit) {
+        Data r=new Data(s,limit);
         Object v=r.value();
         r.ws();
         if(r.p!=s.length()) r.bad();
@@ -25,6 +29,9 @@ public final class Data {
     }
     public static Map<String,Object> object(String s) {
         return map(parse(s));
+    }
+    public static Map<String,Object> object(String s,int limit) {
+        return map(parse(s,limit));
     }
     public static Map<String,Object> section(Map<String,Object> m,String k) {
         return map(m.get(k));

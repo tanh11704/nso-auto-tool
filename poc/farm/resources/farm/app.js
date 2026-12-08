@@ -40,7 +40,7 @@ function dailyResult(code){if(!code)return '';const back=code.endsWith('_RETURN_
 function dailyLine(s){const d=s.daily||{},live=s.snapshot?.daily||{};if(d.phase&&d.phase!=='IDLE'){const n=live.count;return 'NV hằng ngày: '+(activityLabels[s.reason]||'đang chạy')+(n>=0&&n<=20?' · lượt '+n+'/20':'');}
  const last=d.lastDate?' · lần cuối '+d.lastDate.split('-').reverse().slice(0,2).join('/')+': '+dailyResult(d.lastResult):'';return 'NV hằng ngày: '+(d.schedule&&d.time?'tự chạy lúc '+d.time:'chưa hẹn giờ')+last;}
 async function dailyAction(id,action){await api('slots/'+id+'/daily','POST',{action});slots=await api('slots');render();}
-Object.assign(errorMessages,{DISCONNECTED:'Server ngắt kết nối khi đăng nhập (sai tài khoản/mật khẩu, tài khoản đang online nơi khác, hoặc server từ chối)',LOGIN_TIMEOUT:'Hết thời gian chờ đăng nhập',LOGIN_REJECTED:'Server từ chối đăng nhập',CONNECT_FAILED:'Không kết nối được server',CHARACTER_NOT_FOUND:'Không thấy nhân vật đã chọn trong tài khoản'});
+Object.assign(errorMessages,{HUD_PATCH_FAILED:'Không ẩn được thông tin phụ trên màn hình game (bản game không khớp); ô đã dừng. Tắt “Ẩn thông tin phụ” trong Cài đặt → Màn hình.',INVALID_SCREEN_SIZE:'Kích thước màn hình không hợp lệ; chọn lại trong Cài đặt → Màn hình.',DISCONNECTED:'Server ngắt kết nối khi đăng nhập (sai tài khoản/mật khẩu, tài khoản đang online nơi khác, hoặc server từ chối)',LOGIN_TIMEOUT:'Hết thời gian chờ đăng nhập',LOGIN_REJECTED:'Server từ chối đăng nhập',CONNECT_FAILED:'Không kết nối được server',CHARACTER_NOT_FOUND:'Không thấy nhân vật đã chọn trong tài khoản'});
 function activity(s){if(s.error)return (errorMessages[s.error]||s.error)+(s.loginMessage?' · Game báo: “'+s.loginMessage+'”':'');if(s.appControl&&s.state==='RUNNING')return 'Điều khiển từ app · farm/buff website tạm ngưng';if(['RECOVERING_MP','BUFF_WATCHDOG_DISABLED'].includes(s.reason))return activityLabels[s.reason]||s.reason;const follow=s.snapshot.followReason;if(s.state==='RUNNING'&&s.role==='BUFFER'&&follow&&follow!=='DISABLED')return activityLabels[follow]||activityLabels[s.reason]||s.reason;if(s.reason?.startsWith('DAILY_')&&!activityLabels[s.reason])return 'Nhiệm vụ hằng ngày: '+dailyResult(s.reason.slice(6))+' · đang bật lại đánh quái';return activityLabels[s.reason]||s.reason;}
 const networkLabel=n=>n==='shared'?'Chung IP':n==='auto'?'Tự gán proxy':n;
 const uptime=sec=>{const m=Math.floor((sec||0)/60);return m<60?m+' phút':Math.floor(m/60)+' giờ '+(m%60)+' phút';};
@@ -132,7 +132,7 @@ async function openSlot(id,game=false){clearError();$('p5Review').textContent=''
  const label=el('label','Mật khẩu'),password=el('input');password.id='password';password.type='password';password.autocomplete='new-password';password.placeholder='Để trống để giữ nguyên';label.append(password);g.append(label);
  field(g,'Nhóm mạng','network.group','text',[['shared','Chung IP'],['auto','Tự gán proxy còn chỗ'],...Object.keys(proxies)]);
  featureTabs();featureFields();showGame(game);render();}
-const tabs=['Tính năng','Nhóm / Buff','Nhặt / Lọc','Tàn sát','NV hằng ngày','PK âm','Đập đồ','Danh vọng','Hang động','Auto 20'];
+const tabs=['Tính năng','Nhóm / Buff','Nhặt / Lọc','Tàn sát','NV hằng ngày','Màn hình','PK âm','Đập đồ','Danh vọng','Hang động','Auto 20'];
 function featureTabs(){const nav=$('features');nav.replaceChildren();for(const t of tabs){const b=el('button',t,t===tab?'selected':'');b.type='button';b.onclick=()=>{tab=t;featureTabs();featureFields();};nav.append(b);}}
 function featureFields(){const f=$('featureFields');f.replaceChildren();const check=(p,label,path)=>field(p,label,path,'checkbox'),number=(p,label,path)=>field(p,label,path,'number');
  if(tab==='Tính năng'){
@@ -170,6 +170,13 @@ function featureFields(){const f=$('featureFields');f.replaceChildren();const ch
    g.append(el('p','“Map hiện tại” = map và khu ô đang up lúc bắt đầu nhiệm vụ. Nếu lúc đó ô chưa vào game, nhiệm vụ chạy ngay khi ô vào game (trong cùng ngày). Mỗi ngày chạy một lần; bấm “Làm NV ngày” trên thẻ ô để chạy thêm.','hint'));
   }
  }
+ else if(tab==='Màn hình'){
+  current.display||={screen:'176x220',hideHud:false};
+  const g=section(f,'Màn hình game','Màn hình lớn hơn thì thấy được nhiều map hơn (game tự dàn giao diện theo kích thước). Áp dụng khi ô bắt đầu hoặc chạy lại; ô đang chạy giữ kích thước cũ cho tới lần khởi động sau. Màn hình càng lớn càng tốn CPU.');
+  field(grid(g),'Kích thước','display.screen','text',SCREEN_OPTIONS);
+  check(grid(g,'checks'),'Ẩn thông tin phụ trên màn hình game','display.hideHud');
+  g.append(el('p','Ẩn cột chữ bên trái màn hình game: biểu tượng hiệu ứng, trạng thái auto (Tàn sát, Auto PK âm, Kích yên, Quái/TA/TL), gợi ý nhiệm vụ, thông báo. Dashboard vẫn hiện các thông tin này. Game, auto và nhiệm vụ không bị ảnh hưởng.','hint'));
+ }
  else if(tab==='Tàn sát'){const g=grid(section(f,'Đánh quái','Tự tắt với vai trò Quạt buff.'),'checks');for(const [label,key] of [['Quái thường','normal'],['Tinh anh','elite'],['Thủ lĩnh','leader'],['Săn tinh anh / thủ lĩnh','huntTatl'],['Theo nhóm','followParty'],['Tránh PK','dodgePk'],['Dùng đan','usePill'],['Dùng phân thân','useClone'],['Hồi sinh lượng','autoHsl']])check(g,label,'combat.'+key);}
  else {
   const entry={'PK âm':'pk-negative','Hang động':'cave','Auto 20':'auto-level','Đập đồ':'upgrade','Danh vọng':'reputation'}[tab];
@@ -199,6 +206,7 @@ function targetCheckboxes(parent){
 function closePanel(){if(panelBusy||appBusy)return;setZoom(false);$('panel').hidden=true;$('shade').hidden=true;clearInterval(frameTimer);frameTimer=null;if(frameUrl){URL.revokeObjectURL(frameUrl);frameUrl=null;}current=null;appView=null;appRequest++;}
 // Game view: frames per second (remembered in this browser) and a zoom that fills the screen without distortion.
 const FPS_OPTIONS=[1,2,5,10,15];
+const SCREEN_OPTIONS=[['176x220','176×220 · gốc (nhỏ nhất)'],['240x320','240×320'],['360x640','360×640 · dọc'],['480x640','480×640 · dọc'],['480x800','480×800 · dọc'],['640x360','640×360 · ngang'],['800x480','800×480 · ngang'],['1280x720','1280×720 · ngang, rộng nhất']];
 let fps=(()=>{try{const v=Number(globalThis.localStorage?.getItem('nso.farm.fps'));return FPS_OPTIONS.includes(v)?v:2;}catch{return 2;}})();
 function frameInterval(){return Math.round(1000/fps);}
 function restartFrames(){if(frameTimer){clearInterval(frameTimer);frameTimer=setInterval(updateFrame,frameInterval());}}

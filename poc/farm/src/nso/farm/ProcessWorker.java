@@ -31,6 +31,13 @@ public final class ProcessWorker implements Worker {
         this.dir=dir;
         this.fake=fake;
     }
+    static final int FRAME_REPLY_LIMIT=8<<20;
+    private String screen="176x220";private boolean hideHud;
+    @Override public void display(Map<String,Object> display) {
+        String size=Data.str(display,"screen");
+        if(!Profiles.SCREENS.contains(size))throw new IllegalArgumentException("INVALID_SCREEN_SIZE");
+        screen=size;hideHud=Data.bool(display,"hideHud");
+    }
     public void start()throws Exception {
         Data.privateDir(dir);
         if(fake){
@@ -65,6 +72,8 @@ public final class ProcessWorker implements Worker {
                 if(policy.targetMap()>=0)config.extraProps.add("nso.farm.targetMap="+policy.targetMap());
             }
             config.extraProps.add("nso.farm.guard=true");
+            config.extraProps.add("nso.worker.screen="+screen);
+            if(hideHud)config.extraProps.add("nso.farm.hideHud=true");
             if(activationAllowed)config.extraProps.add("nso.farm.activation=true");
             config.extraProps.add("nso.farm.ownerPid="+ProcessHandle.current().pid());
             config.extraProps.add("nso.farm.ownerStart="+ProcessHandle.current().info().startInstant().orElseThrow());
@@ -99,7 +108,9 @@ public final class ProcessWorker implements Worker {
         if(!fake&&"applyConfig".equals(command.get("cmd"))) {
             wire=new LinkedHashMap<>(command);wire.put("cmd","activate");
         }
-        var response=Data.object(ControlClient.call(dir.resolve("control.sock"),Json.write(wire),6000));
+        // A frame of a large screen (up to 1280x720 PNG, base64) is far above the 64 KiB control-reply limit.
+        int limit="frame".equals(wire.get("cmd"))?FRAME_REPLY_LIMIT:65536;
+        var response=Data.object(ControlClient.call(dir.resolve("control.sock"),Json.write(wire),6000,Math.max(limit,1<<20)),limit);
         if(!Boolean.TRUE.equals(response.get("ok"))){
             String code=Objects.toString(response.get("error"),"WORKER_COMMAND_FAILED");
             throw new IllegalStateException(code.matches("[A-Z][A-Z0-9_]{0,60}")?code:"WORKER_COMMAND_FAILED");

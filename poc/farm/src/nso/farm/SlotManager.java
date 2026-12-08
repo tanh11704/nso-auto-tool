@@ -13,7 +13,7 @@ public final class SlotManager implements AutoCloseable {
     }
     public interface StartPolicy { void check(Map<String,Object> profile)throws Exception; }
     private final StartPolicy startPolicy;
-    private static final Set<String> TERMINAL=Set.of("BAD_PASSWORD","ACCOUNT_LOCKED","MAINTENANCE","PROXY_DOWN","PROXY_AUTH_FAILED","PROXY_CREDENTIALS_REQUIRED","PROXY_DNS_FAILED","PROXY_NOT_FOUND","ARTIFACT_PIN_MISMATCH","NETWORK_GATE_P5","CHARACTER_SELECTION_REQUIRED","CHARACTER_NOT_FOUND","NO_CHARACTER","LOGIN_REJECTED","MANUAL_VERIFICATION_REQUIRED","FAN_CLASS_REQUIRED","SKILL_NOT_LEARNED","RECONFIGURE_REQUIRED","CREDENTIALS_REQUIRED","PINNED_SERVER_CHANGED","LEGACY_FETCH_GUARD_REQUIRED","UNSUPPORTED_SETTING","UNSUPPORTED_COMBAT_SETTING","UNSUPPORTED_FOOD_SETTING","UNSUPPORTED_FOOD_LEVEL","FOOD_LEVEL_NOT_BUYABLE","SUPPORT_SKILL_GRINDER_ONLY","UNSUPPORTED_LOOT_FILTER","UNSUPPORTED_FAR_BUFF","UNSUPPORTED_MOB_FILTER","UNSUPPORTED_POINTS_SETTING","LEGACY_RECOVERY_CANNOT_BE_DISABLED","P5_WINDOW_EXPIRED","P5_PROFILE_CHANGED","P5_SINGLE_SLOT_ONLY","P5_DIRECT_ONLY","SECONDARY_ACCOUNT_CONFIRMATION_REQUIRED","SERVER_OWNERSHIP_UNVERIFIED");
+    private static final Set<String> TERMINAL=Set.of("BAD_PASSWORD","ACCOUNT_LOCKED","MAINTENANCE","PROXY_DOWN","PROXY_AUTH_FAILED","PROXY_CREDENTIALS_REQUIRED","PROXY_DNS_FAILED","PROXY_NOT_FOUND","ARTIFACT_PIN_MISMATCH","NETWORK_GATE_P5","CHARACTER_SELECTION_REQUIRED","CHARACTER_NOT_FOUND","NO_CHARACTER","LOGIN_REJECTED","MANUAL_VERIFICATION_REQUIRED","FAN_CLASS_REQUIRED","SKILL_NOT_LEARNED","RECONFIGURE_REQUIRED","CREDENTIALS_REQUIRED","PINNED_SERVER_CHANGED","LEGACY_FETCH_GUARD_REQUIRED","UNSUPPORTED_SETTING","UNSUPPORTED_COMBAT_SETTING","UNSUPPORTED_FOOD_SETTING","UNSUPPORTED_FOOD_LEVEL","FOOD_LEVEL_NOT_BUYABLE","SUPPORT_SKILL_GRINDER_ONLY","HUD_PATCH_FAILED","INVALID_SCREEN_SIZE","UNSUPPORTED_LOOT_FILTER","UNSUPPORTED_FAR_BUFF","UNSUPPORTED_MOB_FILTER","UNSUPPORTED_POINTS_SETTING","LEGACY_RECOVERY_CANNOT_BE_DISABLED","P5_WINDOW_EXPIRED","P5_PROFILE_CHANGED","P5_SINGLE_SLOT_ONLY","P5_DIRECT_ONLY","SECONDARY_ACCOUNT_CONFIRMATION_REQUIRED","SERVER_OWNERSHIP_UNVERIFIED");
     public static final class Slot {
         final String id;
         Map<String,Object> profile,snapshot=Map.of();
@@ -264,6 +264,7 @@ public final class SlotManager implements AutoCloseable {
             if(!fake)startPolicy.check(s.profile);
             s.state=State.STARTING;
             s.worker=factory.create(s.id);
+            s.worker.display(Data.section(s.profile,"display"));
             s.daily.workerReplaced(clock.getAsLong());
             s.worker.start();
             s.state=State.LOGGING_IN;
@@ -303,6 +304,10 @@ public final class SlotManager implements AutoCloseable {
                 throw new IllegalStateException(fatal);
             throw new IllegalStateException(!fake&&!s.loginFinished?"LOGIN_TIMEOUT":"DISCONNECTED");
         }
+        // "Ẩn thông tin phụ" is an in-memory patch applied when the game class loads; a game screen without it means the
+        // option was not honoured, so the slot stops instead of running with a setting silently ignored.
+        if(!fake&&Data.bool(Data.section(s.profile,"display"),"hideHud")&&!Boolean.TRUE.equals(s.snapshot.get("hudHidden")))
+            throw new IllegalStateException("HUD_PATCH_FAILED");
         if(!s.loginFinished)s.connectedSince=clock.getAsLong();
         s.loginFinished=true;s.loginMessage="";
         s.state=State.IN_GAME;

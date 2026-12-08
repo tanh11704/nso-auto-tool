@@ -157,6 +157,7 @@ public final class LegacyBridge {
             m.put("effects",port.effects(ch));
             m.put("daily",port.dailyStatus());
         }
+        m.put("hudHidden",LegacyGuardAgent.hudHidden());
         m.put("loginPhase",login.phase().name());
         if(!login.error().isEmpty())m.put("fatalError",login.error());
         if(!inGame){String alert=port.alertText();if(!alert.isEmpty())m.put("loginMessage",alert);}

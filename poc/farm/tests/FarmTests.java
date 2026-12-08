@@ -535,6 +535,29 @@ public final class FarmTests {
             check("STOPPED".equals(u.result())&&u.phase()==DailyQuestController.Phase.RETURNING,"user stop returns home");
             var q=new DailyQuestController();q.start("MANUAL",14,-1,0);q.tick(Map.of(),0);q.refused("NOT_IN_GAME",1);check(q.result().equals("REFUSED_NOT_IN_GAME"),"refused");
         });
+        test("large frame replies: only the frame path accepts more than 64 KiB / 1 MiB",()->{
+            String big="{\"ok\":true,\"result\":\""+"A".repeat(3_000_000)+"\"}";
+            rejects(()->Data.object(big),"JSON_TOO_LARGE");check(Data.object(big,ProcessWorker.FRAME_REPLY_LIMIT).get("result") instanceof String,"frame limit");
+            Path sock=Path.of("/private/tmp/nso-poc/bigreply-"+UUID.randomUUID().toString().substring(0,6)+".sock");
+            try(var server=java.nio.channels.ServerSocketChannel.open(java.net.StandardProtocolFamily.UNIX)) {
+                server.bind(java.net.UnixDomainSocketAddress.of(sock));
+                Thread t=new Thread(()->{for(int i=0;i<2;i++)try(var c=server.accept()){c.read(java.nio.ByteBuffer.allocate(256));var b=java.nio.ByteBuffer.wrap((big+"\n").getBytes());while(b.hasRemaining())c.write(b);}catch(Exception e){return;}});
+                t.setDaemon(true);t.start();
+                check(nso.poc.common.ControlClient.call(sock,"frame",10_000,ProcessWorker.FRAME_REPLY_LIMIT).length()==big.length(),"grown buffer");
+                try{nso.poc.common.ControlClient.call(sock,"frame",10_000);throw new AssertionError("1 MiB default accepted 3 MB");}catch(java.io.IOException expected){check(expected.getMessage().contains("larger than"),expected.getMessage());}
+            }finally{Files.deleteIfExists(sock);}
+        });
+        test("display profile: preset screen sizes only, HUD option, legacy profiles gain the section; worker refuses others",()->{
+            Set<String> servers=Set.of("Bokken");
+            var p=profile("01");var d=Data.section(p,"display");check("176x220".equals(d.get("screen"))&&!Data.bool(d,"hideHud"),"default "+d);
+            var legacy=profile("01");legacy.remove("display");check("176x220".equals(Data.section(Profiles.validate("01",legacy,Map.of(),Map.of(),servers),"display").get("screen")),"legacy profile");
+            for(String size:Profiles.SCREENS){var ok=profile("01");Data.section(ok,"display").put("screen",size);Data.section(ok,"display").put("hideHud",true);Profiles.validate("01",ok,Map.of(),Map.of(),servers);}
+            var bad=profile("01");Data.section(bad,"display").put("screen","999x999");rejects(()->Profiles.validate("01",bad,Map.of(),Map.of(),servers),"INVALID_SCREEN_SIZE");
+            var typo=profile("01");Data.section(typo,"display").put("zoom",2);rejects(()->Profiles.validate("01",typo,Map.of(),Map.of(),servers),"");
+            rejects(()->new ProcessWorker(Path.of("/private/tmp/nso-poc/unused"),false,false).display(Map.of("screen","100x100","hideHud",false)),"INVALID_SCREEN_SIZE");
+            check(Arrays.equals(nso.poc.worker.WorkerMain.screenSize("480x640"),new int[]{480,640}),"screen parse");
+            rejects(()->nso.poc.worker.WorkerMain.screenSize("4800x640"),"INVALID_SCREEN_SIZE");
+        });
         test("daily profile: schedule only for GRINDER, HH:MM required, legacy profiles gain the section",()->{
             Set<String> servers=Set.of("Bokken");
             var p=profile("01");var dd=Data.section(p,"daily");check(!Data.bool(dd,"schedule")&&"".equals(dd.get("time"))&&((Number)dd.get("returnMap")).intValue()==-1,"default "+dd);

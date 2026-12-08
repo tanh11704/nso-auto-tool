@@ -310,3 +310,11 @@ Dùng chính auto nhiệm vụ có sẵn trong client PC, tức task `o` mà l�
   - Trong task auto (đánh quái, nhiệm vụ hằng ngày), `c.E()`/`c.a(...)` chọn skill hỗ trợ đã hồi chiêu xong để dùng.
   - Với Quạt buff, bộ lập lịch buff chạy khi không có task, nên client sẽ chen ngang. Vì vậy `apply()` luôn ghi `false` cho Quạt, còn kích hoạt Quạt có bật mục này thì bị từ chối (`SUPPORT_SKILL_GRINDER_ONLY`). Dashboard khoá mục này với Quạt (chỉ tắt được).
   - Đã kiểm trên `game.jar` thật: bật thì client tự dùng đúng 1 skill lên bản thân lúc rảnh; tắt, hoặc đang có task, thì không dùng. Sau khi gửi gói cast, client nạp khung hình animation (`aM.cd`). Fixture headless không có khung hình nên test chỉ chấp nhận đúng lỗi đó. Việc dùng skill trong task chưa quan sát trên server thật.
+
+## Màn hình game: kích thước và ẩn thông tin phụ (08/12/2026)
+
+- **Cài đặt → Màn hình** của từng ô: kích thước màn hình game (176×220 gốc, 240×320, 360×640, 480×640, 480×800, 640×360, 800×480, 1280×720) và “Ẩn thông tin phụ”. Áp dụng khi worker khởi động (bắt đầu/chạy lại ô); kích thước khác danh sách bị từ chối (`INVALID_SCREEN_SIZE`).
+- Kích thước: worker chạy MicroEmulator với `--resizableDevice W H`; client tự dàn giao diện theo kích thước canvas (`cj.T()/S()` = `getWidth/getHeight`, hệ số zoom 1), nên màn hình lớn hơn thấy nhiều map hơn. Không sửa jar.
+- Ẩn thông tin phụ: `LegacyGuardAgent` thay thân `bP.x(LaL;)V` (cột chữ bên trái: biểu tượng hiệu ứng, trạng thái auto, Quái/TA/TL, gợi ý nhiệm vụ, thông báo) bằng `return`, chỉ trong bộ nhớ, ghim theo tên + descriptor + non-static; không khớp thì worker dừng (exit 78). Snapshot báo `hudHidden`; ô bật tuỳ chọn mà game không có bản vá thì dừng với `HUD_PATCH_FAILED`.
+- Frame lớn: chỉ lệnh `frame` được nhận phản hồi tới 8 MiB (các lệnh khác vẫn giới hạn JSON 64 KiB).
+- **Đã kiểm:** `PacketMappingTests` vá `bP` thật và JVM xác minh được class; offline (sandbox chặn mạng) worker có agent chạy 800×480 và báo `hudHidden=true`. **Live 08/12/2026:** ô 01 chạy 800×480 + ẩn thông tin phụ, vào game, làm xong NV hằng ngày, về Núi Ontake khu 0 và đánh quái; frame 800×480 khoảng 90 KB.

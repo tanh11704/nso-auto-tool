@@ -18,9 +18,12 @@ public final class Profiles {
         "party":{"autoParty":false,"role":"REQUEST","leaderName":"","leaderSlot":"","members":[]},
         "buff":{"buff":true,"revive":true,"target":"BY_NAME","targetName":"","skills":"ALL_BUFF","farBuff":false,"farRevive":false,"mpReserve":30,"targetSlot":"","targetSlots":[],"returnAfterBuff":false,"anchorMode":"ZONE_POLE","followTarget":false,"followZoneCount":30,"followMap":-1},
         "points":{"autoPotential":false,"autoSkill":false},
-        "daily":{"schedule":false,"time":"","returnMap":-1}}
+        "daily":{"schedule":false,"time":"","returnMap":-1},
+        "display":{"screen":"176x220","hideHud":false}}
         """.formatted(id,id));
     }
+    /** Emulator screen sizes offered for the worker (portrait first, then landscape); 176x220 is the original device. */
+    public static final List<String> SCREENS=List.of("176x220","240x320","360x640","480x640","480x800","640x360","800x480","1280x720");
     private static void choice(Map<String,Object> m,String key,String... values) {
         if(!Arrays.asList(values).contains(Data.str(m,key))) throw new IllegalArgumentException("INVALID_OPTION: "+key);
     }
@@ -39,6 +42,7 @@ public final class Profiles {
         Data.section(p,"buff").putIfAbsent("followZoneCount",30);
         Data.section(p,"buff").putIfAbsent("followMap",-1);
         if(!p.containsKey("daily"))p.put("daily",new LinkedHashMap<>(Map.of("schedule",false,"time","","returnMap",-1)));
+        if(!p.containsKey("display"))p.put("display",new LinkedHashMap<>(Map.of("screen","176x220","hideHud",false)));
         rejectSecrets(p);
         // Reject unknown keys/types recursively: a misspelled setting must never be silently ignored.
         shape(p,defaults(id),"");
@@ -62,6 +66,7 @@ public final class Profiles {
         Data.integer(buff,"mpReserve",0,100);
         Data.integer(buff,"followZoneCount",1,128);
         Data.integer(buff,"followMap",-1,255);
+        if(!SCREENS.contains(Data.str(Data.section(p,"display"),"screen")))throw new IllegalArgumentException("INVALID_SCREEN_SIZE");
         var daily=Data.section(p,"daily");
         Data.integer(daily,"returnMap",-1,255);
         int dailyAt=DailyQuestController.minuteOfDay(Data.str(daily,"time"));

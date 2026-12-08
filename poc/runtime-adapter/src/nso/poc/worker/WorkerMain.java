@@ -142,7 +142,14 @@ public final class WorkerMain {
                 fail("MicroEmulator: " + text); // fail fast instead of waiting for the startup deadline
             }
         });
-        headlessArgs = new String[] {"--rms", rmsMode, game};
+        // Optional screen size (MicroEmulator's resizable device); the client lays out from the canvas size, so a
+        // larger screen shows more of the map. Absent = the default 176x220 device.
+        String screen = opt.getOrDefault("screen", System.getProperty("nso.worker.screen"));
+        if (screen == null || "176x220".equals(screen)) headlessArgs = new String[] {"--rms", rmsMode, game};
+        else {
+            int[] wh = screenSize(screen);
+            headlessArgs = new String[] {"--rms", rmsMode, "--resizableDevice", String.valueOf(wh[0]), String.valueOf(wh[1]), game};
+        }
         Thread boot = new Thread(() -> {
             try {
                 Headless.main(headlessArgs.clone());
@@ -738,6 +745,14 @@ public final class WorkerMain {
             String e = jar.getManifest().getMainAttributes().getValue("MIDlet-1");
             return e.substring(e.lastIndexOf(',') + 1).trim();
         }
+    }
+
+    /** "WxH", each side 176..1280 (the client's minimum layout is the 176x220 phone). */
+    public static int[] screenSize(String text) {
+        if (!text.matches("[0-9]{3,4}x[0-9]{3,4}")) throw new IllegalArgumentException("INVALID_SCREEN_SIZE");
+        int w = Integer.parseInt(text.substring(0, text.indexOf('x'))), h = Integer.parseInt(text.substring(text.indexOf('x') + 1));
+        if (w < 176 || h < 176 || w > 1280 || h > 1280) throw new IllegalArgumentException("INVALID_SCREEN_SIZE");
+        return new int[] {w, h};
     }
 
     static Map<String, String> parse(String[] args) {

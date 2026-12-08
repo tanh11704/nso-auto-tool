@@ -56,7 +56,25 @@ public final class PacketMappingTests {
         try {
             System.setOut(new PrintStream(OutputStream.nullOutputStream()));System.setErr(new PrintStream(OutputStream.nullOutputStream()));
             NetAudit.setSink(s->{});NetAudit.installGcf(false);NetAudit.installProxySelector();
-            Path game=Path.of(args[0]);Headless.main(new String[]{"--rms","memory",game.toString()});
+            Path game=Path.of(args[0]);
+            try(var jar=new java.util.jar.JarFile(game.toFile())) {
+                // "Ẩn thông tin phụ": the real bP has exactly one instance x(LaL;)V; it becomes a bare return, the class still
+                // parses (patching again finds the same single method) and a class without it is refused (fail closed).
+                byte[] hud=jar.getInputStream(jar.getEntry("bP.class")).readAllBytes(),patched=LegacyGuardAgent.hideHud(hud);
+                check(patched.length<hud.length&&LegacyGuardAgent.hideHud(patched).length==patched.length,"hud patch");
+                byte[] other=jar.getInputStream(jar.getEntry("bv.class")).readAllBytes();
+                try{LegacyGuardAgent.hideHud(other);throw new AssertionError("patched a class without the HUD method");}catch(java.io.IOException expected){check("HUD_MAPPING_MISMATCH".equals(expected.getMessage()),"hud mismatch "+expected.getMessage());}
+                // The patched class still defines and links in the JVM (the verifier accepts the new body).
+                var loader=new ClassLoader(new java.net.URLClassLoader(new java.net.URL[]{game.toUri().toURL()},null)){
+                    @Override protected Class<?> loadClass(String name,boolean resolve)throws ClassNotFoundException{
+                        if(name.equals("bP")){synchronized(getClassLoadingLock(name)){Class<?> c=findLoadedClass(name);if(c==null)c=defineClass(name,patched,0,patched.length);return c;}}
+                        return super.loadClass(name,resolve);}};
+                Class<?> bp=Class.forName("bP",false,loader);
+                check(bp.getDeclaredMethod("x",Class.forName("aL",false,loader)).getReturnType()==void.class,"patched bP");
+                java.lang.invoke.MethodHandles.privateLookupIn(bp,java.lang.invoke.MethodHandles.lookup()).ensureInitialized(bp);
+            }catch(ExceptionInInitializerError|NoClassDefFoundError initOnly){/* static init needs the running MIDlet; verification already passed */}
+            ok("hide HUD: bP.x(aL) patched to a bare return, verified by the JVM; a mismatching class is refused");
+            Headless.main(new String[]{"--rms","memory",game.toString()});
             long deadline=System.currentTimeMillis()+15000;
             while(MIDletBridge.getCurrentMIDlet()==null&&System.currentTimeMillis()<deadline)Thread.sleep(10);
             var midlet=MIDletBridge.getCurrentMIDlet();check(midlet!=null,"MIDlet startup");
