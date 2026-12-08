@@ -150,7 +150,7 @@ Cần spike sớm (P1): xác nhận socket của MicroEmu/GCF dùng `java.net.So
     "normal": true, "elite": true, "leader": true, "huntTatl": true,
     "followParty": true, "dodgePk": false, "usePill": false,
     "useClone": false, "autoHsl": false,
-    "attackRange": 200                                       // legacy: KC Đánh
+    "attackRange": 0                                         // legacy: KC Đánh; 0 = toàn map
   },
   "loot":   { "range": 150, "filter": ["…"] },               // legacy: KC Nhặt, Item Nhặt
   "party":  { "autoParty": true, "role": "REQUEST",           // legacy: Auto nhóm — INVITE (Mời) | REQUEST (Xin)

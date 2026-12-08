@@ -141,7 +141,7 @@ function featureFields(){const f=$('featureFields');f.replaceChildren();const ch
   check(heal,'Tự ăn thức ăn','support.autoFood.enabled');const food=current.support.autoFood.foodLevel,levels=FOOD_LEVELS.map(l=>[l,foodLabel(current.account.server,l)]);wantGameData(current.account.server,false);if(!FOOD_LEVELS.includes(food))levels.push([food,'Cấp '+food+' · không có trong game, hãy chọn lại']);field(heal,'Cấp thức ăn','support.autoFood.foodLevel','number',levels);
   const auto=grid(section(f,'Tự động','Mục gắn nhãn “chưa hỗ trợ” chưa áp dụng vào game thật, chỉ tắt được.'),'checks');
   for(const [label,key] of [['Tự kết nối lại','autoReconnect'],['Dùng skill hỗ trợ','useSupportSkill'],['Tự mua thức ăn','autoBuyFood'],['Tránh PK ở cửa map','antiPkAtMapEntry'],['Đổi map khi hết boss · P7','changeMapWhenNoBoss'],['Remap · P7','remap'],['Tự sát hết MP · P7','suicideWhenOutOfMp']])check(auto,label,'support.'+key);
-  number(grid(section(f,'Chiến đấu')),'Khoảng cách đánh','combat.attackRange');
+  number(grid(section(f,'Chiến đấu','Khoảng cách đánh tính từ chỗ bắt đầu up; 0 = đánh toàn map.')),'Khoảng cách đánh (0 = toàn map)','combat.attackRange');
  }
  else if(tab==='Nhóm / Buff'){
   const party=section(f,'Auto nhóm');check(grid(party,'checks'),'Tự lập / xin nhóm','party.autoParty');

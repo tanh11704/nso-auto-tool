@@ -13,7 +13,7 @@ public final class Profiles {
         "account":{"server":"Bokken","username":"","characterName":"","passwordRef":"keychain:nso/slot-%s"},
         "network":{"group":"shared"},
         "support":{"autoHp":{"enabled":true,"belowPercent":50},"autoMp":{"enabled":true,"belowPercent":20},"autoFood":{"enabled":false,"foodLevel":50},"useSupportSkill":false,"autoReconnect":true,"changeMapWhenNoBoss":false,"remap":false,"suicideWhenOutOfMp":false,"autoBuyFood":false,"antiPkAtMapEntry":false},
-        "combat":{"normal":true,"elite":true,"leader":true,"huntTatl":false,"followParty":false,"dodgePk":false,"usePill":false,"useClone":false,"autoHsl":false,"attackRange":200},
+        "combat":{"normal":true,"elite":true,"leader":true,"huntTatl":false,"followParty":false,"dodgePk":false,"usePill":false,"useClone":false,"autoHsl":false,"attackRange":0},
         "loot":{"range":150,"filter":[]},
         "party":{"autoParty":false,"role":"REQUEST","leaderName":"","leaderSlot":"","members":[]},
         "buff":{"buff":true,"revive":true,"target":"BY_NAME","targetName":"","skills":"ALL_BUFF","farBuff":false,"farRevive":false,"mpReserve":30,"targetSlot":"","targetSlots":[],"returnAfterBuff":false,"anchorMode":"ZONE_POLE","followTarget":false,"followZoneCount":30,"followMap":-1},

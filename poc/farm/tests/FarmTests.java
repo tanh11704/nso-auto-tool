@@ -629,6 +629,19 @@ public final class FarmTests {
                 m.stop("01");
             }
         });
+        test("a rejected login is retried after at least 30 s, not stopped",()->{
+            AtomicLong clock=new AtomicLong(1_000_000);AtomicInteger spawns=new AtomicInteger();
+            try(var m=new SlotManager(Files.createTempDirectory("nso-rejected"),id->new Stub(spawns) {
+                public void start(){
+                    spawns.incrementAndGet();throw new IllegalStateException("LOGIN_REJECTED");
+                }
+            },new Secrets.Memory(),true,clock::get)) {
+                m.save("01",profile("01"));m.start("01");m.tick();var row=first(m);
+                check("RECONNECTING".equals(row.get("state"))&&"LOGIN_REJECTED".equals(row.get("error"))&&Boolean.TRUE.equals(row.get("desired")),"rejected login was terminal: "+row);
+                clock.addAndGet(29_000);m.tick();check(spawns.get()==1,"retried before 30 s");
+                clock.addAndGet(1_000);m.tick();check(spawns.get()==2,"not retried after 30 s");
+            }
+        });
         System.out.println("TOTAL pass="+pass+" fail="+fail);
         System.exit(fail==0?0:1);
     }
