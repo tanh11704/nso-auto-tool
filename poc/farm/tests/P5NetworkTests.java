@@ -19,6 +19,7 @@ public final class P5NetworkTests {
     static Map<String,Object> profile(){var p=Profiles.defaults("01");Data.section(p,"account").put("username","fixture");Data.section(p,"account").put("server","Bisento");return p;}
     public static void main(String[] args)throws Exception {
         if(args.length>0&&args[0].equals("child")){child(Path.of(args[1]),Integer.parseInt(args[2]),Path.of(args[3]));return;}
+        if(args.length>0&&args[0].equals("proxy-child")){proxyChild(Path.of(args[1]),Path.of(args[2]));return;}
         var p=profile();var endpoint=Map.<String,Object>of("name","Bisento","host","27.0.12.11","port",14444,"index",0);
         var prepared=P5Policy.prepare("01",p,endpoint);denied(prepared::requireApproved);ok("prepared policy cannot enable network without approval");
         var approved=prepared.approveNow();approved.checkProfile(p);var changed=Data.copy(p);Data.section(changed,"account").put("username","different");approved.checkProfile(changed);
@@ -98,7 +99,109 @@ public final class P5NetworkTests {
             check(P5Policy.read(policy).data().equals(local.data()),"policy was mutated");
             ok("worker and relay do not renew the approved window");
         }
+        proxy(root,p);
         System.out.println("TOTAL parent pass="+pass+" fail=0");
+    }
+    /** Loopback SOCKS5 server: username/password auth, CONNECT ATYP DOMAIN only, maps the fixture name to the echo port. */
+    static final class FakeSocks implements AutoCloseable {
+        final ServerSocket server;final List<String> requested=Collections.synchronizedList(new ArrayList<>());final AtomicInteger tunnels=new AtomicInteger();
+        final String password;final int echoPort;final String fixtureHost;
+        FakeSocks(String password,String fixtureHost,int echoPort)throws IOException {
+            this.password=password;this.fixtureHost=fixtureHost;this.echoPort=echoPort;
+            server=new ServerSocket(0,8,InetAddress.getByAddress(new byte[]{127,0,0,1}));
+            Thread t=new Thread(()->{while(!server.isClosed())try{Socket s=server.accept();Thread c=new Thread(()->serve(s));c.setDaemon(true);c.start();}catch(IOException stopped){return;}});t.setDaemon(true);t.start();
+        }
+        int port(){return server.getLocalPort();}
+        void serve(Socket client) {
+            try(client) {
+                var in=new DataInputStream(client.getInputStream());var out=client.getOutputStream();
+                if(in.readUnsignedByte()!=5)return;int n=in.readUnsignedByte();byte[] methods=in.readNBytes(n);
+                boolean offered=false;for(byte m:methods)offered|=m==2;if(!offered){out.write(new byte[]{5,(byte)0xFF});return;}
+                out.write(new byte[]{5,2});in.readUnsignedByte();String user=new String(in.readNBytes(in.readUnsignedByte())),pass=new String(in.readNBytes(in.readUnsignedByte()));
+                if(!user.equals("fixture-user")||!pass.equals(password)){out.write(new byte[]{1,1});return;}
+                out.write(new byte[]{1,0});
+                byte[] head=in.readNBytes(4);if(head[0]!=5||head[1]!=1||head[3]!=3){out.write(new byte[]{5,8,0,1,0,0,0,0,0,0});return;}
+                String host=new String(in.readNBytes(in.readUnsignedByte()));int port=in.readUnsignedShort();requested.add(host+":"+port);
+                if(!host.equals(fixtureHost)){out.write(new byte[]{5,4,0,1,0,0,0,0,0,0});return;}
+                try(Socket upstream=new Socket(InetAddress.getByAddress(new byte[]{127,0,0,1}),echoPort)) {
+                    tunnels.incrementAndGet();out.write(new byte[]{5,0,0,1,127,0,0,1,0,0});out.flush();
+                    Thread back=new Thread(()->{try{upstream.getInputStream().transferTo(out);}catch(IOException ignored){}});back.setDaemon(true);back.start();
+                    in.transferTo(upstream.getOutputStream());
+                }
+            }catch(IOException ignored){}
+        }
+        public void close()throws IOException{server.close();}
+    }
+    static void proxy(Path root,Map<String,Object> base)throws Exception {
+        String fixtureHost="game.fixture.invalid";
+        var secrets=new Secrets.Memory();secrets.put("proxy-fixture","proxy-pass".toCharArray());
+        var profile=Data.copy(base);Data.section(profile,"network").put("group","proxy-fixture");
+        try(ServerSocket echo=new ServerSocket(0,16,InetAddress.getByAddress(new byte[]{127,0,0,1}))) {
+            AtomicInteger accepted=new AtomicInteger();
+            Thread accept=new Thread(()->{while(!echo.isClosed())try{Socket s=echo.accept();accepted.incrementAndGet();Thread peer=new Thread(()->{try(s){int b;while((b=s.getInputStream().read())>=0){s.getOutputStream().write(b);s.getOutputStream().flush();}}catch(IOException ignored){}});peer.setDaemon(true);peer.start();}catch(IOException stopped){break;}});accept.setDaemon(true);accept.start();
+            var server=Map.<String,Object>of("name","Bisento","host",fixtureHost,"port",echo.getLocalPort(),"index",0);
+            FakeSocks socks=new FakeSocks("proxy-pass",fixtureHost,echo.getLocalPort());
+            var policy=P5Policy.liveProxy("01",profile,server,"proxy-fixture",Map.of("port",socks.port(),"username","fixture-user"),"127.0.0.1");
+            check(!policy.data().containsKey("ip")&&!Json.write(policy.data()).contains("proxy-pass"),"proxy policy holds direct IP or password");
+            Path file=root.resolve("proxy-policy.json"),sandbox=root.resolve("proxy-network.sb");policy.save(file);Data.save(sandbox,policy.osSandbox());
+            try(var relay=new GameEgressRelay(P5Policy.read(file),root.resolve("proxy-egress.sock"),secrets)) {
+                relay.start();
+                String cp=System.getProperty("java.class.path");
+                Process child=new ProcessBuilder("/usr/bin/sandbox-exec","-f",sandbox.toString(),Path.of(System.getProperty("java.home"),"bin/java").toString(),"-cp",cp,P5NetworkTests.class.getName(),"proxy-child",file.toString(),relay.socket().toString()).redirectErrorStream(true).redirectOutput(root.resolve("proxy-child.log").toFile()).start();
+                if(!child.waitFor(15,java.util.concurrent.TimeUnit.SECONDS)){child.destroyForcibly();throw new AssertionError("proxy child timeout");}
+                System.out.print(Files.readString(root.resolve("proxy-child.log")));check(child.exitValue()==0,"sandboxed proxy child failed");
+                check(socks.tunnels.get()>=1&&accepted.get()==socks.tunnels.get(),"game server saw a connection not tunnelled by the proxy: accepted="+accepted.get()+" tunnels="+socks.tunnels.get());
+                check(socks.requested.stream().allMatch(r->r.equals(fixtureHost+":"+echo.getLocalPort())),"proxy got a resolved/other target "+socks.requested);
+                check(relay.failure()==null,"healthy relay latched a failure");
+                ok("sandboxed GCF reaches the game only via SOCKS5; target is sent as a name and resolved on the proxy side");
+                int before=accepted.get();socks.close();
+                try(SocketChannel client=SocketChannel.open(StandardProtocolFamily.UNIX)) {
+                    client.connect(UnixDomainSocketAddress.of(relay.socket()));ChannelStreams.output(client).write(1);
+                    check(ChannelStreams.input(client).read()==-1,"relay kept a connection with a dead proxy");
+                }
+                for(int i=0;i<50&&relay.failure()==null;i++)Thread.sleep(20);
+                check("PROXY_DOWN".equals(relay.failure()),"dead proxy not latched as PROXY_DOWN: "+relay.failure());
+                check(!Files.exists(relay.socket()),"relay keeps listening after the proxy died");
+                denied(()->{try(SocketChannel again=SocketChannel.open(StandardProtocolFamily.UNIX)){again.connect(UnixDomainSocketAddress.of(relay.socket()));}});
+                check(accepted.get()==before,"game server received a direct connection after the proxy died");
+                ok("dead proxy latches PROXY_DOWN, closes the relay for good and never falls back to a direct connection");
+            }
+            try(FakeSocks wrong=new FakeSocks("other-pass",fixtureHost,echo.getLocalPort());
+                var relay=new GameEgressRelay(P5Policy.liveProxy("01",profile,server,"proxy-fixture",Map.of("port",wrong.port(),"username","fixture-user"),"127.0.0.1"),root.resolve("proxy-auth.sock"),secrets)) {
+                relay.start();int before=accepted.get();
+                try(SocketChannel client=SocketChannel.open(StandardProtocolFamily.UNIX)) {
+                    client.connect(UnixDomainSocketAddress.of(relay.socket()));ChannelStreams.output(client).write(1);check(ChannelStreams.input(client).read()==-1,"relay tunnelled with rejected credentials");
+                }
+                for(int i=0;i<50&&relay.failure()==null;i++)Thread.sleep(20);
+                check("PROXY_AUTH_FAILED".equals(relay.failure())&&accepted.get()==before&&wrong.tunnels.get()==0,"auth failure not latched: "+relay.failure());
+                ok("rejected proxy credentials latch PROXY_AUTH_FAILED with zero game connections");
+            }
+            var noSecret=new Secrets.Memory();
+            try(var relay=new GameEgressRelay(policy,root.resolve("proxy-nosecret.sock"),noSecret)) {
+                relay.start();
+                try(SocketChannel client=SocketChannel.open(StandardProtocolFamily.UNIX)) {
+                    client.connect(UnixDomainSocketAddress.of(relay.socket()));check(ChannelStreams.input(client).read()==-1,"relay connected without a proxy password");
+                }
+                for(int i=0;i<50&&relay.failure()==null;i++)Thread.sleep(20);
+                check("PROXY_CREDENTIALS_REQUIRED".equals(relay.failure()),"missing proxy password not latched: "+relay.failure());
+            }
+            denied(()->new GameEgressRelay(policy,root.resolve("proxy-null.sock"),null));
+            ok("missing proxy password is refused; relay is never built without a credential source");
+        }
+    }
+    static void proxyChild(Path file,Path relaySocket)throws Exception {
+        P5Policy policy=P5Policy.read(file);NetAudit.setSink(s->{});NetAudit.enableDirect(policy,relaySocket);NetAudit.installGcf(true);NetAudit.installProxySelector();
+        SocketConnection c=(SocketConnection)Connector.open("socket://"+policy.host()+":"+policy.port());
+        try {
+            c.openOutputStream().write(7);check(c.openInputStream().read()==7,"proxy tunnel data");
+            check(c.getAddress().equals(policy.host()),"game sees a resolved address");
+        }finally{c.close();}
+        ok("child: GCF game URI by host name goes to the relay with no DNS in the worker");
+        denied(()->InetAddress.getByName(policy.host()));
+        int proxyPort=Data.integer(policy.proxy(),"port",1,65535);
+        denied(()->{try(SocketChannel raw=SocketChannel.open()){raw.connect(new InetSocketAddress(InetAddress.getByAddress(new byte[]{127,0,0,1}),proxyPort));}});
+        ok("child: OS sandbox denies DNS and direct TCP to the proxy itself");
+        System.out.println("TOTAL proxy-child pass="+pass+" fail=0");
     }
     static void child(Path file,int forbiddenPort,Path relaySocket)throws Exception {
         P5Policy policy=P5Policy.read(file);NetAudit.setSink(s->{});NetAudit.enableDirect(policy,relaySocket);NetAudit.installGcf(true);NetAudit.installProxySelector();

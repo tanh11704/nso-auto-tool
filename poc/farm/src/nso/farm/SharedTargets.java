@@ -39,6 +39,8 @@ public final class SharedTargets {
         for(String key:List.of("map","zone","selfX","selfY","characterId","hp","maxHp"))if(!(snap.get(key) instanceof Number))return hint;
         hint.put("available",true);hint.put("reason","SHARED_TARGET_READY");hint.put("name",actual);hint.put("server",server);hint.put("observedAt",peer.observedAt);
         for(String key:List.of("map","zone","selfX","selfY","characterId","hp","maxHp"))hint.put(key,snap.get(key));
+        // The target's own server effects (read by its worker), so the Fan can schedule from what the target really has.
+        if(snap.get("effects") instanceof List<?>){hint.put("effects",BuffEffects.validate(snap.get("effects")));hint.put("effectsObservedAt",peer.observedAt);}
         return hint;
     }
 }

@@ -1,0 +1,5 @@
+game.jar aaf40eba6793… pinned: True
+PASS 283 references (144 distinct members) match the pinned binary by descriptor
+PASS loader bH.c(DataInputStream) read order pinned (GameCatalog)
+PASS loader bH.a(DataInputStream) read order pinned (GameCatalog)
+TOTAL checked=283 mismatch=0 unchecked=0

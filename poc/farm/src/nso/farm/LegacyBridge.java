@@ -133,6 +133,7 @@ public final class LegacyBridge {
         if(inGame){
             for(var e:Map.of("hp","cz","maxHp","cB","mp","cx","maxMp","cy","level","cw","yen","de").entrySet())m.put(e.getKey(),get("aM",e.getValue(),int.class,ch));
             m.put("exp",get("aM","ar",long.class,ch));
+            m.put("effects",port.effects(ch));
         }
         m.put("loginPhase",login.phase().name());
         if(!login.error().isEmpty())m.put("fatalError",login.error());
@@ -192,8 +193,13 @@ public final class LegacyBridge {
         return coordination(target,home,List.of());
     }
     public Map<String,Object> coordination(Map<String,Object> target,Map<String,Object> home,List<?> targets)throws Exception {
+        return coordination(target,home,targets,Map.of());
+    }
+    /** buffEffects: skill template id → effect template id, learned earlier and persisted by the daemon for this server. */
+    public Map<String,Object> coordination(Map<String,Object> target,Map<String,Object> home,List<?> targets,Map<?,?> buffEffects)throws Exception {
         requireGameplay();
         if(profile==null||!"BUFFER".equals(profile.get("role")))throw new IllegalStateException("BUFFER_ROLE_REQUIRED");
+        port.buffEffects(buffEffects);
         port.coordination(profile,target,home,targets);return Map.of("updated",true);
     }
     public Map<String,Object> activate(Map<String,Object> p,boolean buffActive)throws Exception {

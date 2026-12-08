@@ -1,0 +1,5 @@
+soak minutes=45 workers=2 calls=3072 errors=0 warmupSeconds=300
+PASS slot 1 rssMB 47->28 slopeMBperHour -13.8 threads 31..32 fds 368..368 samples 80
+PASS slot 2 rssMB 49->31 slopeMBperHour -14.8 threads 31..31 fds 368..368 samples 80
+VERDICT PASS (offline worker only; in-game/network soak is P6)
+metrics: /private/tmp/nso-poc/soak-dGVjWK/metrics

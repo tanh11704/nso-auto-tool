@@ -13,7 +13,7 @@ public final class SlotManager implements AutoCloseable {
     }
     public interface StartPolicy { void check(Map<String,Object> profile)throws Exception; }
     private final StartPolicy startPolicy;
-    private static final Set<String> TERMINAL=Set.of("BAD_PASSWORD","ACCOUNT_LOCKED","MAINTENANCE","PROXY_DOWN","ARTIFACT_PIN_MISMATCH","NETWORK_GATE_P5","CHARACTER_SELECTION_REQUIRED","CHARACTER_NOT_FOUND","NO_CHARACTER","LOGIN_REJECTED","MANUAL_VERIFICATION_REQUIRED","FAN_CLASS_REQUIRED","SKILL_NOT_LEARNED","RECONFIGURE_REQUIRED","CREDENTIALS_REQUIRED","PINNED_SERVER_CHANGED","LEGACY_FETCH_GUARD_REQUIRED","UNSUPPORTED_SETTING","UNSUPPORTED_COMBAT_SETTING","UNSUPPORTED_FOOD_SETTING","UNSUPPORTED_LOOT_FILTER","UNSUPPORTED_FAR_BUFF","UNSUPPORTED_MOB_FILTER","UNSUPPORTED_POINTS_SETTING","LEGACY_RECOVERY_CANNOT_BE_DISABLED","P5_WINDOW_EXPIRED","P5_PROFILE_CHANGED","P5_SINGLE_SLOT_ONLY","P5_DIRECT_ONLY","SECONDARY_ACCOUNT_CONFIRMATION_REQUIRED","SERVER_OWNERSHIP_UNVERIFIED");
+    private static final Set<String> TERMINAL=Set.of("BAD_PASSWORD","ACCOUNT_LOCKED","MAINTENANCE","PROXY_DOWN","PROXY_AUTH_FAILED","PROXY_CREDENTIALS_REQUIRED","PROXY_DNS_FAILED","PROXY_NOT_FOUND","ARTIFACT_PIN_MISMATCH","NETWORK_GATE_P5","CHARACTER_SELECTION_REQUIRED","CHARACTER_NOT_FOUND","NO_CHARACTER","LOGIN_REJECTED","MANUAL_VERIFICATION_REQUIRED","FAN_CLASS_REQUIRED","SKILL_NOT_LEARNED","RECONFIGURE_REQUIRED","CREDENTIALS_REQUIRED","PINNED_SERVER_CHANGED","LEGACY_FETCH_GUARD_REQUIRED","UNSUPPORTED_SETTING","UNSUPPORTED_COMBAT_SETTING","UNSUPPORTED_FOOD_SETTING","UNSUPPORTED_LOOT_FILTER","UNSUPPORTED_FAR_BUFF","UNSUPPORTED_MOB_FILTER","UNSUPPORTED_POINTS_SETTING","LEGACY_RECOVERY_CANNOT_BE_DISABLED","P5_WINDOW_EXPIRED","P5_PROFILE_CHANGED","P5_SINGLE_SLOT_ONLY","P5_DIRECT_ONLY","SECONDARY_ACCOUNT_CONFIRMATION_REQUIRED","SERVER_OWNERSHIP_UNVERIFIED");
     public static final class Slot {
         final String id;
         Map<String,Object> profile,snapshot=Map.of();
@@ -23,7 +23,10 @@ public final class SlotManager implements AutoCloseable {
         long loginDeadline,observedAt;
         Map<String,Object> homeAnchor=Map.of();
         int retries;
-        long nextRetry,started;
+        long nextRetry,started,catalogRetryAt,connectedSince;
+        boolean catalogDone,wasRunning;
+        int reconnects;
+        final FarmRates rates=new FarmRates();
         String reason="",error="";
         Boolean lastBuff;
         Slot(String id,Map<String,Object> p){
@@ -95,7 +98,19 @@ public final class SlotManager implements AutoCloseable {
             }
         }
         for(Slot s:slots.values())s.profile=Profiles.validate(s.id,s.profile,profiles(),proxies,serverNames);
+        // Shown, never acted on: a daemon restart does not start any slot by itself.
+        Path running=root.resolve("running.json");
+        if(Files.exists(running))try {
+            for(Object id:(List<?>)Data.parse(Files.readString(running)))if(id instanceof String sid&&slots.containsKey(sid))slots.get(sid).wasRunning=true;
+        }catch(RuntimeException|java.io.IOException corrupt){/* advisory only */}
     }
+    /** Slots that should run, persisted so the UI can offer to resume them after a daemon restart. */
+    private void saveRunning() {
+        try{Data.save(root.resolve("running.json"),Json.write(slots.values().stream().filter(s->s.desired||s.wasRunning).map(s->s.id).toList()));}
+        catch(java.io.IOException ignored){/* advisory only */}
+    }
+    /** Slots that were running when the daemon last stopped and have not been started or stopped since. */
+    public synchronized List<String> resumable(){return slots.values().stream().filter(s->s.wasRunning&&!s.desired).map(s->s.id).toList();}
     public synchronized List<?> servers(){
         return servers;
     }
@@ -160,13 +175,23 @@ public final class SlotManager implements AutoCloseable {
         s.lastBuff=null;
         s.homeAnchor=Map.of();
         s.started=clock.getAsLong();
+        s.catalogDone=false;
+        s.catalogRetryAt=0;
+        s.wasRunning=false;
+        s.reconnects=0;
+        s.connectedSince=0;
+        s.rates.reset();
         s.state=State.STARTING;
+        saveRunning();
     }
     public synchronized void stop(String id)throws Exception {
         Slot s=required(id);
         // A repeated stop is a no-op and keeps an ERROR state visible instead of resetting it to CONFIGURED.
-        if(!s.desired&&s.worker==null)return;
+        boolean offered=s.wasRunning;
+        s.wasRunning=false;
+        if(!s.desired&&s.worker==null){if(offered&&!closed)saveRunning();return;}
         s.desired=false;
+        if(!closed)saveRunning();
         s.appControl=false;
         s.state=State.STOPPING;
         if(s.worker!=null){
@@ -231,6 +256,9 @@ public final class SlotManager implements AutoCloseable {
             s.applied=false;
             s.lastBuff=null;
         }
+        // A proxy failure is terminal: never let the game reconnect, and never retry the slot through another route.
+        String egress=s.worker.networkFailure();
+        if(egress!=null){fail(s,TERMINAL.contains(egress)?egress:"PROXY_DOWN");return;}
         if(!s.worker.alive())throw new IllegalStateException("WORKER_EXITED");
         boolean coordinated=!s.appControl&&"BUFFER".equals(s.profile.get("role"))&&s.applied;
         if(coordinated)coordinate(s);
@@ -238,6 +266,7 @@ public final class SlotManager implements AutoCloseable {
         s.snapshot=Data.map(ProcessWorker.result(s.worker.snapshot()));
         s.observedAt=clock.getAsLong();
         if(s.snapshot.get("homeAnchor") instanceof Map<?,?> anchor&&!anchor.isEmpty())s.homeAnchor=Data.copy(Data.map(anchor));
+        learnBuffEffects(s);
         if(s.snapshot.get("fatalError") instanceof String fatal&&TERMINAL.contains(fatal)){
             fail(s,fatal);
             return;
@@ -249,9 +278,12 @@ public final class SlotManager implements AutoCloseable {
             }
             throw new IllegalStateException(!fake&&!s.loginFinished?"LOGIN_TIMEOUT":"DISCONNECTED");
         }
+        if(!s.loginFinished)s.connectedSince=clock.getAsLong();
         s.loginFinished=true;
         s.state=State.IN_GAME;
         s.error="";
+        s.rates.add(clock.getAsLong(),s.snapshot);
+        importCatalog(s);
         if(s.appControl) {
             // A replacement worker remains in app control after login; never reactivate farm/buff behind the UI.
             if(!s.applied){s.worker.request(Map.of("cmd","appControl","enabled",true));s.applied=true;}
@@ -274,6 +306,25 @@ public final class SlotManager implements AutoCloseable {
         if(!coordinated&&"BUFFER".equals(s.profile.get("role")))coordinate(s);
         s.state=State.RUNNING;
     }
+    /**
+     * Once per run, after login, copy the server's map/item names from the client's own RMS caches into
+     * catalog/SERVER.json. Best effort: a missing or half-written cache is retried later and never affects the slot.
+     */
+    private void importCatalog(Slot s) {
+        if(s.catalogDone||s.worker==null||clock.getAsLong()<s.catalogRetryAt)return;
+        java.nio.file.Path suite=s.worker.rmsSuite();
+        if(suite==null){s.catalogDone=true;return;}
+        try {
+            var catalog=GameCatalog.fromRms(suite,Data.str(Data.section(s.profile,"account"),"server"));
+            GameCatalog.save(root,catalog);
+            s.catalogDone=true;
+        }catch(Exception notYet){s.catalogRetryAt=clock.getAsLong()+30_000;}
+    }
+    /** Map/item names for a server, as JSON text; CATALOG_NOT_AVAILABLE until a slot of that server has logged in once. */
+    public String catalog(String server)throws Exception {
+        if(!serverNames.contains(server))throw new IllegalArgumentException("SERVER_NOT_IN_CATALOG");
+        return GameCatalog.load(root,server);
+    }
     private void coordinate(Slot s)throws Exception {
         Map<String,SharedTargets.Peer> peers=new TreeMap<>();
         for(Slot peer:slots.values())peers.put(peer.id,new SharedTargets.Peer(peer.profile,peer.snapshot,peer.observedAt,peer.desired&&peer.worker!=null&&peer.worker.alive()));
@@ -287,7 +338,30 @@ public final class SlotManager implements AutoCloseable {
         }else {String source=Data.str(hint,"sourceSlot");routeKeys.remove(source);routeSince.remove(source);}
         // Keep the legacy single-target command shape for older worker fixtures.
         var hint=hints.isEmpty()?Map.<String,Object>of("managed",true,"available",false,"reason","WAITING_SHARED_TARGET"):hints.get(0);
-        s.worker.request(Map.of("cmd","coordination","target",hint,"targets",hints,"home",s.homeAnchor));
+        s.worker.request(Map.of("cmd","coordination","target",hint,"targets",hints,"home",s.homeAnchor,"buffEffects",buffEffects(Data.str(Data.section(s.profile,"account"),"server"))));
+    }
+    private final Map<String,Map<String,Object>> buffEffects=new HashMap<>();
+    /** Learned skill → effect bindings per server, persisted next to the catalog so restarts need not re-learn them. */
+    private Map<String,Object> buffEffects(String server) {
+        return buffEffects.computeIfAbsent(server,k->{
+            try {
+                java.nio.file.Path f=root.resolve("catalog").resolve(k.replace(' ','_')+"-buff-effects.json");
+                if(java.nio.file.Files.exists(f)){var m=Data.object(java.nio.file.Files.readString(f));if(k.equals(m.get("server")))return new TreeMap<>(Data.section(m,"bindings"));}
+            }catch(Exception corrupt){/* re-learned */}
+            return new TreeMap<>();
+        });
+    }
+    private void learnBuffEffects(Slot s) {
+        if(!(s.snapshot.get("buffEffectBindings") instanceof Map<?,?> learned)||learned.isEmpty())return;
+        String server=Data.str(Data.section(s.profile,"account"),"server");
+        var known=buffEffects(server);boolean changed=false;
+        for(var e:learned.entrySet()) {
+            String skill=String.valueOf(e.getKey());
+            if(!skill.matches("[0-9]{1,5}")||!(e.getValue() instanceof Number template)||template.longValue()<0||template.longValue()>255)continue;
+            if(!known.containsKey(skill)){known.put(skill,template.longValue());changed=true;}
+        }
+        if(changed)try{GameCatalog.file(root,server);Data.save(root.resolve("catalog").resolve(server.replace(' ','_')+"-buff-effects.json"),Json.write(Map.of("schemaVersion",1,"server",server,"bindings",known)));}
+        catch(Exception ignored){/* kept in memory */}
     }
     private Map<String,Object> effectiveProfile(Slot s) {
         Map<String,Object> profile=Data.copy(s.profile),party=Data.section(profile,"party");
@@ -316,14 +390,18 @@ public final class SlotManager implements AutoCloseable {
         s.snapshot=Map.of();
         s.applied=false;
         s.lastBuff=null;
+        s.connectedSince=0;
+        s.rates.add(clock.getAsLong(),Map.of());
         s.error=error;
         if(TERMINAL.contains(error)||!Data.bool(Data.section(s.profile,"support"),"autoReconnect")||s.retries>=5){
             s.appControl=false;
             s.desired=false;
             s.state=State.ERROR;
+            saveRunning();
             return;
         }
         s.nextRetry=clock.getAsLong()+Math.min(60_000,1000L<<++s.retries);
+        s.reconnects++;
         s.state=State.RECONNECTING;
     }
     private static String safeError(Exception e){
@@ -345,6 +423,10 @@ public final class SlotManager implements AutoCloseable {
             row.put("error",s.error);
             row.put("retries",s.retries);
             row.put("uptimeSeconds",s.desired?(clock.getAsLong()-s.started)/1000:0);
+            row.put("connectedSeconds",s.desired&&s.connectedSince>0?(clock.getAsLong()-s.connectedSince)/1000:0);
+            row.put("reconnects",s.reconnects);
+            row.put("rates",s.rates.summary(clock.getAsLong()));
+            row.put("resumable",s.wasRunning&&!s.desired);
             row.put("snapshot",s.snapshot);
             out.add(row);
         }
@@ -398,6 +480,22 @@ public final class SlotManager implements AutoCloseable {
         result.put("blocking",blocking);result.put("firstRun",Map.of("maxSlots",1,"operatorSupervised",true,"durationMinutes",60));
         result.put("review",List.of("Confirm exact server/host/port and a secondary test account","Install and locally validate OS + GCF allowlist before any live connection","Compare login, selected character, skill list and actual effects; keep audit and stop control"));
         Path file=root.resolve("p5-review/slot-"+id+".json");result.put("reviewFile",file.toString());Data.save(file,Json.write(result));return result;
+    }
+    /** One row per running worker for the soak recorder; process metrics are read outside this lock. */
+    public synchronized List<Map<String,Object>> metricsTargets(){
+        List<Map<String,Object>> out=new ArrayList<>();
+        long now=clock.getAsLong();
+        for(Slot s:slots.values())if(s.desired) {
+            Map<String,Object> row=new LinkedHashMap<>();
+            row.put("slot",s.id);row.put("state",s.state.name());row.put("role",s.profile.get("role"));
+            row.put("server",Data.section(s.profile,"account").get("server"));row.put("pid",s.worker==null?-1L:s.worker.pid());
+            row.put("uptimeSeconds",(now-s.started)/1000);row.put("connectedSeconds",s.connectedSince>0?(now-s.connectedSince)/1000:0);
+            row.put("reconnects",s.reconnects);row.put("retries",s.retries);row.put("error",s.error);
+            for(String k:List.of("inGame","level","exp","yen","map","zone","hp","mp","effects","buffTiming","buffCastsSent"))if(s.snapshot.containsKey(k))row.put(k,s.snapshot.get(k));
+            row.put("rates",s.rates.summary(now));
+            out.add(row);
+        }
+        return out;
     }
     public synchronized Object skills(String id){
         return required(id).snapshot.getOrDefault("skills",List.of());

@@ -1,4 +1,4 @@
-build OK: /private/tmp/nso-poc/build-follow-wkJET9/nso-poc.jar /private/tmp/nso-poc/build-follow-wkJET9/fake-midlet.jar
+build OK: /private/tmp/nso-poc/build-follow-GEWnrg/nso-poc.jar /private/tmp/nso-poc/build-follow-GEWnrg/fake-midlet.jar
 PASS visible target already in skill range causes no movement
 PASS approach uses bounded 300px steps and 1.5s throttle
 PASS lost target waits for visibility, searches sequentially and waits for zone ack
@@ -46,10 +46,20 @@ PASS real-adapter lifecycle waits for login and sends credentials once, terminal
 PASS P5 review is private, exact, redacted and never starts or enables a worker
 PASS SOCKS remote DNS and auth via local fake proxy, no direct fallback
 PASS P5 profile edits and repeated preflight preserve the approved window without spawning
-TOTAL pass=21 fail=0
+PASS dashboard setting locks name real profile paths and match activation validation
+PASS live mode pins each slot's catalog server without approval, window or slot scope, and never spawns on start
+PASS live proxy slot pins a SOCKS5 policy: only the proxy host is resolved, game host stays a name, no IP or password
+PASS latched proxy failure stops the slot as terminal PROXY_DOWN: no reconnect, no retry
+PASS game catalog parses the client's own map/item caches strictly and is served per server
+PASS farm rates: same-level EXP gains, net yen, no bridging across gaps or level changes, 2-minute minimum
+PASS daemon restart shows previously running slots as resumable and never starts them by itself
+PASS soak recorder appends private JSON lines per slot with process metrics and no credentials, and rotates
+PASS daemon persists learned skill-to-effect bindings per server and sends them to every Fan coordination
+TOTAL pass=30 fail=0
 PASS bv.s patched in memory before HTTP/DNS, original JAR unchanged
 PASS login/select/buff/revive/activate descriptors resolve against real PC classes
 PASS real learned skill model includes 67/72 and revive, excludes attack
+PASS real an/bp model: own effect template, length (ms/1000 in the client constructor) and remaining time read back
 PASS actual bK login packets encode credentials/version, no bW password or RMS pass
 PASS actual character selection uses J(String) with exact character name
 PASS BUFFER clears legacy grinding; ALL_BUFF emits real select41/use74 for 10/67/72
@@ -58,9 +68,14 @@ PASS party/target and cast telemetry reflect real packet sends without claiming 
 PASS deactivate clears all active modes
 PASS buffer map/zone travel descriptors resolve and same-destination requests never grind
 PASS follow binds visible target/learned range and never moves or grinds when already in range
+PASS station resolves the exact zone NPC13 and rejects unavailable NPC state15 in the real binary
+PASS station sends each explicitly selected buff once and waits at home after the burst
+PASS station watchdog disables buff and clears unexpected grinding even while waiting at home
+PASS shared coordinates cannot bypass visible character identity/freshness; replacement worker restores original home
+PASS two checked same-zone targets share a trip, cast counters are per target, duration is read from real option descriptors, and unchecked slots are refused
 PASS GRINDER activation enters real legacy w mode and deactivates cleanly
 PASS GRINDER retains explicit map 14 as legacy task destination for travel/reconnect
-TOTAL pass=13 fail=0
+TOTAL pass=19 fail=0
 PASS real bridge snapshot remains offline
 PASS real worker configure preflights guarded PC adapter
 PASS credentials cannot trigger login before P5 authorization
@@ -70,4 +85,4 @@ PASS real bridge PNG capture
 PASS deny-all canaries and audit hooks retained
 PASS worker stopped, no orphan
 PASS guarded worker logs exclude credential canary
-PASS active daemon/worker JAR unchanged; isolated build: /private/tmp/nso-poc/build-follow-wkJET9
+PASS active daemon/worker JAR unchanged; isolated build: /private/tmp/nso-poc/build-follow-GEWnrg

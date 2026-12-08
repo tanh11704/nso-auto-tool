@@ -17,6 +17,8 @@ run() {
   node "$here/farm/tests/UIVisitTests.js" || return
   node "$here/farm/tests/UIAuthTests.js" || return
   node "$here/farm/tests/UISettingsTests.js" || return
+  node "$here/farm/tests/UICatalogTests.js" || return
+  python3 "$here/../tooling/check_legacy_descriptors.py" || return
   after=$(shasum -a 256 "$here/build/nso-poc.jar")
   test "$before" = "$after" || return
   echo "PASS active daemon/worker JAR unchanged; isolated build: $out"

@@ -70,6 +70,19 @@ public final class PacketMappingTests {
             List<?> catalog=(List<?>)Data.parse(new String(PacketMappingTests.class.getResourceAsStream("/farm/servers.json").readAllBytes()));
             port.configureServer(Data.map(catalog.get(0)));
             var skills=port.skillSnapshot();check(skills.stream().anyMatch(s->s.get("id").equals(67))&&skills.stream().anyMatch(s->s.get("id").equals(72))&&skills.size()==4,"learned support filter");ok("real learned skill model includes 67/72 and revive, excludes attack");
+            {
+                Object templates=java.lang.reflect.Array.newInstance(type("bp"),3);
+                for(int i=0;i<3;i++){Object t=construct("bp");put("bp","a",byte.class,t,(byte)i);put("bp","n",byte.class,t,(byte)(i==2?2:0));java.lang.reflect.Array.set(templates,i,t);}
+                put("an","a",templates.getClass(),null,templates);
+                int now=(int)(System.currentTimeMillis()/1000L);
+                var ctor=type("an").getConstructor(byte.class,int.class,int.class,short.class);
+                Object effects=construct("cu");add(effects,ctor.newInstance((byte)2,now-20,90_000,(short)7));put("aM","A",type("cu"),self,effects);
+                var read=port.effects(self);check(read.size()==1,"effect count "+read);var e=Data.map(read.get(0));
+                check(e.get("template").equals(2)&&e.get("type").equals(2)&&e.get("length").equals(90)&&e.get("param").equals(7),"effect fields "+e);
+                int left=(Integer)e.get("remaining");check(left>=68&&left<=70,"remaining computed like the client: "+left);
+                put("aM","A",type("cu"),self,construct("cu"));check(port.effects(self).isEmpty(),"empty effect list");
+                ok("real an/bp model: own effect template, length (ms/1000 in the client constructor) and remaining time read back");
+            }
             char[] password="packet-fixture-canary".toCharArray();List<Object> loginPackets=capture(()->port.login("fixture",password));check(password[0]==0,"credential buffer");
             check(loginPackets.size()==2,"login packet count: "+loginPackets.size());
             byte[] bytes=payload(loginPackets.get(1));var loginData=new DataInputStream(new ByteArrayInputStream(bytes));loginData.readByte();

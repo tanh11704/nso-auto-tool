@@ -78,6 +78,58 @@ public final class VisitTests {
         multiTargetTests();
         integration();
         assignmentIntegration();
+        {
+            var fx=new BuffEffects();java.util.function.Function<int[],List<Map<String,Object>>> list=vals->{List<Map<String,Object>> out=new ArrayList<>();for(int i=0;i+1<vals.length;i+=2)out.add(Map.of("template",vals[i],"remaining",vals[i+1],"length",300));return out;};
+            fx.sent("02:43",10,1000,list.apply(new int[]{5,100}));fx.observe("02:43",list.apply(new int[]{5,99,9,299}),2000);
+            check(fx.bindings().isEmpty()&&fx.tentative().equals(Map.of(10,9)),"one observation must stay tentative: "+fx.bindings()+fx.tentative());
+            fx.sent("02:43",10,20_000,list.apply(new int[]{5,80,9,280}));fx.observe("02:43",list.apply(new int[]{5,79,9,299}),21_000);
+            check(fx.bindings().equals(Map.of(10,9)),"refresh (remaining jumped up) did not confirm: "+fx.bindings());
+            fx.sent("02:43",67,30_000,list.apply(new int[]{9,290}));fx.sent("02:43",72,31_500,list.apply(new int[]{9,290}));
+            fx.observe("02:43",list.apply(new int[]{9,289,11,297}),32_000);check(fx.tentative().getOrDefault(67,-1)==-1,"paired before every send's effect arrived");
+            fx.observe("02:43",list.apply(new int[]{9,288,11,296,12,299}),33_000);
+            check(fx.tentative().get(67)==11&&fx.tentative().get(72)==12,"sends not paired in application order: "+fx.tentative());
+            fx.sent("02:43",67,50_000,list.apply(new int[]{9,270,11,280,12,282}));fx.sent("02:43",72,51_500,list.apply(new int[]{9,270,11,279,12,281}));
+            fx.observe("02:43",list.apply(new int[]{9,269,11,298,12,300}),52_500);
+            check(fx.bindings().get(67)==11&&fx.bindings().get(72)==12,"two-skill trip not confirmed: "+fx.bindings());
+            fx.sent("02:43",25,60_000,list.apply(new int[]{}));fx.observe("02:43",list.apply(new int[]{20,300,21,300}),61_000);
+            check(!fx.tentative().containsKey(25)&&!fx.bindings().containsKey(25),"ambiguous observation paired a skill");
+            fx.sent("02:43",30,70_000,list.apply(new int[]{}));fx.observe("02:43",list.apply(new int[]{}),71_000);
+            fx.sent("02:43",31,70_000+BuffEffects.LEARN_WINDOW_MS+1000,list.apply(new int[]{}));fx.observe("02:43",list.apply(new int[]{22,300}),70_000+BuffEffects.LEARN_WINDOW_MS+2000);
+            check(!fx.tentative().containsKey(30)&&fx.tentative().get(31)==22,"an expired send captured a later effect: "+fx.tentative());
+            fx.sent("03:44",99,90_000,List.of());fx.observe("02:43",list.apply(new int[]{30,300}),90_500);check(!fx.tentative().containsKey(99),"other target's effect paired");
+            check(Boolean.TRUE.equals(fx.covered(10,list.apply(new int[]{9,60}),10_000L,12_000)),"active effect not covered");
+            check(Boolean.FALSE.equals(fx.covered(10,list.apply(new int[]{9,BuffEffects.REFRESH_MARGIN_SECONDS}),10_000L,12_000)),"ending effect still covered");
+            check(Boolean.FALSE.equals(fx.covered(10,list.apply(new int[]{5,60}),10_000L,12_000)),"missing effect covered");
+            check(fx.covered(10,list.apply(new int[]{9,60}),1000L,12_000)==null,"stale list trusted");
+            check(fx.covered(25,list.apply(new int[]{9,60}),10_000L,12_000)==null,"unbound skill decided");
+            check(BuffEffects.validate(List.of(Map.of("template",300,"remaining",1,"length",1))).isEmpty()&&BuffEffects.validate("x").isEmpty(),"invalid effects accepted");
+            ok("skill → effect binding: open sends to one target paired with new/refreshed effects in order, ambiguity binds nothing, confirmed twice");
+            var queue=new BuffTargetQueue();queue.effects.load(Map.of("10",9L));
+            var skill=new SkillScheduler.Skill(10,1010,"one",2,5,10000,10,10,0,30_000);
+            Map<String,Object> fxHint=new HashMap<>(Map.of("sourceSlot","02","characterId",43,"effects",list.apply(new int[]{9,200}),"effectsObservedAt",50_000L));
+            check(!queue.due(fxHint,skill,51_000),"restarted Fan re-buffs a target that still has the effect");
+            fxHint.put("effects",list.apply(new int[]{9,5}));check(queue.due(fxHint,skill,51_000),"ending effect not refreshed");
+            fxHint.put("effects",list.apply(new int[]{}));check(queue.due(fxHint,skill,51_000),"missing effect not cast");
+            fxHint.put("effectsObservedAt",1_000L);check(queue.due(fxHint,skill,51_000),"stale list must fall back to the estimate (never cast) → due");
+            var learning=new BuffTargetQueue();var fxTarget=new HashMap<String,Object>(Map.of("sourceSlot","02","characterId",43,"available",true,"effects",list.apply(new int[]{}),"effectsObservedAt",60_000L));
+            learning.hints(List.of(fxTarget));
+            check(!learning.serverTimed(),"no binding yet");
+            java.lang.reflect.Field active=BuffTargetQueue.class.getDeclaredField("active");active.setAccessible(true);active.set(learning,fxTarget);
+            learning.sent(skill,60_500);var after=new HashMap<>(fxTarget);after.put("effects",list.apply(new int[]{9,30}));after.put("effectsObservedAt",62_000L);learning.hints(List.of(after));
+            check(!learning.serverTimed(),"bound after a single observation");
+            active.set(learning,after);learning.sent(skill,80_000);var again=new HashMap<>(fxTarget);again.put("effects",list.apply(new int[]{9,300}));again.put("effectsObservedAt",81_000L);
+            after=again;learning.hints(List.of(again));
+            check(learning.serverTimed()&&learning.effects.bindings().equals(Map.of(10,9)),"queue did not learn from the target's next list");
+            check(!learning.due(after,skill,82_000),"just-buffed target due again");
+            ok("buff schedule uses the target's real effects when bound and fresh; restart with persisted bindings does not re-buff");
+        }
+        {
+            var fxPeers=new TreeMap<String,SharedTargets.Peer>();var fxFan=profile("01","fan",true);var fxSnap=new HashMap<>(position());fxSnap.put("effects",List.of(Map.of("template",9,"remaining",120,"length",300,"type",0,"param",0)));
+            fxPeers.put("02",new SharedTargets.Peer(profile("02","fighter",false),fxSnap,10_000,true));
+            var fxShared=SharedTargets.resolveAll("01",fxFan,fxPeers,11_000).get(0);
+            check(fxShared.get("effectsObservedAt").equals(10_000L)&&BuffEffects.validate(fxShared.get("effects")).size()==1&&!fxShared.containsKey("password"),"effects not forwarded: "+fxShared);
+            ok("shared hint forwards the managed target's own effect list with its observation time");
+        }
         System.out.println("TOTAL pass="+pass+" fail=0");
     }
     static Map<String,Object> hint(String slot,int zone,int x,int hp,long now) {

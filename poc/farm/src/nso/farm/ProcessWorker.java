@@ -13,6 +13,7 @@ public final class ProcessWorker implements Worker {
     private Process process;
     private NsoPoc.Runtime runtime;
     private GameEgressRelay relay;
+    private final Secrets secrets;
     public ProcessWorker(Path dir,boolean fake){
         this(dir,fake,false);
     }
@@ -20,6 +21,11 @@ public final class ProcessWorker implements Worker {
         this(dir,fake,activationAllowed,null);
     }
     public ProcessWorker(Path dir,boolean fake,boolean activationAllowed,Path networkPolicy){
+        this(dir,fake,activationAllowed,networkPolicy,null);
+    }
+    /** secrets: only for a SOCKS5 live policy; the relay (in this daemon process) reads the proxy password per connection. */
+    public ProcessWorker(Path dir,boolean fake,boolean activationAllowed,Path networkPolicy,Secrets secrets){
+        this.secrets=secrets;
         this.networkPolicy=networkPolicy;
         this.activationAllowed=activationAllowed;
         this.dir=dir;
@@ -52,7 +58,7 @@ public final class ProcessWorker implements Worker {
             config.farmGuard=true;
             if(networkPolicy!=null) {
                 P5Policy policy=P5Policy.read(networkPolicy);policy.requireApproved();
-                relay=new GameEgressRelay(policy,dir.resolve("egress.sock"));relay.start();
+                relay=new GameEgressRelay(policy,dir.resolve("egress.sock"),secrets);relay.start();
                 config.extraProps.add("nso.farm.relaySocket="+relay.socket());
                 Path sandbox=dir.resolve("p5-network.sb");Data.save(sandbox,policy.osSandbox());config.sandboxProfile=sandbox;
                 config.extraProps.add("nso.farm.networkPolicy="+networkPolicy.toAbsolutePath());
@@ -74,6 +80,19 @@ public final class ProcessWorker implements Worker {
         }catch(java.io.IOException e){
             return false;
         }
+    }
+    public long pid(){
+        try{
+            return fake?(process!=null&&process.isAlive()?process.pid():-1):runtime==null?-1:runtime.livePid().map(ProcessHandle::pid).orElse(-1L);
+        }catch(java.io.IOException e){
+            return -1;
+        }
+    }
+    public Path rmsSuite(){
+        return fake?null:dir.resolve("home/.microemulator").resolve(GameCatalog.SUITE);
+    }
+    public String networkFailure(){
+        return relay==null?null:relay.failure();
     }
     public Map<String,Object> request(Map<String,Object> command)throws Exception {
         Map<String,Object> wire=command;

@@ -158,3 +158,9 @@ dialog::backdrop{background:#0009}
 .upgrade-quote strong{display:block;margin-top:3px;overflow-wrap:anywhere;font-weight:500;font-variant-numeric:tabular-nums}
 .reputation-form input[readonly]{background:var(--surface);color:var(--accent);font-size:18px;font-variant-numeric:tabular-nums;border-color:var(--line)}
 @media(max-width:480px){.upgrade-quote{grid-template-columns:1fr}}
+/* Game data lookup and item picker */
+.lookup-rows{display:flex;flex-direction:column;gap:4px;max-height:52vh;overflow:auto;margin-top:8px}
+.lookup-row{display:grid;grid-template-columns:4.5em 1fr auto auto;gap:10px;align-items:center;padding:6px 8px;border-radius:8px;background:#1a2638}
+.lookup-row code{color:#8fc1ff}.lookup-row span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}.chips .chip{display:inline-flex;align-items:center;gap:6px}
+.chips .chip button{padding:0 6px;min-height:0;line-height:18px}

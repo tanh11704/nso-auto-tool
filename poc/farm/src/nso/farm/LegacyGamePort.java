@@ -167,6 +167,29 @@ public final class LegacyGamePort implements LoginController.Port {
     private boolean sharedFresh(long now) {
         return Boolean.TRUE.equals(sharedTarget.get("available"))&&sharedTarget.get("observedAt") instanceof Number at&&now>=at.longValue()&&now-at.longValue()<=5000;
     }
+    public void buffEffects(Map<?,?> known){visit.queue.effects.load(known);}
+    /**
+     * A character's server effects: aM.A (cu of an). an.a:Lbp; is the template (bp.a:B id, bp.n:B type), an.bR:I the
+     * start in epoch seconds, an.a:I the length in seconds (the client's constructor divides the sent milliseconds),
+     * an.b:S a parameter. Remaining time is computed the way the client renders it: length - (now/1000 - start).
+     */
+    public List<Object> effects(Object ch)throws Exception {
+        List<Object> out=new ArrayList<>();
+        if(ch==null)return out;
+        int now=(int)(System.currentTimeMillis()/1000L);
+        for(Object effect:r.list(r.get("aM","A",type("cu"),ch))) {
+            if(effect==null)continue;
+            Object template=r.get("an","a",type("bp"),effect);
+            if(template==null)continue;
+            int start=(int)r.get("an","bR",int.class,effect),length=(int)r.get("an","a",int.class,effect);
+            Map<String,Object> e=new LinkedHashMap<>();
+            e.put("template",((byte)r.get("bp","a",byte.class,template))&0xFF);e.put("type",(int)(byte)r.get("bp","n",byte.class,template));
+            e.put("remaining",length-(now-start));e.put("length",length);e.put("param",(int)(short)r.get("an","b",short.class,effect));
+            out.add(e);
+            if(out.size()==64)break;
+        }
+        return out;
+    }
     public void coordination(Map<String,Object> profile,Map<String,Object> hint,Map<String,Object> home) {
         coordination(profile,hint,home,List.of());
     }
@@ -304,7 +327,9 @@ public final class LegacyGamePort implements LoginController.Port {
         out.put("sharedTargetAvailable",sharedFresh(System.currentTimeMillis()));
         out.put("sharedTargetSlot",Objects.toString(sharedTarget.get("sourceSlot"),""));
         out.put("remainingTargets",visit.queue.remaining());
-        out.put("buffTiming","CAST_ESTIMATE");
+        out.put("buffTiming",visit.queue.serverTimed()?"SERVER_EFFECTS":"CAST_ESTIMATE");
+        Map<String,Object> bindings=new TreeMap<>();visit.queue.effects.bindings().forEach((skill,template)->bindings.put(String.valueOf(skill),template));
+        out.put("buffEffectBindings",bindings);
         if(sharedFresh(System.currentTimeMillis())) {out.put("sharedTargetMap",sharedTarget.get("map"));out.put("sharedTargetZone",sharedTarget.get("zone"));}
         if(visit.home()!=null){var h=visit.home();out.put("homeAnchor",Map.of("map",h.map(),"zone",h.zone(),"x",h.x(),"y",h.y(),"source",anchorSource));}
         if(profile!=null&&inGame()) {

@@ -4,8 +4,8 @@ PASS explicit two-slot scope shares one endpoint/window, refuses third slot and 
 PASS sandbox address is a validated literal IPv4, no DNS or injected policy text
 PASS wrong slot, endpoint, server index, game hash and expired window fail closed
 PASS one-hour run permits at most five minutes setup; missing or excessive grace is rejected
-{"event":"net.attempt","seq":1,"layer":"relay","kind":"tcp:allowed","target_sha256_12":"d0d2df4973b0","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
-{"event":"net.attempt","seq":2,"layer":"relay","kind":"tcp:allowed","target_sha256_12":"d0d2df4973b0","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
+{"event":"net.attempt","seq":1,"layer":"relay","kind":"tcp:allowed","target_sha256_12":"b9e7210a7c7b","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
+{"event":"net.attempt","seq":2,"layer":"relay","kind":"tcp:allowed","target_sha256_12":"b9e7210a7c7b","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
 PASS GCF exact allowlisted URI reaches fake server through private fixed-target relay
 PASS GCF denies other port, host alias, path, HTTP and datagram
 PASS OS sandbox blocks raw NIO bypass to a listening forbidden port
@@ -16,8 +16,25 @@ PASS allow/deny attempts remain in redacted network audit
 TOTAL child pass=7 fail=0
 PASS forbidden local server received zero connections
 PASS real guarded worker boots with P5 relay/hooks, stays offline and cleans up on stop
-{"event":"net.attempt","seq":3,"layer":"relay","kind":"tcp:allowed","target_sha256_12":"d0d2df4973b0","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
+{"event":"net.attempt","seq":3,"layer":"relay","kind":"tcp:allowed","target_sha256_12":"b9e7210a7c7b","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
 PASS relay independently expires existing TCP/UDS sessions and removes its listener
-{"event":"net.attempt","seq":4,"layer":"relay","kind":"tcp:closed-or-failed","target_sha256_12":"d0d2df4973b0","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
+{"event":"net.attempt","seq":4,"layer":"relay","kind":"tcp:closed-or-failed","target_sha256_12":"b9e7210a7c7b","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
 PASS worker and relay do not renew the approved window
-TOTAL parent pass=10 fail=0
+{"event":"net.attempt","seq":5,"layer":"relay","kind":"tcp:allowed","target_sha256_12":"49d5bf799804","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
+PASS child: GCF game URI by host name goes to the relay with no DNS in the worker
+PASS child: OS sandbox denies DNS and direct TCP to the proxy itself
+TOTAL proxy-child pass=2 fail=0
+PASS sandboxed GCF reaches the game only via SOCKS5; target is sent as a name and resolved on the proxy side
+{"event":"net.attempt","seq":6,"layer":"relay","kind":"tcp:allowed","target_sha256_12":"49d5bf799804","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
+{"event":"net.attempt","seq":7,"layer":"relay","kind":"proxy:latched-proxy_down","target_sha256_12":"49d5bf799804","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.latch"}
+{"event":"net.attempt","seq":8,"layer":"relay","kind":"tcp:closed-or-failed","target_sha256_12":"49d5bf799804","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
+PASS dead proxy latches PROXY_DOWN, closes the relay for good and never falls back to a direct connection
+{"event":"net.attempt","seq":9,"layer":"relay","kind":"tcp:allowed","target_sha256_12":"f7807b2277c2","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
+{"event":"net.attempt","seq":10,"layer":"relay","kind":"proxy:latched-proxy_auth_failed","target_sha256_12":"f7807b2277c2","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.latch"}
+PASS rejected proxy credentials latch PROXY_AUTH_FAILED with zero game connections
+{"event":"net.attempt","seq":11,"layer":"relay","kind":"tcp:closed-or-failed","target_sha256_12":"f7807b2277c2","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
+{"event":"net.attempt","seq":12,"layer":"relay","kind":"tcp:allowed","target_sha256_12":"49d5bf799804","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
+{"event":"net.attempt","seq":13,"layer":"relay","kind":"proxy:latched-proxy_credentials_required","target_sha256_12":"49d5bf799804","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.latch"}
+{"event":"net.attempt","seq":14,"layer":"relay","kind":"tcp:closed-or-failed","target_sha256_12":"49d5bf799804","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
+PASS missing proxy password is refused; relay is never built without a credential source
+TOTAL parent pass=14 fail=0

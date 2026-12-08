@@ -2,7 +2,11 @@ package nso.farm;
 
 import java.util.*;
 
-/** Per-target estimates describe sent packets, never verified effects on the server. */
+/**
+ * Per-target buff schedule. With a learned skill → effect binding and a fresh effect list from the managed target, the
+ * target's real server effects decide; otherwise the estimate from sent packets (cast time + effect duration or
+ * cooldown) is used, which never claims an effect was received.
+ */
 public final class BuffTargetQueue {
     private record Cast(long at,int durationMs) {}
     private final Map<String,Map<Integer,Cast>> casts=new HashMap<>();
@@ -13,12 +17,19 @@ public final class BuffTargetQueue {
     private Map<String,Object> active=Map.of();
     private String group="";
     private int retargets;
+    public final BuffEffects effects=new BuffEffects();
+    private static List<Map<String,Object>> effectsOf(Map<String,Object> hint){return BuffEffects.validate(hint.get("effects"));}
     private static String key(Map<String,Object> hint){return hint.get("sourceSlot")+":"+hint.get("characterId");}
     private static String route(Map<String,Object> hint){return hint.get("map")+":"+hint.get("zone");}
     private static int number(Map<String,Object> hint,String field){return ((Number)hint.get(field)).intValue();}
-    public void hints(List<Map<String,Object>> hints){this.hints=hints;}
+    public void hints(List<Map<String,Object>> hints){
+        this.hints=hints;
+        for(var hint:hints)if(hint.get("effects")!=null&&hint.get("effectsObservedAt") instanceof Number at)effects.observe(key(hint),effectsOf(hint),at.longValue());
+    }
     public Map<String,Object> active(){return active;}
     public boolean due(Map<String,Object> hint,SkillScheduler.Skill skill,long now) {
+        Boolean covered=effects.covered(skill.id(),effectsOf(hint),hint.get("effectsObservedAt"),now);
+        if(covered!=null)return !covered;
         Cast cast=casts.getOrDefault(key(hint),Map.of()).get(skill.learnedId());
         if(cast==null)return true;
         // Unknown duration: retry at the real cooldown, without inventing an effect lifetime.
@@ -28,6 +39,7 @@ public final class BuffTargetQueue {
     public void sent(SkillScheduler.Skill skill,long now) {
         if(active.isEmpty())return;
         casts.computeIfAbsent(key(active),k->new HashMap<>()).put(skill.learnedId(),new Cast(now,skill.effectDurationMs()));
+        effects.sent(key(active),skill.id(),now,effectsOf(active));
         serviced.put(key(active),now);tripCasts.add(key(active)+":"+skill.learnedId());
     }
     public void begin(){completed.clear();tripCasts.clear();group=active.isEmpty()?"":route(active);retargets=0;}
@@ -74,5 +86,7 @@ public final class BuffTargetQueue {
         return active;
     }
     public int remaining(){return pending;}
-    public void reset(){end();hints=List.of();casts.clear();serviced.clear();blocked.clear();pending=0;}
+    /** True when at least one skill is scheduled from server effects rather than the cast estimate. */
+    public boolean serverTimed(){return !effects.bindings().isEmpty();}
+    public void reset(){end();hints=List.of();casts.clear();serviced.clear();blocked.clear();pending=0;effects.reset();}
 }

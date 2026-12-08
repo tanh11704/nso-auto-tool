@@ -18,6 +18,8 @@ public final class FarmDaemon implements AutoCloseable {
     private final P5Policy p5;
     private final boolean live;
     private final ScheduledExecutorService supervisor=Executors.newSingleThreadScheduledExecutor();
+    /** Separate thread: ps/lsof must never delay the slot supervisor tick. */
+    private final ScheduledExecutorService metrics=Executors.newSingleThreadScheduledExecutor(r->{Thread t=new Thread(r,"farm-soak-metrics");t.setDaemon(true);return t;});
     private final ExecutorService executor=new ThreadPoolExecutor(12,12,30,TimeUnit.SECONDS,new ArrayBlockingQueue<>(64));
     private final Semaphore streams=new Semaphore(4);
     private final FileChannel lockChannel;
@@ -40,13 +42,31 @@ public final class FarmDaemon implements AutoCloseable {
         }catch(UnknownHostException failed){/* reported below */}
         throw new IllegalStateException("SERVER_DNS_FAILED");
     };
-    /** Re-pinned on every (re)start: catalog server only, direct only, credentials present. No approval file or window. */
+    /**
+     * Re-pinned on every (re)start: catalog server only, credentials present. No approval file or window. A "shared"
+     * slot goes direct to the server IP resolved here; a proxy slot goes through its SOCKS5 proxy, whose host alone is
+     * resolved here, while the game host is resolved by the proxy. A proxy slot never gets a direct policy.
+     */
     static SlotManager.StartPolicy liveStartPolicy(Path dir,Secrets secrets,Resolver resolver) {
+        return liveStartPolicy(dir,secrets,resolver,dir.resolveSibling("proxies.json"));
+    }
+    static SlotManager.StartPolicy liveStartPolicy(Path dir,Secrets secrets,Resolver resolver,Path proxyPool) {
         return profile->{
             String slot=Data.str(profile,"slot");
             Map<String,Object> server=P5Policy.catalogServer(Data.str(Data.section(profile,"account"),"server"));
             if(!secrets.has("slot-"+slot))throw new IllegalStateException("CREDENTIALS_REQUIRED");
-            P5Policy policy=P5Policy.live(slot,profile,server,resolver.ipv4(Data.str(server,"host")));
+            String group=Data.str(Data.section(profile,"network"),"group");
+            P5Policy policy;
+            if(group.equals("shared"))policy=P5Policy.live(slot,profile,server,resolver.ipv4(Data.str(server,"host")));
+            else {
+                Map<String,Object> pool=Files.exists(proxyPool)?Data.object(Files.readString(proxyPool)):Map.of();
+                if(!(pool.get(group) instanceof Map<?,?>))throw new IllegalStateException("PROXY_NOT_FOUND");
+                Map<String,Object> proxy=Data.map(pool.get(group));
+                if(!Data.str(proxy,"username").isEmpty()&&!secrets.has(group))throw new IllegalStateException("PROXY_CREDENTIALS_REQUIRED");
+                String proxyIp;
+                try{proxyIp=resolver.ipv4(Data.str(proxy,"host"));}catch(Exception unresolved){throw new IllegalStateException("PROXY_DNS_FAILED");}
+                policy=P5Policy.liveProxy(slot,profile,server,group,proxy,proxyIp);
+            }
             policy.checkProfile(profile);
             policy.save(dir.resolve("slot-"+slot+".json"));
         };
@@ -71,7 +91,7 @@ public final class FarmDaemon implements AutoCloseable {
         Data.privateDir(work);
         Path livePolicies=root.resolve("live-policy");
         SlotManager.StartPolicy liveCheck=liveStartPolicy(livePolicies,secrets,resolver);
-        manager=new SlotManager(root,id->new ProcessWorker(work.resolve(id),fake,p5!=null||this.live,this.live?livePolicies.resolve("slot-"+id+".json"):approvedPolicyFile),secrets,fake,System::currentTimeMillis,profile->{
+        manager=new SlotManager(root,id->new ProcessWorker(work.resolve(id),fake,p5!=null||this.live,this.live?livePolicies.resolve("slot-"+id+".json"):approvedPolicyFile,secrets),secrets,fake,System::currentTimeMillis,profile->{
             if(fake)return;
             if(this.live){liveCheck.check(profile);return;}
             if(p5==null)throw new IllegalStateException("NETWORK_GATE_P5");
@@ -93,6 +113,8 @@ public final class FarmDaemon implements AutoCloseable {
             }
             manager.tick();
         },0,1,TimeUnit.SECONDS);
+        SoakRecorder recorder=new SoakRecorder(root);
+        metrics.scheduleWithFixedDelay(()->{try{recorder.record(manager.metricsTargets());}catch(Exception ignored){/* evidence only */}},60,60,TimeUnit.SECONDS);
     }
     public void start(){
         http.start();
@@ -103,7 +125,7 @@ public final class FarmDaemon implements AutoCloseable {
     public static void main(String[] args)throws Exception {
         Path root=Path.of(System.getProperty("user.home"),"Library/Application Support/NSO/farm");
         int port=8787;
-        String mode="offline",prepareP5=null,approveP5=null;Path policyFile=null;
+        String mode="offline",prepareP5=null,approveP5=null,catalogServer=null;Path policyFile=null,catalogSuite=null;
         for(int i=0;i<args.length;i++){
             switch(args[i]){
                 case "--state":root=Path.of(args[++i]);
@@ -118,10 +140,23 @@ public final class FarmDaemon implements AutoCloseable {
                 break;
                 case "--mode":mode=args[++i];
                 break;
-                default:throw new IllegalArgumentException("usage: nso-farmd [--mode fake|offline|live|p5] [--policy FILE] [--state DIR] [--port 8787] [--prepare-p5 SLOT|--approve-p5 SLOT]");
+                case "--import-catalog":catalogSuite=Path.of(args[++i]);
+                break;
+                case "--server":catalogServer=args[++i];
+                break;
+                default:throw new IllegalArgumentException("usage: nso-farmd [--mode fake|offline|live|p5] [--policy FILE] [--state DIR] [--port 8787] [--prepare-p5 SLOT|--approve-p5 SLOT] [--import-catalog RMS_SUITE_DIR --server NAME]");
             }
         }
         if(!Set.of("offline","fake","live","p5").contains(mode))throw new IllegalArgumentException("MODE_MUST_BE_fake_OR_offline_OR_live_OR_p5");
+        if(catalogSuite!=null) {
+            // Offline: reads an existing client RMS cache (for example a worker's home/.microemulator/suite-nsotien).
+            if(catalogServer==null)throw new IllegalArgumentException("SERVER_REQUIRED");
+            P5Policy.catalogServer(catalogServer);
+            var catalog=GameCatalog.fromRms(catalogSuite,catalogServer);GameCatalog.save(root,catalog);
+            System.out.println(Json.write(Map.of("catalog",GameCatalog.file(root,catalogServer).toString(),"maps",((List<?>)catalog.get("maps")).size(),
+                "items",((List<?>)catalog.get("items")).size(),"mobs",((List<?>)catalog.get("mobs")).size(),"npcs",((List<?>)catalog.get("npcs")).size())));
+            return;
+        }
         if(approveP5!=null) {
             try(var manager=new SlotManager(root,id->{throw new IllegalStateException("P5_REVIEW_CANNOT_START_WORKER");},new Secrets.Keychain(),false,System::currentTimeMillis)) {
                 Map<String,Object> review=manager.prepareP5(approveP5);
@@ -184,7 +219,7 @@ public final class FarmDaemon implements AutoCloseable {
                 return;
             }
             if(path.equals("/api/info")&&method.equals("GET")){
-                json(x,200,Map.of("unsupported",LegacyBridge.unsupportedPaths(),"grinderRequired",LegacyBridge.grinderRequiredPaths(),"mode",fake?"fake":live?"live":p5==null?"offline":"p5","liveEnabled",live||p5!=null,"profileApprovalRequired",!live&&(p5==null||p5.profileApprovalRequired()),"appEntries",NativeApp.entries(),"message",fake?"Mô phỏng offline; chưa kết nối game.":live?"Chạy thật: mỗi ô kết nối trực tiếp tới server của nó; worker chỉ ra mạng qua relay đã ghim.":p5==null?"P5 chưa mở; cấu hình đang offline.":"P5: ô "+p5.slot()+" → "+p5.ip()+":"+p5.port()+"; hết hạn "+p5.deadline()));
+                json(x,200,Map.of("unsupported",LegacyBridge.unsupportedPaths(),"grinderRequired",LegacyBridge.grinderRequiredPaths(),"mode",fake?"fake":live?"live":p5==null?"offline":"p5","liveEnabled",live||p5!=null,"profileApprovalRequired",!live&&(p5==null||p5.profileApprovalRequired()),"appEntries",NativeApp.entries(),"message",fake?"Mô phỏng offline; chưa kết nối game.":live?"Chạy thật: ô Chung IP kết nối trực tiếp, ô IP riêng đi qua proxy SOCKS5 của nó; worker chỉ ra mạng qua relay đã ghim, proxy lỗi thì ô dừng.":p5==null?"P5 chưa mở; cấu hình đang offline.":"P5: ô "+p5.slot()+" → "+p5.ip()+":"+p5.port()+"; hết hạn "+p5.deadline()));
                 return;
             }
             if(path.equals("/api/servers")&&method.equals("GET")){
@@ -193,6 +228,19 @@ public final class FarmDaemon implements AutoCloseable {
             }
             if(path.equals("/api/slots")&&method.equals("GET")){
                 json(x,200,manager.statuses());
+                return;
+            }
+            if(path.startsWith("/api/catalog/")&&method.equals("GET")){
+                String server=path.substring("/api/catalog/".length());
+                try{bytes(x,200,"application/json; charset=utf-8",manager.catalog(server).getBytes(StandardCharsets.UTF_8));}
+                catch(IllegalStateException missing){json(x,404,Map.of("error","CATALOG_NOT_AVAILABLE"));}
+                return;
+            }
+            if(path.equals("/api/resume")&&method.equals("POST")){
+                // Explicit user action only: start the slots that were running when the daemon last stopped.
+                List<String> started=new ArrayList<>(),failed=new ArrayList<>();
+                for(String id:manager.resumable())try{manager.start(id);started.add(id);}catch(Exception e){failed.add(id);}
+                json(x,200,Map.of("started",started,"failed",failed));
                 return;
             }
             if(path.equals("/api/proxies")&&method.equals("GET")){
@@ -354,6 +402,7 @@ public final class FarmDaemon implements AutoCloseable {
         closed=true;
         http.stop(1);
         supervisor.shutdownNow();
+        metrics.shutdownNow();
         executor.shutdownNow();
         try{
             manager.close();

@@ -21,7 +21,7 @@ Won't Have scope đầu: rewrite client toàn bộ, broker/microservices/distrib
 
 ## B02 — Pin artifacts và validate binary descriptors
 
-**Trạng thái: PARTIAL.** SHA-256 pin + manifest + class entries trong `nso-poc runtime probe`; negative test hash mismatch PASS. Chưa có javap descriptor gate cho các member adapter dùng.
+**Trạng thái: DONE (farm adapter, 07/12/2026).** SHA-256 pin + manifest + class entries trong `nso-poc runtime probe`; negative test hash mismatch PASS. `tooling/check_legacy_descriptors.py` đối chiếu mọi tham chiếu member legacy trong mã farm/worker với `javap -p -s` của `game.jar` đã ghim (283 tham chiếu, 144 member, 0 sai lệch), ghim thứ tự đọc của `bH.c`/`bH.a`, có `--self-test` âm.
 
 | Thuộc tính | Nội dung |
 |---|---|

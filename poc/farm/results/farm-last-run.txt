@@ -21,4 +21,11 @@ PASS SOCKS remote DNS and auth via local fake proxy, no direct fallback
 PASS P5 profile edits and repeated preflight preserve the approved window without spawning
 PASS dashboard setting locks name real profile paths and match activation validation
 PASS live mode pins each slot's catalog server without approval, window or slot scope, and never spawns on start
-TOTAL pass=23 fail=0
+PASS live proxy slot pins a SOCKS5 policy: only the proxy host is resolved, game host stays a name, no IP or password
+PASS latched proxy failure stops the slot as terminal PROXY_DOWN: no reconnect, no retry
+PASS game catalog parses the client's own map/item caches strictly and is served per server
+PASS farm rates: same-level EXP gains, net yen, no bridging across gaps or level changes, 2-minute minimum
+PASS daemon restart shows previously running slots as resumable and never starts them by itself
+PASS soak recorder appends private JSON lines per slot with process metrics and no credentials, and rotates
+PASS daemon persists learned skill-to-effect bindings per server and sends them to every Fan coordination
+TOTAL pass=30 fail=0

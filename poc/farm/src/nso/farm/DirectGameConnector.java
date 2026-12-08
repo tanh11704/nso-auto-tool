@@ -63,7 +63,7 @@ public final class DirectGameConnector implements ConnectorDelegate,AutoCloseabl
             public void flush()throws IOException{guard();out.flush();}
         };}catch(IOException e){throw DirectGameConnector.<RuntimeException>unchecked(e);}}
         public DataInputStream openDataInputStream(){return new DataInputStream(openInputStream());}public DataOutputStream openDataOutputStream(){return new DataOutputStream(openOutputStream());}
-        public String getLocalAddress(){return "127.0.0.1";}public int getLocalPort(){return 0;}public String getAddress(){return policy.ip();}public int getPort(){return policy.port();}
+        public String getLocalAddress(){return "127.0.0.1";}public int getLocalPort(){return 0;}public String getAddress(){return policy.address();}public int getPort(){return policy.port();}
         public void close(){channels.remove(channel);try{channel.close();}catch(IOException ignored){}}
     }
 }

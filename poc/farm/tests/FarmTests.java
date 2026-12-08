@@ -297,13 +297,200 @@ public final class FarmTests {
                 for(String id:List.of("01","02","03"))check(!Files.readString(dir.resolve("slot-"+id+".json")).contains("live-secret"),"credential in policy");
                 check(Files.getPosixFilePermissions(dir.resolve("slot-01.json")).equals(java.nio.file.attribute.PosixFilePermissions.fromString("rw-------")),"policy permissions");
                 var proxied=profile("09");Data.section(proxied,"network").put("group","private");
-                rejects(()->P5Policy.live("09",proxied,P5Policy.catalogServer("Bokken"),"203.0.113.7"),"PROXY_GCF_NOT_READY");
+                rejects(()->P5Policy.live("09",proxied,P5Policy.catalogServer("Bokken"),"203.0.113.7"),"LIVE_DIRECT_REQUIRES_SHARED_NETWORK");
                 rejects(()->P5Policy.catalogServer("NotAServer"),"SERVER_NOT_IN_CATALOG");
                 var tampered=p1.data();tampered.put("kind","unlimited");Data.save(root.resolve("bad.json"),Json.write(tampered));
                 rejects(()->P5Policy.read(root.resolve("bad.json")),"INVALID_POLICY_KIND");
             }
             try(var manager=new SlotManager(root,id->{throw new AssertionError("spawned");},secrets,false,System::currentTimeMillis,FarmDaemon.liveStartPolicy(dir,secrets,host->{throw new IllegalStateException("SERVER_DNS_FAILED");}))) {
                 rejects(()->manager.start("01"),"SERVER_DNS_FAILED");
+            }
+        });
+        test("live proxy slot pins a SOCKS5 policy: only the proxy host is resolved, game host stays a name, no IP or password",()->{
+            Path root=Files.createTempDirectory("nso-live-proxy");var secrets=new Secrets.Memory();Path dir=root.resolve("live-policy");
+            var resolved=new ArrayList<String>();
+            FarmDaemon.Resolver dns=host->{resolved.add(host);return "198.51.100.9";};
+            try(var manager=new SlotManager(root,id->{throw new AssertionError("start spawned a worker");},secrets,false,System::currentTimeMillis,FarmDaemon.liveStartPolicy(dir,secrets,dns))) {
+                manager.proxy("proxy-a",Map.of("host","proxy.example.test","port",1080,"username","user","maxSlots",4));
+                var a=profile("01");Data.section(a,"account").put("server","Bokken");Data.section(a,"network").put("group","proxy-a");manager.save("01",a);
+                secrets.put("slot-01","slot-secret".toCharArray());
+                rejects(()->manager.start("01"),"PROXY_CREDENTIALS_REQUIRED");
+                manager.proxyCredentials("proxy-a","proxy-secret".toCharArray());
+                manager.start("01");
+                P5Policy policy=P5Policy.read(dir.resolve("slot-01.json"));
+                check(policy.socks5()&&policy.live()&&policy.host().equals("nj1.teamobi.com"),"not a SOCKS5 live policy to the catalog host");
+                var pin=policy.proxy();check(pin.keySet().equals(Set.of("id","ip","port","username"))&&"proxy-a".equals(pin.get("id"))&&"198.51.100.9".equals(pin.get("ip"))&&Data.integer(pin,"port",1,65535)==1080&&"user".equals(pin.get("username")),"proxy pin "+pin);
+                check(resolved.equals(List.of("proxy.example.test")),"daemon resolved the game host or nothing: "+resolved);
+                check(!policy.data().containsKey("ip"),"proxy policy carries a direct game IP");
+                String text=Files.readString(dir.resolve("slot-01.json"));
+                check(!text.contains("secret"),"credential in policy");
+                policy.checkProfile(manager.profile("01"));
+                var shared=manager.profile("01");Data.section(shared,"network").put("group","shared");
+                rejects(()->policy.checkProfile(shared),"LIVE_POLICY_NETWORK_MISMATCH");
+                for(var mutation:List.<java.util.function.Consumer<Map<String,Object>>>of(d->d.put("ip","203.0.113.7"),d->d.put("kind","p5"),d->Data.map(d.get("proxy")).put("password","x"),d->Data.map(d.get("proxy")).put("ip","proxy.example.test"))) {
+                    var data=policy.data();mutation.accept(data);Data.save(root.resolve("bad.json"),Json.write(data));
+                    try{P5Policy.read(root.resolve("bad.json"));throw new AssertionError("tampered proxy policy accepted");}catch(IllegalArgumentException expected){}
+                }
+            }
+            try(var manager=new SlotManager(root,id->{throw new AssertionError("spawned");},secrets,false,System::currentTimeMillis,FarmDaemon.liveStartPolicy(dir,secrets,host->{throw new IllegalStateException("SERVER_DNS_FAILED");}))) {
+                rejects(()->manager.start("01"),"PROXY_DNS_FAILED");
+            }
+        });
+        test("latched proxy failure stops the slot as terminal PROXY_DOWN: no reconnect, no retry",()->{
+            Path root=Files.createTempDirectory("nso-proxy-down");var secrets=new Secrets.Memory();secrets.put("slot-01","x".toCharArray());
+            AtomicInteger starts=new AtomicInteger();AtomicReference<String> failure=new AtomicReference<>();AtomicInteger closed=new AtomicInteger();
+            Worker worker=new Worker(){
+                boolean up;
+                public void start(){starts.incrementAndGet();up=true;}
+                public boolean alive(){return up;}
+                public Map<String,Object> request(Map<String,Object> c){return Map.of("result",Map.of("inGame",false,"loginPhase","CONNECTING"));}
+                public String networkFailure(){return failure.get();}
+                public void close(){up=false;closed.incrementAndGet();}
+            };
+            AtomicLong now=new AtomicLong(1000);
+            try(var manager=new SlotManager(root,id->worker,secrets,false,now::get,profile->{})) {
+                var a=profile("01");Data.section(a,"support").put("autoReconnect",true);manager.save("01",a);
+                manager.start("01");manager.tick();
+                check("LOGGING_IN".equals(first(manager).get("state")),"slot did not start logging in");
+                failure.set("PROXY_DOWN");manager.tick();
+                var row=first(manager);
+                check("ERROR".equals(row.get("state"))&&"PROXY_DOWN".equals(row.get("error"))&&Boolean.FALSE.equals(row.get("desired")),"proxy failure not terminal: "+row);
+                check(closed.get()==1,"worker not stopped");
+                for(int i=0;i<5;i++){now.addAndGet(120_000);manager.tick();}
+                check(starts.get()==1,"slot was retried after PROXY_DOWN");
+            }
+        });
+        test("game catalog parses the client's own map/item caches strictly and is served per server",()->{
+            Path root=Files.createTempDirectory("nso-catalog"),suite=root.resolve("suite");
+            var maps=new java.io.ByteArrayOutputStream();var m=new java.io.DataOutputStream(maps);
+            m.writeByte(8);m.writeByte(2);m.writeUTF("Làng Tone");m.writeUTF("Rừng\u0007 Aokigahara");
+            m.writeByte(1);m.writeUTF("Kanata");m.writeShort(1);m.writeShort(2);m.writeShort(3);m.writeByte(1);m.writeByte(1);m.writeUTF("Nói chuyện");
+            m.writeShort(1);m.writeByte(1);m.writeUTF("Ốc sên");m.writeInt(300);m.writeByte(0);m.writeByte(0);
+            var items=new java.io.ByteArrayOutputStream();var it=new java.io.DataOutputStream(items);
+            it.writeByte(39);it.writeByte(1);it.writeUTF("HP tối đa: +#");it.writeByte(1);
+            it.writeShort(2);for(String name:List.of("Đá cấp 1","Bình HP cực tiểu")){it.writeByte(16);it.writeByte(2);it.writeUTF(name);it.writeUTF("mô tả");it.writeByte(1);it.writeShort(5);it.writeShort(-1);it.writeBoolean(false);}
+            java.util.function.BiConsumer<String,byte[]> store=(name,record)->{try{
+                var b=new java.io.ByteArrayOutputStream();var o=new java.io.DataOutputStream(b);o.writeUTF(name);o.writeInt(1);o.writeLong(0);o.writeInt(2);o.writeInt(1);o.writeInt(record.length);o.write(record);
+                Files.createDirectories(suite);Files.write(suite.resolve("vj"+name+".rs"),b.toByteArray());}catch(Exception e){throw new RuntimeException(e);}};
+            store.accept("map",maps.toByteArray());store.accept("item",items.toByteArray());
+            var catalog=GameCatalog.fromRms(suite,"Bokken");
+            check(((List<?>)catalog.get("maps")).equals(List.of(Map.of("id",0,"name","Làng Tone"),Map.of("id",1,"name","Rừng Aokigahara"))),"maps "+catalog.get("maps"));
+            check(Data.map(((List<?>)catalog.get("items")).get(1)).get("name").equals("Bình HP cực tiểu")&&Integer.valueOf(1).equals(Data.map(((List<?>)catalog.get("items")).get(1)).get("id")),"items");
+            check(Data.map(((List<?>)catalog.get("mobs")).get(0)).get("hp").equals(300)&&Data.map(((List<?>)catalog.get("npcs")).get(0)).get("name").equals("Kanata"),"mobs/npcs");
+            check(!Json.write(catalog).contains("mô tả"),"descriptions are not exported");
+            byte[] trailing=Arrays.copyOf(maps.toByteArray(),maps.size()+1);
+            try{GameCatalog.parseMaps(trailing);throw new AssertionError("trailing bytes accepted");}catch(java.io.IOException expected){}
+            try{GameCatalog.parseItems(Arrays.copyOf(items.toByteArray(),items.size()-3));throw new AssertionError("truncated record accepted");}catch(java.io.IOException expected){}
+            rejects(()->GameCatalog.fromRms(suite,"../x"),"INVALID_SERVER");
+            Files.delete(suite.resolve("vjitem.rs"));
+            try{GameCatalog.fromRms(suite,"Bokken");throw new AssertionError("missing cache accepted");}catch(java.io.IOException expected){check(expected.getMessage().equals("CATALOG_NOT_CACHED"),"missing cache code");}
+            store.accept("item",items.toByteArray());
+            AtomicReference<Path> rms=new AtomicReference<>(root.resolve("not-yet"));
+            Worker worker=new Worker(){
+                boolean up;public void start(){up=true;}public boolean alive(){return up;}public void close(){up=false;}
+                public Map<String,Object> request(Map<String,Object> c){return Map.of("result","snapshot".equals(c.get("cmd"))?Map.of("inGame",true,"characterName","fan"):Map.of("buffActive",false));}
+                public Path rmsSuite(){return rms.get();}
+            };
+            AtomicLong now=new AtomicLong(1000);var secrets=new Secrets.Memory();secrets.put("slot-01","x".toCharArray());
+            Path state=root.resolve("state");
+            try(var manager=new SlotManager(state,id->worker,secrets,false,now::get,profile->{})) {
+                var a=profile("01");Data.section(a,"account").put("server","Bokken");manager.save("01",a);
+                rejects(()->manager.catalog("Bokken"),"CATALOG_NOT_AVAILABLE");
+                manager.start("01");manager.tick();
+                check("RUNNING".equals(first(manager).get("state")),"slot not running: "+first(manager));
+                rejects(()->manager.catalog("Bokken"),"CATALOG_NOT_AVAILABLE");
+                rms.set(suite);now.addAndGet(10_000);manager.tick();
+                rejects(()->manager.catalog("Bokken"),"CATALOG_NOT_AVAILABLE");
+                now.addAndGet(30_000);manager.tick();
+                String served=manager.catalog("Bokken");
+                check(served.contains("Rừng Aokigahara")&&served.contains("\"server\":\"Bokken\""),"catalog not imported after login");
+                check(Files.getPosixFilePermissions(GameCatalog.file(state,"Bokken")).equals(java.nio.file.attribute.PosixFilePermissions.fromString("rw-------")),"catalog permissions");
+                rejects(()->manager.catalog("NotAServer"),"SERVER_NOT_IN_CATALOG");
+                rejects(()->manager.catalog("Tessen"),"CATALOG_NOT_AVAILABLE");
+            }
+        });
+        test("farm rates: same-level EXP gains, net yen, no bridging across gaps or level changes, 2-minute minimum",()->{
+            var r=new FarmRates();java.util.function.Function<Object[],Map<String,Object>> snap=v->Map.of("inGame",true,"level",v[0],"exp",v[1],"yen",v[2]);
+            long t=0;r.add(t,snap.apply(new Object[]{10,1000L,500}));
+            for(int i=1;i<=11;i++){t+=10_000;r.add(t,snap.apply(new Object[]{10,1000L+i*100,500+i*10}));}
+            var early=r.summary(t);check(!early.containsKey("expPerHour")&&early.get("windowSeconds").equals(110L),"rate before 2 minutes? "+early);
+            t+=10_000;r.add(t,snap.apply(new Object[]{10,2300L,630}));
+            var m=r.summary(t);check(((Number)m.get("expPerHour")).longValue()==39000L&&((Number)m.get("yenPerHour")).longValue()==3900L,"rates "+m);
+            t+=10_000;r.add(t,snap.apply(new Object[]{11,50L,630}));
+            var lv=r.summary(t);check(((Number)lv.get("expPerHour")).longValue()==36000L,"level-up interval counted EXP "+lv);check(((Number)lv.get("levelsPerHour")).doubleValue()>25,"level not counted "+lv);
+            t+=120_000;r.add(t,snap.apply(new Object[]{11,5000L,9999}));
+            check(r.summary(t).get("windowSeconds").equals(130L),"a 2-minute gap was bridged "+r.summary(t));
+            r.add(t+1000,snap.apply(new Object[]{11,6000L,9999}));check(r.summary(t+1000).get("windowSeconds").equals(130L),"samples closer than 5s counted");
+            r.add(t+10_000,Map.of("inGame",false));r.add(t+20_000,snap.apply(new Object[]{11,9000L,9999}));
+            check(r.summary(t+20_000).get("windowSeconds").equals(130L),"out-of-game segment bridged");
+            t+=20_000;for(int i=0;i<400;i++){t+=10_000;r.add(t,snap.apply(new Object[]{11,9000L+i,9999}));}
+            check(((Number)r.summary(t).get("windowSeconds")).longValue()<=3600,"window not bounded to one hour");
+        });
+        test("daemon restart shows previously running slots as resumable and never starts them by itself",()->{
+            Path root=Files.createTempDirectory("nso-resume");AtomicInteger starts=new AtomicInteger();
+            Worker.class.getName();
+            SlotManager.Factory factory=id->new Worker(){boolean up;public void start(){starts.incrementAndGet();up=true;}public boolean alive(){return up;}public void close(){up=false;}
+                public Map<String,Object> request(Map<String,Object> c){return Map.of("result","snapshot".equals(c.get("cmd"))?Map.of("inGame",true):Map.of("buffActive",false));}};
+            try(var manager=new SlotManager(root,factory,new Secrets.Memory(),true,System::currentTimeMillis)) {
+                manager.save("01",profile("01"));manager.save("02",profile("02"));manager.start("01");manager.tick();
+                check(manager.resumable().isEmpty(),"running slot listed as resumable");
+            }
+            int before=starts.get();
+            try(var manager=new SlotManager(root,factory,new Secrets.Memory(),true,System::currentTimeMillis)) {
+                for(int i=0;i<3;i++)manager.tick();
+                check(starts.get()==before,"daemon restart started a worker");
+                check(manager.resumable().equals(List.of("01")),"resumable "+manager.resumable());
+                check(Boolean.TRUE.equals(first(manager).get("resumable"))&&Boolean.FALSE.equals(first(manager).get("desired")),"status row");
+                manager.stop("01");check(manager.resumable().isEmpty(),"explicit stop keeps resume offer");
+                manager.start("02");
+            }
+            try(var manager=new SlotManager(root,factory,new Secrets.Memory(),true,System::currentTimeMillis)) {
+                check(manager.resumable().equals(List.of("02")),"stopped slot offered again, or running one lost: "+manager.resumable());
+            }
+            Files.writeString(root.resolve("running.json"),"{not json");
+            try(var manager=new SlotManager(root,factory,new Secrets.Memory(),true,System::currentTimeMillis)){check(manager.resumable().isEmpty(),"corrupt resume file");}
+        });
+        test("soak recorder appends private JSON lines per slot with process metrics and no credentials, and rotates",()->{
+            Path root=Files.createTempDirectory("nso-soak");
+            var rec=new SoakRecorder(root,pid->Map.of("rssKb",123456L,"threads",42L,"openFiles",77L));
+            var line=rec.record(List.of(new LinkedHashMap<>(Map.of("slot","01","state","RUNNING","pid",4242L,"reconnects",2,"rates",Map.of("windowSeconds",0)))));
+            Path file=root.resolve("metrics/slot-01.jsonl");
+            check(Files.getPosixFilePermissions(file).equals(java.nio.file.attribute.PosixFilePermissions.fromString("rw-------")),"metrics permissions");
+            var row=Data.object(Files.readString(file).trim());
+            check(row.get("rssKb").equals(123456L)&&row.get("threads").equals(42L)&&!row.containsKey("pid")&&row.containsKey("ts"),"row "+row);
+            rejects(()->rec.record(List.of(Map.of("slot","../x"))),"INVALID");
+            String big="x".repeat(1<<16);
+            for(int i=0;i<90;i++)rec.record(List.of(Map.of("slot","01","pad",big)));
+            check(Files.exists(root.resolve("metrics/slot-01.jsonl.1"))&&Files.size(file)<=SoakRecorder.MAX_BYTES,"not rotated");
+            var mac=SoakRecorder.macStats(ProcessHandle.current().pid());
+            check(((Number)mac.get("rssKb")).longValue()>1000&&((Number)mac.get("threads")).longValue()>3&&((Number)mac.get("openFiles")).longValue()>3,"macOS ps/lsof sampling "+mac);
+            try(var manager=new SlotManager(root.resolve("m"),id->new Worker(){boolean up;public void start(){up=true;}public boolean alive(){return up;}public void close(){up=false;}public long pid(){return 99;}
+                public Map<String,Object> request(Map<String,Object> c){return Map.of("result","snapshot".equals(c.get("cmd"))?Map.of("inGame",true,"level",3,"exp",5L,"yen",7):Map.of("buffActive",false));}},new Secrets.Memory(),true,System::currentTimeMillis)) {
+                var p=profile("01");Data.section(p,"account").put("username","secret-user");manager.save("01",p);manager.start("01");manager.tick();
+                var targets=manager.metricsTargets();check(targets.size()==1&&targets.get(0).get("pid").equals(99L)&&targets.get(0).get("level").equals(3),"targets "+targets);
+                check(!Json.write(targets).contains("secret-user"),"account name in metrics");
+            }
+        });
+        test("daemon persists learned skill-to-effect bindings per server and sends them to every Fan coordination",()->{
+            Path root=Files.createTempDirectory("nso-effects");List<Map<String,Object>> sent=Collections.synchronizedList(new ArrayList<>());
+            AtomicReference<Map<String,Object>> learned=new AtomicReference<>(Map.of());
+            SlotManager.Factory factory=id->new Worker(){boolean up;public void start(){up=true;}public boolean alive(){return up;}public void close(){up=false;}
+                public Map<String,Object> request(Map<String,Object> c){
+                    if("coordination".equals(c.get("cmd")))sent.add(c);
+                    if("snapshot".equals(c.get("cmd"))){var m=new HashMap<String,Object>(self());m.put("buffEffectBindings",learned.get());return Map.of("result",m);}
+                    return Map.of("result",Map.of("buffActive",true));}};
+            try(var manager=new SlotManager(root,factory,new Secrets.Memory(),true,System::currentTimeMillis)) {
+                manager.save("02",buffer());manager.start("02");manager.tick();
+                check(!sent.isEmpty()&&Data.map(sent.get(sent.size()-1).get("buffEffects")).isEmpty(),"bindings before learning");
+                learned.set(Map.of("10",9L,"bad","x","20",999L));manager.tick();manager.tick();
+                check(Data.map(sent.get(sent.size()-1).get("buffEffects")).equals(Map.of("10",9L)),"learned binding not forwarded or invalid accepted: "+sent.get(sent.size()-1).get("buffEffects"));
+            }
+            Path file=root.resolve("catalog/Bokken-buff-effects.json");
+            check(Files.exists(file)&&Files.getPosixFilePermissions(file).equals(java.nio.file.attribute.PosixFilePermissions.fromString("rw-------")),"bindings not persisted privately");
+            sent.clear();learned.set(Map.of());
+            try(var manager=new SlotManager(root,factory,new Secrets.Memory(),true,System::currentTimeMillis)) {
+                manager.start("02");manager.tick();
+                check(Data.map(sent.get(sent.size()-1).get("buffEffects")).equals(Map.of("10",9L)),"restart lost bindings");
             }
         });
         System.out.println("TOTAL pass="+pass+" fail="+fail);

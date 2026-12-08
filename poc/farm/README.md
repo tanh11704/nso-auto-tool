@@ -25,7 +25,7 @@ Mở `http://127.0.0.1:8787`, nhập nội dung file `/private/tmp/nso-farm-demo
 poc/nso-farmd --mode live
 ```
 
-Không cần file duyệt, cửa sổ thời gian, hash profile hay evidence P5; ô nào có mật khẩu trong Keychain và dùng **Chung IP** đều Start được, mỗi ô theo server của nó (mọi server trong `servers.json`). Mỗi lần (re)start, daemon resolve host của server trong catalog thành một IPv4 và ghi `live-policy/slot-XX.json` (0600). Lớp bảo vệ giữ nguyên: worker vẫn bị `sandbox-exec` chặn mọi INET và không tự DNS, chỉ ra mạng qua relay UDS tới đúng IP:port đã ghim; guard agent, pin hash `game.jar`, mật khẩu từ Keychain. IP riêng/proxy chưa hỗ trợ chạy thật (`PROXY_GCF_NOT_READY`). Daemon vẫn không tự Start ô khi mở.
+Không cần file duyệt, cửa sổ thời gian, hash profile hay evidence P5; ô nào có mật khẩu trong Keychain và dùng **Chung IP** đều Start được, mỗi ô theo server của nó (mọi server trong `servers.json`). Mỗi lần (re)start, daemon resolve host của server trong catalog thành một IPv4 và ghi `live-policy/slot-XX.json` (0600). Lớp bảo vệ giữ nguyên: worker vẫn bị `sandbox-exec` chặn mọi INET và không tự DNS, chỉ ra mạng qua relay UDS tới đúng IP:port đã ghim; guard agent, pin hash `game.jar`, mật khẩu từ Keychain. Ô dùng **IP riêng** (một proxy trong pool, hoặc "Tự gán proxy") đi qua proxy SOCKS5 của nó, xem [IP riêng qua proxy](#ip-riêng-qua-proxy-socks5-chạy-thật). Daemon vẫn không tự Start ô khi mở. Các ô đang chạy lúc daemon tắt được hiện nút **Chạy lại N ô trước đó**, và chỉ chạy khi người dùng bấm.
 
 `--mode offline` chỉ quản lý cấu hình và chuẩn bị gate. Start game thật vẫn trả `NETWORK_GATE_P5`. Chế độ `p5` yêu cầu policy đã được duyệt, còn hạn và khớp chính xác profile; không tự khởi động ô khi mở daemon.
 
@@ -109,12 +109,12 @@ Danh sách 14 server/pin nằm tại `resources/farm/servers.json` và `.sha256`
 ## Phạm vi đã có và giới hạn
 
 - Profile/schema strict, chống vòng leader/cùng server, BUFFER loại trừ Tàn sát, tối đa 16 ô, giới hạn/tự gán proxy, atomic 0600/0700 store.
-- Supervisor retry 5 lần, backoff 2–32 s, stop có xác nhận process chết; delete dọn state/ref. Desired RUNNING không tự phục hồi khi mở daemon.
+- Supervisor retry 5 lần, backoff 2–32 s, stop có xác nhận process chết; delete dọn state/ref. Desired RUNNING không tự phục hồi khi mở daemon (chỉ hiện `resumable`, chạy lại bằng `POST /api/resume` khi người dùng bấm).
 - HTTP loopback + token/Host/Origin/CSP; SSE mỗi giây, tối đa 4 stream; card/panel/tab, PNG 2 fps và pool proxy.
 - Snapshot/readback, năm mảng server trùng tên khác descriptor, frame PNG và key input.
 - Chưa mở các tùy chọn chưa map: thức ăn/mua đồ, lọc loot/quái riêng, đan/phân thân, far buff, tự cộng điểm, remap và các engine P7. Activate thật từ chối cấu hình đó thay vì lặng lẽ bỏ qua.
 - `B.aY()` trong grinder không kiểm cờ tắt HP/MP; cấu hình muốn tắt hồi HP/MP bị từ chối khi activate grinder. Buffer dùng cờ idle và ngưỡng đã map.
-- Proxy SOCKS5 transport được thử bằng proxy local (auth + ATYP DOMAIN + tunnel); chưa nối GCF game, chưa có cam kết chống rò IP khi chạy live.
+- Proxy SOCKS5 đã nối vào GCF game trong `--mode live` và được kiểm bằng proxy/server giả trên loopback trong sandbox. Chưa chạy qua proxy thật tới server game (lượt proxy của gate P5 vẫn còn mở).
 - UI được kiểm tra JS/static assets/API/SSE/PNG; chưa kiểm tra trực quan do browser access host không khả dụng trong phiên trước.
 
 ## Kiểm tra offline
@@ -124,7 +124,10 @@ poc/farm/test-mapping.sh         # scheduler / login state machine / error codes
 poc/farm/test-packets.sh         # game.jar thật, world/socket/packet queue giả, OS deny-all
 poc/farm/test-bridge.sh          # worker UDS thật, guard, config/readback/PNG, credential canary
 poc/farm/test.sh                 # profile / daemon / JVM / UDS / HTTP / gate P5
-poc/farm/test-p5-network.sh      # relay + sandbox + GCF + expiry, chỉ TCP loopback giả
+poc/farm/test-p5-network.sh      # relay + sandbox + GCF + expiry + SOCKS5, chỉ TCP loopback giả
+poc/farm/soak-offline.sh 5 2     # soak worker thật offline (phút, số worker); build riêng
+python3 tooling/check_legacy_descriptors.py   # mọi member legacy khớp descriptor game.jar ghim
+node poc/farm/tests/UICatalogTests.js
 poc/scripts/run-tests.sh all     # regression lifecycle/RMS/network PoC
 node --check poc/farm/resources/farm/app.js
 python3 tooling/audit_snapshot.py --check
@@ -247,3 +250,37 @@ Script build riêng dưới `/private/tmp/nso-poc/build-app-*`, chạy kiểm th
 - **Bằng chứng runtime offline:** `EquipmentFormTests` dùng game.jar thật, world/hành trang/socket bộ nhớ và bảng server giả. Đã kiểm chọn/trả vật phẩm, giới hạn số ô/bảo hiểm, thiếu tiền/bảng giá, đồ tối đa, thay đổi hành trang, packet 21 chính xác, xác nhận khóa đồ/dư đá, ngăn gửi lặp khi client đang chờ và packet 93 chỉ đọc đúng nhân vật. Không dùng tài khoản/vật phẩm thật, chưa chứng nhận kết quả nâng cấp hay nhiệm vụ trên server thật.
 
 Nguồn: [UI/handler PC](../../legacy/NST_PC_V1/game/bP.case.java), [API packet PC](../../legacy/NST_PC_V1/game/bK.case.java), [parser bảng server](../../legacy/NST_PC_V1/game/bH.case.java), [model vật phẩm](../../legacy/NST_PC_V1/game/aT.case.java), [test tái lập](tests/EquipmentFormTests.java). Chạy lại `poc/farm/test-app-mapping.sh`; build/daemon hiện hành vẫn được giữ nguyên.
+
+## IP riêng qua proxy SOCKS5 (chạy thật)
+
+Trong `--mode live`, ô có `network.group` là một proxy (`proxy-…`) được ghim policy `transport: SOCKS5` thay vì direct:
+
+- Daemon chỉ resolve **host của proxy** thành IPv4. Host server game giữ nguyên dạng tên trong catalog và được gửi cho proxy (SOCKS5 ATYP DOMAIN), để proxy tự resolve. Policy không có IP server game và không chứa mật khẩu. Relay đọc mật khẩu proxy từ Keychain mỗi lần mở kết nối.
+- Không có đường direct để fallback. Lỗi proxy đầu tiên (`PROXY_DOWN`, `PROXY_AUTH_FAILED`, `PROXY_CREDENTIALS_REQUIRED`) được chốt trong relay: relay đóng hẳn, game không kết nối lại được, và supervisor dừng ô với lỗi terminal, không retry.
+- Worker vẫn bị `sandbox-exec` chặn mọi INET và DNS, kể cả tới chính proxy. Chỉ relay trong daemon mở socket.
+- Kiểm offline (`test-p5-network.sh`): GCF trong sandbox → UDS → relay → proxy SOCKS5 giả có xác thực → server giả. Server giả chỉ nhận kết nối do proxy tunnel; proxy chỉ nhận tên host. Khi giết proxy, relay chốt `PROXY_DOWN` và server không nhận thêm kết nối nào. Sai mật khẩu proxy thì không có kết nối game.
+- Chưa thử với proxy thật. Đây là lượt "qua proxy" của gate P5 và cần người dùng quyết định.
+
+## Danh mục map / item / quái (Tra cứu ID)
+
+Không tải danh sách từ Internet. Tên lấy từ chính dữ liệu server gửi cho client, mà client cache trong RMS sau khi đăng nhập (`vjmap`, `vjitem`). Mỗi server có thể khác nhau.
+
+- Định dạng bám đúng loader của client: `bH.c(DataInputStream)` gồm tên map (`cF.bm`), NPC (`cD.a`) và quái (`cC.a`); `bH.a(DataInputStream)` gồm nhãn option (`bP.a`) và mẫu item (`aX`). ID là chỉ số mảng như client gán. `check_legacy_descriptors.py` ghim thứ tự đọc của hai hàm này trong `game.jar`.
+- Sau khi một ô vào game, daemon tự đọc cache RMS của worker đó và ghi `catalog/<server>.json` (0600). API: `GET /api/catalog/<server>`. Nhập từ cache có sẵn, không cần mạng: `poc/nso-farmd --import-catalog <thư mục suite-nsotien> --server <tên>`.
+- UI: card hiện tên map; "Map điểm chờ" chọn theo tên; "Item lọc" chọn theo tên (mục này vẫn chưa hỗ trợ chạy thật nên chỉ xoá được); nút **Tra cứu ID** tìm map/item/quái/NPC theo tên (bỏ dấu) hoặc theo ID. Server chưa có dữ liệu thì UI giữ ô nhập số như cũ.
+- Bisento (cache từ lượt live 05/12): 183 map, 1159 item, 283 quái, 38 NPC; map 14 là "Rừng Aokigahara".
+
+## Hiệu ứng buff thật trên mục tiêu
+
+- Mỗi worker đọc hiệu ứng của **chính nhân vật mình**: `aM.A` gồm các `an` (template `bp.a`, loại `bp.n`, bắt đầu `an.bR`, độ dài `an.a:I` giây, tham số `an.b`). Thời gian còn lại tính giống client: `độ dài − (now/1000 − bắt đầu)`. Snapshot có `effects`.
+- Daemon chuyển `effects` của ô mục tiêu vào hint phối hợp của Quạt (`effectsObservedAt`, coi là tươi nếu không quá 5 s).
+- Client không cho biết skill nào tạo hiệu ứng nào, nên cặp ghép được học: các lần gửi còn mở tới một mục tiêu (trong 8 s) được ghép với các hiệu ứng mới hoặc vừa được làm mới, theo thứ tự áp dụng. Số lượng phải khớp, thừa thì bỏ. Một cặp phải thấy giống nhau 2 lần mới được dùng. Daemon lưu cặp ghép theo server tại `catalog/<server>-buff-effects.json` và gửi lại mỗi lần phối hợp, nên Quạt khởi động lại không phải học lại.
+- Khi đã có cặp ghép và danh sách tươi: chỉ buff khi mục tiêu thiếu hiệu ứng hoặc còn không quá 10 s. Ngược lại vẫn dùng ước tính cũ. Card Quạt ghi "Lịch buff: theo hiệu ứng server" hoặc "ước tính".
+- Đã kiểm trên model `an`/`bp` thật của `game.jar` (offline) và bằng logic thuần. Chưa quan sát trên server thật; giả định `an.bR` là epoch giây (client cũng tính như vậy) là INFERRED. Nhân vật ngoài hệ thống không có danh sách hiệu ứng, nên vẫn dùng ước tính.
+
+## Tốc độ farm và số đo soak
+
+- Card hiện EXP/giờ và Yên/giờ trong cửa sổ trượt 60 phút. Cần đo ít nhất 2 phút mới hiện số. EXP chỉ cộng phần tăng trong cùng cấp; khoảng có lên cấp thì bỏ qua (chưa xác minh EXP có về 0 khi lên cấp hay không). Yên là thay đổi ròng. Khoảng mất dữ liệu quá 30 s không được nối. Card cũng hiện thời gian kết nối liên tục và số lần kết nối lại.
+- Daemon ghi `metrics/slot-XX.jsonl` (0600, xoay vòng ở 5 MB) mỗi 60 s cho mỗi ô đang chạy: trạng thái, thời gian chạy và kết nối liên tục, số lần kết nối lại, level/EXP/yên/map, tốc độ, hiệu ứng, cùng RSS/thread/FD của worker (`ps`/`lsof`, lấy ngoài lock supervisor). Không ghi tên tài khoản, mật khẩu, token hay địa chỉ mạng. Đây là nguồn số liệu cho bài 1 giờ P5 và soak P6, thay cho script tạm.
+- `poc/farm/soak-offline.sh PHÚT SỐ_WORKER` chạy worker game thật (không đăng nhập, sandbox deny-all), gọi snapshot/frame như daemon và đánh giá độ dốc RSS (chỉ xét khi chạy từ 30 phút trở lên) cùng độ trôi thread/FD sau warm-up. Script không kiểm logic trong game hay mạng; phần đó thuộc soak P6.
+

@@ -1,0 +1,19 @@
+#!/bin/sh
+# Offline soak of real guarded workers (no login, OS deny-all). Usage: soak-offline.sh [MINUTES=5] [WORKERS=2]
+# Builds into an isolated /private/tmp/nso-poc/build-soak-* so a running daemon's poc/build JAR is never replaced.
+set -eu
+here=$(CDPATH= cd "$(dirname "$0")/.." && pwd -P)
+minutes=${1:-5}; workers=${2:-2}
+out=$(mktemp -d /private/tmp/nso-poc/build-soak-XXXXXX)
+state=$(mktemp -d /private/tmp/nso-poc/soak-XXXXXX)
+active="$here/build/nso-poc.jar"; before=$( [ -f "$active" ] && shasum -a 256 "$active" | cut -d' ' -f1 || echo none )
+NSO_POC_BUILD_OUT="$out" "$here/build.sh" >/dev/null
+javac --release 21 -encoding UTF-8 -cp "$out/nso-poc.jar:$here/../NSO-CLI/lib/MICRO_NST.jar" -d "$out/test-classes" "$here/farm/tests/SoakOffline.java"
+mkdir -p "$here/farm/results"
+status=0
+java -Dnso.poc.home="$here" -Dnso.soak.jar="$out/nso-poc.jar" -cp "$out/test-classes:$out/nso-poc.jar:$here/../NSO-CLI/lib/MICRO_NST.jar" nso.farm.SoakOffline "$minutes" "$workers" "$state" > "$here/farm/results/soak-offline-last-run.txt" 2>&1 || status=$?
+after=$( [ -f "$active" ] && shasum -a 256 "$active" | cut -d' ' -f1 || echo none )
+[ "$before" = "$after" ] || { echo "FAIL active poc/build/nso-poc.jar changed" >> "$here/farm/results/soak-offline-last-run.txt"; status=1; }
+echo "metrics: $state/metrics" >> "$here/farm/results/soak-offline-last-run.txt"
+cat "$here/farm/results/soak-offline-last-run.txt"
+exit $status

@@ -39,7 +39,9 @@ poc/farm/test-packets.sh      # real game.jar, fake world/socket, sandbox deny-a
 poc/farm/test-bridge.sh       # real worker over UDS, guard agent, readback/PNG
 poc/farm/test-p5-network.sh   # relay + sandbox + GCF, loopback TCP only
 poc/farm/test-follow.sh | test-visit.sh | test-app-mapping.sh   # aggregate suites in an ISOLATED build
-node poc/farm/tests/UIAppTests.js   # (also UIAuthTests, UISettingsTests, UIVisitTests)
+node poc/farm/tests/UIAppTests.js   # (also UIAuthTests, UISettingsTests, UIVisitTests, UICatalogTests)
+poc/farm/soak-offline.sh 5 2  # real guarded workers offline (minutes, workers), isolated build, RSS/thread/FD verdict
+python3 tooling/check_legacy_descriptors.py   # every legacy member reference vs javap of pinned game.jar (--self-test)
 python3 tooling/check_docs.py --matrix   # docs links / required paths
 ```
 
@@ -57,7 +59,8 @@ python3 tooling/check_docs.py --matrix   # docs links / required paths
   - `SlotManager`: owns up to 16 slot profiles (`Profiles`, strict JSON via `Data`), desired state, a serialized tick/supervisor with retry/backoff, and one isolated worker process per running slot (`ProcessWorker` real / `FakeWorkerMain` fake, both over JSON-line UDS). Also coordinates multiple Fans (buffers) across target slots (`SharedTargets`).
   - Inside the worker, the game is driven through a **reflection boundary**: `LegacyAccess` (resolve every obfuscated member by name **and** descriptor), `LegacyBridge` (config/readback), `LegacyGamePort` (login/char-select/skills/activation against obfuscated classes like `bK`, `aM`, `bj`, `bP`), `NativeApp` (HTML projection of the client's own menus/forms for "app control" mode).
   - Automation logic is kept pure/testable: `LoginController` (nonblocking state machine; supervisor owns retries), `SkillScheduler`, `BuffPolicy`, `BuffTargetQueue`, `BuffVisitController`, `FollowController`.
-  - Networking: workers are always INET-denied by sandbox. The game's GCF socket is redirected (`DirectGameConnector`) to a UDS, and `GameEgressRelay` in the daemon forwards it to one fixed numeric IP:port resolved by the daemon. `P5Policy`/`P5Evidence` model approved windows; `Socks5` is a proxy spike, not yet wired to the game.
+  - Networking: workers are always INET-denied by sandbox. The game's GCF socket is redirected (`DirectGameConnector`) to a UDS, and `GameEgressRelay` in the daemon forwards it either to one fixed numeric IP:port resolved by the daemon (DIRECT, "shared" slots) or, in live mode for proxy slots, through `Socks5` to the pinned proxy IP with the game host sent as a name (SOCKS5). A proxy failure is latched (`PROXY_DOWN`/`PROXY_AUTH_FAILED`), closes the relay and stops the slot terminally; there is never a direct fallback. `P5Policy`/`P5Evidence` model approved windows.
+  - Game data: `GameCatalog` parses the client's own RMS caches (`vjmap`, `vjitem`) into per-server map/item/mob/NPC names (`catalog/<server>.json`, `/api/catalog/<server>`); `BuffEffects` learns skill → effect-template bindings from targets' own `aM.A` effect lists; `FarmRates` and `SoakRecorder` (`metrics/slot-XX.jsonl`) give rates and soak evidence.
   - `resources/farm/servers.json` + `.sha256` is the pinned server catalog; edit both together.
 - **`poc/apple/*`** — separate iOS/macOS investigations (energy harness in Python/Swift, iOS lifecycle Xcode project, j2objc/Swift portability spike), each with its own README and scripts.
 - **`tooling/`** — offline Python checks (hash audit, docs links, class completeness).

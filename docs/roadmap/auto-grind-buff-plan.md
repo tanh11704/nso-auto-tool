@@ -10,12 +10,12 @@ Mã/cách chạy và gate hiện tại: [poc/farm/README](../../poc/farm/README.
 |---|---|---|
 | P0 | Descriptor skill đã học/class6/type2–4/MP/cooldown/range, login và chọn nhân vật theo tên; kiểm packet bằng PC binary thật | Đối chiếu skill/hiệu ứng thật ở P5; các tùy chọn khác ngoài scope vẫn chưa map |
 | P1 | Configure/login/activate/deactivate, snapshot, 14 server + NJlink, PNG/key; guard agent block bv.s trước HTTP/DNS, không sửa JAR gốc | GCF + relay một đích đã kiểm loopback; P5 direct đã mở riêng theo quyết định, OS vẫn deny INET |
-| P1b | SOCKS5 auth + remote-domain + tunnel với proxy giả | Nối GCF và proxy-only OS policy, chưa kiểm tra proxy tới game |
+| P1b | 07/12: SOCKS5 nối vào GCF trong `--mode live` (policy `SOCKS5`, chỉ resolve host proxy, host game do proxy resolve, không có IP game/mật khẩu trong policy). Lỗi proxy được chốt thành `PROXY_DOWN`/`PROXY_AUTH_FAILED`, ô dừng hẳn, không fallback direct; kiểm bằng proxy/server giả loopback trong sandbox | Chưa thử proxy thật tới server game (lượt proxy của P5) |
 | P2 | Profile/store/supervisor, Keychain read/write/delete, login pending không bị restart, lỗi terminal không retry, một JVM/ô | Đã đọc secret nội bộ và login live đúng nhân vật; còn acceptance ổn định 1h |
 | P3 | HTTP/token/SSE, card/panel/tabs/frame; thêm chọn tên nhân vật và nút chuẩn bị hồ sơ P5 | Chưa kiểm trực quan bằng browser |
-| P4 | Scheduler ALL_BUFF riêng không bỏ ID 67–72, tầm/cooldown/MP/target/dead-party revive; grinder activate vào legacy w; loại trừ hai mode | Hiệu lực/đối tượng thật cần đối chiếu P5; ngoài tầm hiện chờ, chưa tự chạy theo |
+| P4 | Scheduler ALL_BUFF riêng không bỏ ID 67–72, tầm/cooldown/MP/target/dead-party revive; grinder activate vào legacy w; loại trừ hai mode. 07/12: đọc hiệu ứng thật `aM.A`/`an`/`bp` của từng ô mục tiêu, học cặp skill → hiệu ứng (xác nhận 2 lần, lưu theo server), lịch buff theo thời gian còn lại thật | Hiệu lực/đối tượng thật cần đối chiếu P5; nhân vật ngoài hệ thống vẫn dùng ước tính |
 | P5 | Review/policy 0600; GCF → UDS → relay một đích, OS deny INET, expiry độc lập; đã kiểm loopback và boot worker. Người dùng xác nhận endpoint Bisento, credential đã lưu và tài khoản phụ ô 01 | Đã duyệt 05/12, login/select đúng nhân vật; tới map14 theo yêu cầu, có EXP tăng. Có dừng sửa map/frame nên chưa đủ 1h liên tục; buff/proxy còn mở |
-| P6–P7 | Chưa chạy | Soak và engine bổ sung sau P5 |
+| P6–P7 | 07/12: daemon tự ghi `metrics/slot-XX.jsonl` (RSS/thread/FD, kết nối lại, thời gian liên tục, tốc độ, hiệu ứng); soak offline worker thật `soak-offline.sh`; EXP/Yên/cấp mỗi giờ trên card; khôi phục sau restart chỉ hiển thị. Danh mục map/item/quái theo server từ cache RMS của client | Soak live 8–24 h; remap/đổi map hết boss/tự sát hết MP |
 
 Kiểm tra bản adapter: **10/10** mapping, **9/9** packet fixture, **9/9** UDS bridge, **19/19** daemon/gate, **34/34** regression PoC; audit **4.226 file gốc không đổi**.
 
