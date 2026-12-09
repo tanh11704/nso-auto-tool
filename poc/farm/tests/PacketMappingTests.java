@@ -358,6 +358,16 @@ public final class PacketMappingTests {
                     check(((Number)r.get("c","F",int.class,task)).intValue()==((Number)r.get("cF","W",short.class,null)).intValue()
                         &&((Number)r.get("c","G",int.class,task)).intValue()==((Number)r.get("cF","Y",byte.class,null)).intValue(),"grind task does not remember the map/zone to walk back to");
                 }finally{put("B","c",type("c"),null,null);put("aM","cz",int.class,self,oldHp);put("aM","bW",boolean.class,null,false);put("B","aq",boolean.class,null,oldAq);port.deactivate();}
+                var fanRecovery=Profiles.defaults("01");fanRecovery.put("role","BUFFER");Data.section(fanRecovery,"buff").putAll(Map.of("reviveSelf",true,"reviveSelfWaitSeconds",10,"anchorMode","START_POSITION","targetName","external"));
+                put("aM","cz",int.class,self,100);port.activate(fanRecovery,true);port.tickSelfRecovery(fanRecovery,1000);
+                put("aM","cz",int.class,self,0);
+                check(capture(()->{port.tickSelfRecovery(fanRecovery,2000);port.tickBuff(fanRecovery,2000);}).isEmpty(),"dead Fan cast");
+                var recoveryPackets=capture(()->port.tickSelfRecovery(fanRecovery,12_000));
+                check(recoveryPackets.size()==1&&command(recoveryPackets.get(0))==247,"Fan did not request -9 once");
+                check(capture(()->port.tickSelfRecovery(fanRecovery,13_000)).isEmpty(),"Fan repeated -9");
+                put("aM","cz",int.class,self,100);check(!port.tickSelfRecovery(fanRecovery,14_000),"Fan did not release scheduling at home");
+                check(r.get("B","c",type("c"),null)==null&&port.buffActive(),"Fan started a grind task");port.deactivate();
+                ok("Fan self revive: no cast when dead, one -9 after wait, scheduler restored at home without grinding");
                 ok("remap: the real grind task leaves a dead character alone when off, returns to the village when on, and keeps its map/zone");
             }
             REPORT.println("TOTAL pass="+pass+" fail=0");System.exit(0);

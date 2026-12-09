@@ -9,6 +9,8 @@ public final class LegacyGamePort implements LoginController.Port {
     private final SkillScheduler scheduler = new SkillScheduler();
     private final FollowController follower=new FollowController();
     private final FollowController returnNavigator=new FollowController();
+    private final BuffRecovery recovery=new BuffRecovery();
+    private long selfVillageRequests;
     private final BuffVisitController visit=new BuffVisitController();
     private Map<String,Object> sharedTarget=Map.of();
     private List<Map<String,Object>> sharedTargets=List.of();
@@ -348,6 +350,7 @@ public final class LegacyGamePort implements LoginController.Port {
         out.put("followReason",followReason);out.put("followMoves",followMoves);out.put("followZoneRequests",followZoneRequests);
         List<String> members=new ArrayList<>();for(Object row:party())members.add(Objects.toString(r.get("bg","a",String.class,row),""));
         out.put("partyMembers",members);
+        out.put("selfRecovering",recovery.recovering());out.put("selfReviveFailed",recovery.failed());out.put("selfVillageRequests",selfVillageRequests);
         out.put("visitPhase",visit.phase().name());out.put("visitReason",visitReason);
         out.put("sharedTargetManaged",Boolean.TRUE.equals(sharedTarget.get("managed")));
         out.put("sharedTargetAvailable",sharedFresh(System.currentTimeMillis()));
@@ -517,9 +520,37 @@ public final class LegacyGamePort implements LoginController.Port {
         if(action.kind()==FollowController.Kind.WAIT&&"FOLLOW_IN_RANGE".equals(action.reason())&&seen==null)followReason="FOLLOW_WAITING_VISIBILITY";
         return Map.of("reason",followReason);
     }
+    /** Returns true while death/recovery owns movement and casting. Keeps buffEnabled for the daemon watchdog. */
+    public boolean tickSelfRecovery(Map<String,Object> profile,long now)throws Exception {
+        if(!"BUFFER".equals(profile.get("role"))||!inGame())return false;
+        if(r.get("B","c",type("c"),null)!=null){deactivate();buffReason=followReason="BUFF_WATCHDOG_DISABLED";return true;}
+        Object self=character();var cfg=Data.section(profile,"buff");boolean alive=number("aM","cz",int.class,self)>0,enabled=Boolean.TRUE.equals(cfg.get("reviveSelf"));
+        int map=number("cF","W",short.class,null),zone=number("cF","Y",byte.class,null),x=number("aM","ck",int.class,self),y=number("aM","cl",int.class,self);
+        if(enabled&&alive&&!recovery.recovering()&&visit.home()==null) {
+            var anchor="START_POSITION".equals(cfg.get("anchorMode"))?new FollowController.Target("home",map,zone,x,y):zonePole();
+            if(anchor==null){buffReason=followReason="WAITING_ZONE_POLE";return true;}
+            visit.home(anchor);anchorSource=Data.str(cfg,"anchorMode");
+        }
+        var home=visit.home();boolean atHome=home!=null&&map==home.map()&&zone==home.zone()&&Math.abs((long)x-home.x())<=12&&Math.abs((long)y-home.y())<=12;
+        var action=recovery.tick(alive,enabled,atHome,((Number)cfg.getOrDefault("reviveSelfWaitSeconds",30)).intValue(),now);
+        switch(action) {
+            case READY: return false;
+            case VILLAGE:
+                try{returnToVillage();recovery.requested(now);selfVillageRequests++;}
+                catch(IllegalStateException busy){if(!Set.of("NOT_DEAD","TRAVEL_IN_PROGRESS","NOT_IN_GAME").contains(busy.getMessage()))throw busy;}
+                break;
+            case HOME:
+                if(home==null){buffReason=followReason="WAITING_ZONE_POLE";return true;}
+                var ctx=new FollowController.Context(true,true,travelThread!=null&&travelThread.isAlive(),map,zone,home.map(),x,y,"home",null,12,12,128);
+                executeMovement(returnNavigator.known(ctx,home,now),now);break;
+            case WAIT: break;
+        }
+        buffReason=followReason=alive?"SELF_RETURNING":"SELF_DEAD";return true;
+    }
     public boolean followSettled(long now){return now>=followSettlingUntil&&(travelThread==null||!travelThread.isAlive());}
     public Map<String,Object> tickBuff(Map<String,Object> profile,long now)throws Exception {
         if(!bufferActive)return Map.of("reason",buffReason);
+        if(recovery.recovering()||number("aM","cz",int.class,character())<=0){buffReason="SELF_DEAD";return Map.of("reason",buffReason);}
         boolean station=Profiles.buffTrips(profile);
         if(station&&!visit.canCast())return Map.of("reason",visitReason);
         if(r.get("B","c",type("c"),null)!=null) {
@@ -653,7 +684,7 @@ public final class LegacyGamePort implements LoginController.Port {
     public boolean grindActive()throws Exception{return grinderActive&&type("w").isInstance(r.get("B","c",type("c"),null));}
     public String buffReason(){return buffReason;}
     public void deactivate()throws Exception {
-        bufferActive=false;grinderActive=false;scheduler.reset();buffReason="DISABLED";
+        bufferActive=false;grinderActive=false;scheduler.reset();recovery.reset();buffReason="DISABLED";
         follower.reset();returnNavigator.reset();visit.reset();sharedTarget=Map.of();sharedTargets=List.of();visitReason="DISABLED";followReason="DISABLED";followSettlingUntil=0;
         r.put("B","c",type("c"),null,null);r.put("B","as",boolean.class,null,false);
     }

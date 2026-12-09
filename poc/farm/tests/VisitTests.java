@@ -16,6 +16,14 @@ public final class VisitTests {
     }
     static Map<String,Object> position(){return Data.object("{\"inGame\":true,\"characterName\":\"fighter\",\"characterId\":43,\"map\":15,\"zone\":7,\"selfX\":900,\"selfY\":200,\"hp\":100,\"maxHp\":100,\"password\":\"must-not-forward\"}");}
     public static void main(String[] args)throws Exception {
+        var recovery=new BuffRecovery();
+        check(recovery.tick(false,true,false,30,0)==BuffRecovery.Action.WAIT,"self revive too early");
+        check(recovery.tick(false,true,false,30,30_000)==BuffRecovery.Action.VILLAGE,"missing village");recovery.requested(30_000);
+        check(recovery.tick(false,true,false,30,90_000)==BuffRecovery.Action.WAIT&&recovery.failed(),"repeat village or missing failure");
+        check(recovery.tick(true,true,false,30,91_000)==BuffRecovery.Action.HOME,"no home return");
+        check(recovery.tick(true,true,true,30,92_000)==BuffRecovery.Action.READY&&!recovery.recovering(),"buff did not resume");
+        check(recovery.tick(false,false,false,30,93_000)==BuffRecovery.Action.WAIT&&recovery.tick(false,false,false,30,193_000)==BuffRecovery.Action.WAIT,"disabled self revive sent village");
+        ok("Fan self recovery waits, requests once, reports failure, returns home and releases buff scheduling");
         var home=new FollowController.Target("home",15,5,100,100);var v=new BuffVisitController();
         check(v.update(true,true,true,false,0).equals("WAITING_ZONE_POLE"),"left without home");v.home(home);
         check(v.update(true,true,false,false,0).equals("BUFF_WAITING_READY")&&!v.canCast(),"left on cooldown");

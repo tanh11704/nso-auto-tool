@@ -25,7 +25,7 @@ public final class SlotManager implements AutoCloseable {
         boolean desired,applied,watchdog,loginFinished,appControl;
         long loginDeadline,observedAt;
         Integer lastHp,lastLevel;
-        long deadSince=-1,reviveRequestedAt=-1;boolean reviveFailed;
+        long deadSince=-1,reviveRequestedAt=-1,selfVillageRequests;boolean reviveFailed,selfReviveFailed;
         boolean bagFull,safetyPaused,deathStopped,deathLimitNotified;
         final DeathTracker deaths=new DeathTracker();
         Map<String,Object> homeAnchor=Map.of();
@@ -217,7 +217,7 @@ public final class SlotManager implements AutoCloseable {
         s.catalogRetryAt=0;
         s.wasRunning=false;
         s.reconnects=0;
-        s.connectedSince=0;s.lastHp=null;s.lastLevel=null;s.bagFull=false;s.safetyPaused=false;s.deathStopped=false;s.deathLimitNotified=false;s.deaths.reset();s.deadSince=-1;s.reviveRequestedAt=-1;s.reviveFailed=false;
+        s.connectedSince=0;s.lastHp=null;s.lastLevel=null;s.bagFull=false;s.safetyPaused=false;s.deathStopped=false;s.deathLimitNotified=false;s.deaths.reset();s.deadSince=-1;s.reviveRequestedAt=-1;s.reviveFailed=false;s.selfVillageRequests=0;s.selfReviveFailed=false;
         s.rates.reset();
         s.state=State.STARTING;
         saveRunning();
@@ -331,6 +331,12 @@ public final class SlotManager implements AutoCloseable {
         if(!s.loginFinished){s.connectedSince=clock.getAsLong();event(s,"IN_GAME",Map.of());}
         if(s.maintenanceSince>=0)event(s,"MAINTENANCE_ENDED",Map.of());
         observeEvents(s);
+        if("BUFFER".equals(s.profile.get("role"))) {
+            long requests=number(s.snapshot,"selfVillageRequests",0);
+            if(requests>s.selfVillageRequests)event(s,"REVIVE_TIMEOUT",position(s));s.selfVillageRequests=requests;
+            boolean failed=Boolean.TRUE.equals(s.snapshot.get("selfReviveFailed"));
+            if(failed&&!s.selfReviveFailed)event(s,"REVIVE_FAILED",position(s));s.selfReviveFailed=failed;
+        }
         s.loginFinished=true;s.loginMessage="";
         s.maintenanceSince=-1;
         s.state=State.IN_GAME;
@@ -608,7 +614,7 @@ public final class SlotManager implements AutoCloseable {
             return;
         }
         s.worker=null;
-        s.lastHp=null;s.lastLevel=null;s.safetyPaused=false;s.deadSince=-1;s.reviveRequestedAt=-1;s.reviveFailed=false;
+        s.lastHp=null;s.lastLevel=null;s.selfVillageRequests=0;s.selfReviveFailed=false;s.safetyPaused=false;s.deadSince=-1;s.reviveRequestedAt=-1;s.reviveFailed=false;
         s.snapshot=Map.of();
         s.applied=false;
         s.lastBuff=null;

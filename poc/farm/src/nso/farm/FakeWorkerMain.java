@@ -28,7 +28,7 @@ public final class FakeWorkerMain {
             Map<String,Object> profile=null,sharedTarget=Map.of(),homeAnchor=Map.of();
             List<?> sharedTargets=List.of();
             boolean buff=false,inGame=true,watchdogOff=false;
-            int map=1,zone=0,mp=100,bagSize=24,bagFree=24,hp=100;boolean grind=false;int villageRequests=0;
+            int map=1,zone=0,mp=100,bagSize=24,bagFree=24,hp=100;boolean grind=false;int villageRequests=0;var recovery=new BuffRecovery();long simulationOffset=0;
             // Simulated daily quests: one quest per dailyStepMs at the "school" map 22, 20 a day, then the task ends.
             long dailyStartedAt=0,dailyStepMs=2000;int dailyCount=0;boolean dailyRunning=false,dailyStalled=false;String loginError="",loginMessage="";
             // Simulated Tà Thú: each start takes one turn (when no quest is held) and kills the quest mob after taThuStepMs.
@@ -59,6 +59,14 @@ public final class FakeWorkerMain {
                     result=Map.of("configured",true);
                     break;
                     case "snapshot":
+                    if(profile!=null&&"BUFFER".equals(profile.get("role"))) {
+                        var cfg=Data.section(profile,"buff");boolean enabled=Data.bool(cfg,"reviveSelf");long now=System.currentTimeMillis()+simulationOffset;
+                        if(enabled&&hp>0&&!recovery.recovering()&&homeAnchor.isEmpty())homeAnchor=Map.of("map",map,"zone",zone,"x",100,"y",100);
+                        boolean atHome=!homeAnchor.isEmpty()&&map==((Number)homeAnchor.get("map")).intValue()&&zone==((Number)homeAnchor.get("zone")).intValue();
+                        var action=recovery.tick(hp>0,enabled,atHome,Data.integer(cfg,"reviveSelfWaitSeconds",10,600),now);
+                        if(action==BuffRecovery.Action.VILLAGE){villageRequests++;recovery.requested(now);}
+                        if(action==BuffRecovery.Action.HOME&&!homeAnchor.isEmpty()){map=((Number)homeAnchor.get("map")).intValue();zone=((Number)homeAnchor.get("zone")).intValue();}
+                    }
                     Map<String,Object> snap=new LinkedHashMap<>();
                     snap.put("inGame",inGame);
                     if(!loginError.isEmpty()){snap.put("loginPhase","ERROR");snap.put("fatalError",loginError);if(!loginMessage.isEmpty())snap.put("loginMessage",loginMessage);}
@@ -74,7 +82,7 @@ public final class FakeWorkerMain {
                     snap.put("level",50);
                     snap.put("exp",(System.currentTimeMillis()-started)/1000);
                     snap.put("yen",(System.currentTimeMillis()-started)/100);
-                    snap.put("buffActive",buff);
+                    snap.put("buffActive",buff);snap.put("buffReason",hp<=0?"SELF_DEAD":recovery.recovering()?"SELF_RETURNING":"BUFFING");snap.put("selfRecovering",recovery.recovering());snap.put("selfVillageRequests",villageRequests);snap.put("selfReviveFailed",recovery.failed());
                     snap.put("buffEnabled",buff);
                     snap.put("skills",List.of(Map.of("id",10,"name","Skill buff mô phỏng","type",2,"cooldownMs",10000,"mp",5)));
                     snap.put("visibleCharacters",List.of("external"));
@@ -98,7 +106,7 @@ public final class FakeWorkerMain {
                     case "deactivate":buff=false;grind=false;dailyRunning=false;taThuRunning=false;result=Map.of("activated",false);break;
                     case "coordination":sharedTargets=(List<?>)cmd.getOrDefault("targets",List.of());
                     for(Object raw:sharedTargets)if(!Profiles.targetSlots(profile).contains(Data.str(Data.map(raw),"sourceSlot")))throw new IllegalArgumentException("BUFF_TARGET_SLOT_NOT_SELECTED");
-                    sharedTarget=Data.copy(Data.section(cmd,"target"));homeAnchor=Data.copy(Data.section(cmd,"home"));
+                    sharedTarget=Data.copy(Data.section(cmd,"target"));if(!Data.section(cmd,"home").isEmpty())homeAnchor=Data.copy(Data.section(cmd,"home"));
                     result=Map.of("updated",true);break;
                     case "daily":
                     if(profile==null)throw new IllegalStateException("CONFIGURE_REQUIRED");
@@ -135,6 +143,7 @@ public final class FakeWorkerMain {
                     if(cmd.containsKey("zone"))zone=Data.integer(cmd,"zone",0,127);
                     if(cmd.containsKey("bagSize"))bagSize=Data.integer(cmd,"bagSize",0,255);
                     if(cmd.containsKey("bagFree"))bagFree=Data.integer(cmd,"bagFree",0,bagSize);
+                    if(cmd.containsKey("advanceMs"))simulationOffset+=Data.integer(cmd,"advanceMs",0,3_600_000);
                     if(cmd.containsKey("hp"))hp=Data.integer(cmd,"hp",0,100);
                     if(cmd.containsKey("mp"))mp=Data.integer(cmd,"mp",0,100);
                     if(cmd.containsKey("dailyStepMs"))dailyStepMs=Data.integer(cmd,"dailyStepMs",1,600_000);

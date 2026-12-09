@@ -203,6 +203,19 @@ public final class FarmTests {
                 m.save("01",profile("01"));rejects(()->m.start("01"),"NETWORK_GATE_P5");check(first(m).get("state").equals("CONFIGURED"),"false state");
             }
         });
+        test("Fan self-revive profile migration and fake worker returns to its home anchor",()->{
+            var old=buffer();Data.section(old,"buff").remove("reviveSelf");Data.section(old,"buff").remove("reviveSelfWaitSeconds");check(!Data.bool(Data.section(valid("02",old,Map.of(),Map.of()),"buff"),"reviveSelf"),"migration");
+            var bad=profile("01");Data.section(bad,"buff").put("reviveSelf",true);rejects(()->valid("01",bad,Map.of(),Map.of()),"SELF_REVIVE_BUFFER_ONLY");
+            Path root=Files.createTempDirectory("nso-fan-recovery"),work=nso.poc.common.Platform.runtimeRoot().resolve("fan-recovery-"+UUID.randomUUID().toString().substring(0,6));Map<String,ProcessWorker> workers=new HashMap<>();
+            try(var m=new SlotManager(root,id->{var w=new ProcessWorker(work.resolve(id),true);workers.put(id,w);return w;},new Secrets.Memory(),true,System::currentTimeMillis)) {
+                var p=buffer();Data.section(p,"buff").putAll(Map.of("reviveSelf",true,"reviveSelfWaitSeconds",10));m.save("02",p);m.start("02");m.tick();m.tick();
+                var w=workers.get("02");w.request(Map.of("cmd","simulate","hp",0));m.tick();w.request(Map.of("cmd","simulate","advanceMs",10_001));m.tick();m.tick();
+                check(number(Data.map(first(m).get("snapshot")),"villageRequests")==1,"no village or repeated village");
+                w.request(Map.of("cmd","simulate","hp",100,"map",2,"zone",3));m.tick();m.tick();
+                check(number(Data.map(first(m).get("snapshot")),"map")==1&&!Boolean.TRUE.equals(Data.map(first(m).get("snapshot")).get("grindActive")),"not back home / grinding");
+                check(m.events("02",-1).stream().anyMatch(e->"REVIVE_TIMEOUT".equals(e.get("code"))),"no Fan event");
+            }
+        });
         test("revive timeout: remap only, one village request per death, failure after sixty seconds",()->{
             AtomicLong clock=new AtomicLong(1000);Map<String,Object> snap=new HashMap<>(Map.of("inGame",true,"map",14,"zone",0,"hp",100));var w=new SnapshotWorker(()->new HashMap<>(snap));
             try(var m=new SlotManager(Files.createTempDirectory("nso-revive"),id->w,new Secrets.Memory(),true,clock::get)) {
@@ -1017,6 +1030,7 @@ public final class FarmTests {
         System.out.println("TOTAL pass="+pass+" fail="+fail);
         System.exit(fail==0?0:1);
     }
+    static int number(Map<String,Object> map,String key){return ((Number)map.get(key)).intValue();}
     static class SnapshotWorker implements Worker {
         final java.util.function.Supplier<Map<String,Object>> snapshot;
         final List<Map<String,Object>> commands=new ArrayList<>();boolean alive;

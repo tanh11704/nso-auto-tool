@@ -16,7 +16,7 @@ public final class Profiles {
         "combat":{"normal":true,"elite":true,"leader":true,"huntTatl":false,"followParty":false,"dodgePk":false,"usePill":false,"useClone":false,"autoHsl":false,"attackRange":0},
         "loot":{"range":150,"filter":[]},
         "party":{"autoParty":false,"role":"REQUEST","leaderName":"","leaderSlot":"","members":[]},
-        "buff":{"buff":true,"revive":true,"target":"BY_NAME","targetName":"","skills":"ALL_BUFF","farBuff":false,"farRevive":false,"mpReserve":30,"targetSlot":"","targetSlots":[],"returnAfterBuff":false,"anchorMode":"ZONE_POLE","followTarget":false,"followZoneCount":30,"followMap":-1},
+        "buff":{"buff":true,"revive":true,"reviveSelf":false,"reviveSelfWaitSeconds":30,"target":"BY_NAME","targetName":"","skills":"ALL_BUFF","farBuff":false,"farRevive":false,"mpReserve":30,"targetSlot":"","targetSlots":[],"returnAfterBuff":false,"anchorMode":"ZONE_POLE","followTarget":false,"followZoneCount":30,"followMap":-1},
         "points":{"autoPotential":false,"autoSkill":false},
         "daily":{"schedule":false,"time":"","returnMap":-1},
         "taThu":{"schedule":false,"time":"","returnMap":-1},
@@ -37,6 +37,7 @@ public final class Profiles {
         incomingSupport.putIfAbsent("deathLimitPerHour",0);incomingSupport.putIfAbsent("onDeathLimit","NOTIFY");
         incomingSupport.putIfAbsent("onBagFull","NOTIFY");incomingSupport.putIfAbsent("bagFullBelow",1);
         var incomingBuff=Data.section(p,"buff");
+        incomingBuff.putIfAbsent("reviveSelf",false);incomingBuff.putIfAbsent("reviveSelfWaitSeconds",30);
         incomingBuff.putIfAbsent("targetSlot","");
         // An explicit list (including []) wins over the obsolete single selector.
         incomingBuff.putIfAbsent("targetSlots",Data.str(incomingBuff,"targetSlot").isEmpty()?List.of():List.of(Data.str(incomingBuff,"targetSlot")));
@@ -72,6 +73,8 @@ public final class Profiles {
         choice(party,"role","INVITE","REQUEST");
         choice(buff,"target","LEADER","BY_NAME");
         choice(buff,"anchorMode","ZONE_POLE","START_POSITION");
+        Data.integer(buff,"reviveSelfWaitSeconds",10,600);
+        if(Data.bool(buff,"reviveSelf")&&!"BUFFER".equals(p.get("role")))throw new IllegalArgumentException("SELF_REVIVE_BUFFER_ONLY");
         Data.integer(buff,"mpReserve",0,100);
         Data.integer(buff,"followZoneCount",1,128);
         Data.integer(buff,"followMap",-1,255);

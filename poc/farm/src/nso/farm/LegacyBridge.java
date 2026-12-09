@@ -305,6 +305,7 @@ public final class LegacyBridge {
         for(String field:UNSUPPORTED_SUPPORT)
             if(Data.bool(support,field))throw new IllegalArgumentException("UNSUPPORTED_SETTING");
         foodLevel(p);
+        if(!"BUFFER".equals(p.get("role"))&&Boolean.TRUE.equals(buff.get("reviveSelf")))throw new IllegalArgumentException("SELF_REVIVE_BUFFER_ONLY");
         if("BUFFER".equals(p.get("role"))&&Data.bool(support,"useSupportSkill"))throw new IllegalArgumentException("SUPPORT_SKILL_GRINDER_ONLY");
         // A Fan runs no client task, so the client's remap would never act for it.
         if("BUFFER".equals(p.get("role"))&&Data.bool(support,"remap"))throw new IllegalArgumentException("REMAP_GRINDER_ONLY");
@@ -322,6 +323,7 @@ public final class LegacyBridge {
         login.tick(System.currentTimeMillis());
         if(appControl)return Map.of("reason","APP_CONTROL");
         if(profile!=null && port.inGame()) {
+            if(port.tickSelfRecovery(profile,System.currentTimeMillis()))return Map.of("reason",port.buffReason());
             if(!port.grindActive())port.tickParty();
             port.tickFollow(profile,System.currentTimeMillis());
             if(port.buffActive()&&port.followSettled(System.currentTimeMillis()))return port.tickBuff(profile,System.currentTimeMillis());
