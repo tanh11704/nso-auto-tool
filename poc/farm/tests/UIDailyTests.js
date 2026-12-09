@@ -26,7 +26,7 @@ const fetch=async(url,init={})=>{
 const context=vm.createContext({document,assert,console,all,text,fetch,setTimeout});
 vm.runInContext(fs.readFileSync(require('node:path').join(__dirname,'../resources/farm/app.js'),'utf8'),context);
 vm.runInContext(`
-token='a'.repeat(64);unsupported=new Set();grinderRequired=new Set();slots=[];gameData.Bokken=null;
+daemonTime={timeZone:'Asia/Ho_Chi_Minh',serverTime:Date.parse('2026-12-08T23:00:00Z')};assert.ok(scheduleLabel().includes('Asia/Ho_Chi_Minh, hiện 06:00'));token='a'.repeat(64);unsupported=new Set();grinderRequired=new Set();slots=[];gameData.Bokken=null;
 current={slot:'01',role:'GRINDER',account:{server:'Bokken'},daily:{schedule:false,time:'',returnMap:-1},buff:{},loot:{filter:[]},points:{}};
 tab='NV hằng ngày';featureFields();
 const f=$('featureFields'),inputs=all(f,n=>n.tag==='input');

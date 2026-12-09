@@ -417,3 +417,5 @@ Hướng dẫn đầy đủ nằm ở [../deploy/README.md](../deploy/README.md)
 - A1 — VERIFIED offline: sau 5 phút liên tục trong game, xoá bộ đếm lỗi liên tiếp; tổng reconnect vẫn giữ cho dashboard. Lỗi liên tiếp giữ backoff 2–32 giây và budget cũ, LOGIN_REJECTED chờ ít nhất 30 giây, lỗi terminal vẫn dừng ngay.
 
 - A2 — Bảo trì chờ 5 phút mỗi lần, không trừ retry; quá 8 giờ báo `MAINTENANCE_TOO_LONG`. Tắt autoReconnect vẫn dừng ngay. Thẻ ô hiện giờ thử lại. VERIFIED offline; bảo trì thật UNKNOWN.
+
+- A3 — `--time-zone <IANA>` thắng `NSO_FARM_TZ`; không cấu hình thì giữ múi giờ máy. `/api/info` có `timeZone`, `utcOffset`, `serverTime`; UI hiển thị múi giờ và giờ daemon. ID sai: `INVALID_TIME_ZONE`. VERIFIED offline lịch 06:00 Việt Nam tại 23:00 UTC hôm trước.

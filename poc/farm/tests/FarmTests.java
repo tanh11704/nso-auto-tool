@@ -203,6 +203,19 @@ public final class FarmTests {
                 m.save("01",profile("01"));rejects(()->m.start("01"),"NETWORK_GATE_P5");check(first(m).get("state").equals("CONFIGURED"),"false state");
             }
         });
+        test("schedule time zone: flag overrides env, invalid IDs fail, 06:00 Vietnam is 23:00 UTC",()->{
+            check(FarmDaemon.timeZone("Asia/Ho_Chi_Minh","UTC").getId().equals("Asia/Ho_Chi_Minh"),"precedence");
+            check(FarmDaemon.timeZone(null,"UTC").getId().equals("UTC"),"env");
+            check(FarmDaemon.timeZone(null,null).equals(java.time.ZoneId.systemDefault()),"default changed");
+            rejects(()->FarmDaemon.timeZone("invalid/timezone",null),"INVALID_TIME_ZONE");
+            AtomicLong clock=new AtomicLong(java.time.Instant.parse("2026-12-08T22:59:00Z").toEpochMilli());
+            try(var m=new SlotManager(Files.createTempDirectory("nso-zone"),id->new SnapshotWorker(()->Map.of("inGame",true,"map",14,"zone",0)),new Secrets.Memory(),true,clock::get)) {
+                m.zone(java.time.ZoneId.of("Asia/Ho_Chi_Minh"));var p=profile("01");Data.section(p,"daily").putAll(Map.of("schedule",true,"time","06:00"));
+                m.save("01",p);m.start("01");m.tick();m.tick();check("IDLE".equals(Data.map(first(m).get("daily")).get("phase")),"early");
+                clock.addAndGet(60_000);m.tick();check("QUESTING".equals(Data.map(first(m).get("daily")).get("phase")),"not due at Vietnam 06:00");
+                check("+07:00".equals(m.timeInfo().get("utcOffset")),"offset");
+            }
+        });
         test("maintenance waits five minutes without spending retries, recovers or expires after eight hours",()->{
             AtomicLong clock=new AtomicLong(0);AtomicBoolean maintenance=new AtomicBoolean(true);AtomicInteger spawns=new AtomicInteger();
             try(var m=new SlotManager(Files.createTempDirectory("nso-maintenance"),id->{spawns.incrementAndGet();return new SnapshotWorker(()->maintenance.get()?Map.of("inGame",false,"fatalError","MAINTENANCE"):Map.of("inGame",true));},new Secrets.Memory(),true,clock::get)) {

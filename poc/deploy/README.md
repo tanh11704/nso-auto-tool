@@ -82,3 +82,5 @@ Chạy lại `deploy.sh user@vps`. Service đang chạy vẫn giữ bản cũ ch
 - Trạng thái:
   - VERIFIED trong container Alpine (busybox `unshare`, nhánh `su`).
   - Chưa thử trên VPS thật nên còn UNKNOWN: systemd (unit, `ImportCredential`, `systemd-analyze verify`), AppArmor trên Ubuntu 24.04, nhánh `runuser`/`useradd` của Debian/Ubuntu. `check-host.sh` kiểm tra những mục này ngay trên VPS.
+
+Lịch NV ngày/Tà Thú dùng `NSO_FARM_TZ=Asia/Ho_Chi_Minh` trong file env mẫu. Có thể đổi sang ID IANA khác; cờ `--time-zone` ưu tiên hơn env. ID sai bị từ chối với `INVALID_TIME_ZONE`.

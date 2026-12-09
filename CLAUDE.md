@@ -25,6 +25,8 @@ poc/nso-farmd --mode live         # real servers via the daemon's egress relay
 poc/nso-poc runtime start --state /private/tmp/nso-poc/dev                 # single headless runtime PoC
 ```
 
+Schedules: `--time-zone <IANA>` overrides `NSO_FARM_TZ`; absent both, the host default is retained. Deploy env selects `Asia/Ho_Chi_Minh`. Invalid IDs fail with `INVALID_TIME_ZONE`.
+
 Dashboard: `http://127.0.0.1:8787`, bearer token is in `<state>/token` (regenerated each daemon start). The daemon prints a sign-in link `http://127.0.0.1:8787/#token=…` (fragment only, never sent to the server; `--open` opens it); the UI removes it from the address bar and remembers the token in localStorage until a 401. Remote access (P2): the daemon still binds loopback only; `--public-origin https://HOST` (repeatable) adds a proxy/tunnel entry point to the Host/Origin allowlists, `--keep-token` keeps tokens across restarts, `--viewer` adds a read-only `viewer-token` (GET allowlist in `RemoteAccess.viewerAllowed`, redacted profile/proxies), `--print-links` prints sign-in links; without a terminal no token is printed to the log. Daemon modes: `fake` (FakeWorkerMain, no game), `offline` (config only; real start returns `NETWORK_GATE_P5`), `live`, `p5` (needs an approved `--policy`). Stop a running daemon (Ctrl+C) before running `poc/build.sh`: it wipes `poc/build/`, which live workers load from.
 
 ## Tests

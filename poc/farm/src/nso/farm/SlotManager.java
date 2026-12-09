@@ -57,8 +57,12 @@ public final class SlotManager implements AutoCloseable {
     private final Map<String,String> targetOwners=new TreeMap<>(),routeKeys=new HashMap<>();
     private final Map<String,Long> routeSince=new HashMap<>();
     private java.time.ZoneId zone=java.time.ZoneId.systemDefault();
-    /** Tests: the local time zone that daily schedules are evaluated in. */
+    /** Time zone used by daily schedules; the host default is retained unless configured. */
     void zone(java.time.ZoneId zone){this.zone=zone;}
+    synchronized Map<String,Object> timeInfo(){
+        var now=java.time.Instant.ofEpochMilli(clock.getAsLong()).atZone(zone);
+        return Map.of("timeZone",zone.getId(),"utcOffset",now.getOffset().getId(),"serverTime",now.toInstant().toEpochMilli());
+    }
     /** Sticky ownership avoids two active Fans visiting the same selected slot. */
     private void assignTargets() {
         Map<String,List<String>> candidates=new TreeMap<>();

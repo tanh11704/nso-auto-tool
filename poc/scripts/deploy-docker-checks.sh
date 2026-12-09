@@ -13,6 +13,7 @@ t "env file installed (offline by default)" "$(grep -c '^NSO_FARM_MODE=offline' 
 t "installed files writable by root only" "$(find /opt/nso -perm -o+w -o -perm -g+w | wc -l | tr -d ' ')" 0
 /opt/nso/poc/deploy/check-host.sh --no-systemd --soak 1 1 > /tmp/check.txt 2>&1; t "check-host.sh with a 1-minute soak as nso" "$?" 0
 sed 's/^/     /' /tmp/check.txt | grep -v '^     *{' | tail -14
+t "env selects Vietnam time zone" "$(grep -c '^NSO_FARM_TZ=Asia/Ho_Chi_Minh$' /etc/nso-farm/nso-farmd.env)" 1
 # Daemon as nso, with the unit's environment and ExecStart arguments.
 q() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
 as_nso() { cmd="exec env NSO_POC_ROOT=/var/lib/nso-farm/runtime NSO_POC_UNSHARE=/opt/nso/bin/unshare NSO_FARM_JAVA_OPTS=-Xmx256m"

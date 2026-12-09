@@ -80,6 +80,9 @@ public final class FarmDaemon implements AutoCloseable {
         this(root,port,fake,secrets,approvedPolicyFile,live,resolver,RemoteAccess.LOCAL);
     }
     FarmDaemon(Path root,int port,boolean fake,Secrets secrets,Path approvedPolicyFile,boolean live,Resolver resolver,RemoteAccess remote)throws Exception {
+        this(root,port,fake,secrets,approvedPolicyFile,live,resolver,remote,java.time.ZoneId.systemDefault());
+    }
+    FarmDaemon(Path root,int port,boolean fake,Secrets secrets,Path approvedPolicyFile,boolean live,Resolver resolver,RemoteAccess remote,java.time.ZoneId zone)throws Exception {
         this.remote=remote;
         this.fake=fake;
         this.live=live&&!fake;
@@ -116,6 +119,7 @@ public final class FarmDaemon implements AutoCloseable {
             if(p5.profileApprovalRequired()&&!P5Evidence.secondaryAccount(root,profile))throw new IllegalStateException("SECONDARY_ACCOUNT_CONFIRMATION_REQUIRED");
             if(!secrets.has("slot-"+Data.str(profile,"slot")))throw new IllegalStateException("CREDENTIALS_REQUIRED");
         });
+        manager.zone(zone);
         http=HttpServer.create(new InetSocketAddress("127.0.0.1",port),32);
         origin="http://127.0.0.1:"+http.getAddress().getPort();
         Set<String> hosts=new LinkedHashSet<>(List.of("127.0.0.1:"+port(),"localhost:"+port())),origins=new LinkedHashSet<>(List.of(origin,"http://localhost:"+port()));
@@ -134,6 +138,11 @@ public final class FarmDaemon implements AutoCloseable {
         SoakRecorder recorder=new SoakRecorder(root);
         metrics.scheduleWithFixedDelay(()->{try{recorder.record(manager.metricsTargets());}catch(Exception ignored){/* evidence only */}},60,60,TimeUnit.SECONDS);
     }
+    static java.time.ZoneId timeZone(String flag,String env) {
+        String id=flag!=null?flag:env;
+        if(id==null)return java.time.ZoneId.systemDefault();
+        try{return java.time.ZoneId.of(id);}catch(java.time.DateTimeException invalid){throw new IllegalArgumentException("INVALID_TIME_ZONE");}
+    }
     public void start(){
         http.start();
     }
@@ -144,9 +153,11 @@ public final class FarmDaemon implements AutoCloseable {
         Path root=nso.poc.common.Platform.defaultFarmState();
         int port=8787;
         String mode="offline",prepareP5=null,approveP5=null,catalogServer=null;Path policyFile=null,catalogSuite=null;boolean openBrowser=false;
+        String timeZone=null;
         List<String> publicOrigins=new ArrayList<>();boolean keepToken=false,viewer=false,printLinks=false;
         for(int i=0;i<args.length;i++){
             switch(args[i]){
+                case "--time-zone":if(i+1>=args.length)throw new IllegalArgumentException("INVALID_TIME_ZONE");timeZone=args[++i];break;
                 case "--state":root=Path.of(args[++i]);
                 break;
                 case "--port":port=Integer.parseInt(args[++i]);
@@ -177,6 +188,7 @@ public final class FarmDaemon implements AutoCloseable {
             }
         }
         if(!Set.of("offline","fake","live","p5").contains(mode))throw new IllegalArgumentException("MODE_MUST_BE_fake_OR_offline_OR_live_OR_p5");
+        java.time.ZoneId zone=timeZone(timeZone,System.getenv("NSO_FARM_TZ"));
         RemoteAccess remote=new RemoteAccess(publicOrigins,keepToken,viewer);
         if(printLinks) {
             // Reads the current token files of a (running or stopped) daemon; prints to this terminal only, never to a log.
@@ -210,7 +222,7 @@ public final class FarmDaemon implements AutoCloseable {
         }
         if(mode.equals("p5")&&policyFile==null)throw new IllegalArgumentException("P5_POLICY_REQUIRED");
         if(!mode.equals("p5")&&policyFile!=null)throw new IllegalArgumentException("POLICY_REQUIRES_P5_MODE");
-        FarmDaemon daemon=new FarmDaemon(root,port,mode.equals("fake"),Secrets.forPlatform(root),policyFile,mode.equals("live"),LIVE_DNS,remote);
+        FarmDaemon daemon=new FarmDaemon(root,port,mode.equals("fake"),Secrets.forPlatform(root),policyFile,mode.equals("live"),LIVE_DNS,remote,zone);
         Runtime.getRuntime().addShutdownHook(new Thread(()->{
             try{
                 daemon.close();
@@ -294,7 +306,8 @@ public final class FarmDaemon implements AutoCloseable {
                 return;
             }
             if(path.equals("/api/info")&&method.equals("GET")){
-                json(x,200,Map.of("role",viewer?"viewer":"admin","unsupported",LegacyBridge.unsupportedPaths(),"grinderRequired",LegacyBridge.grinderRequiredPaths(),"mode",fake?"fake":live?"live":p5==null?"offline":"p5","liveEnabled",live||p5!=null,"profileApprovalRequired",!live&&(p5==null||p5.profileApprovalRequired()),"appEntries",NativeApp.entries(),"message",fake?"Mô phỏng offline; chưa kết nối game.":live?"Chạy thật: ô Chung IP kết nối trực tiếp, ô IP riêng đi qua proxy SOCKS5 của nó; worker chỉ ra mạng qua relay đã ghim, proxy lỗi thì ô dừng.":p5==null?"P5 chưa mở; cấu hình đang offline.":"P5: ô "+p5.slot()+" → "+p5.ip()+":"+p5.port()+"; hết hạn "+p5.deadline()));
+                Map<String,Object> info=new LinkedHashMap<>(Map.of("role",viewer?"viewer":"admin","unsupported",LegacyBridge.unsupportedPaths(),"grinderRequired",LegacyBridge.grinderRequiredPaths(),"mode",fake?"fake":live?"live":p5==null?"offline":"p5","liveEnabled",live||p5!=null,"profileApprovalRequired",!live&&(p5==null||p5.profileApprovalRequired()),"appEntries",NativeApp.entries(),"message",fake?"Mô phỏng offline; chưa kết nối game.":live?"Chạy thật: ô Chung IP kết nối trực tiếp, ô IP riêng đi qua proxy SOCKS5 của nó; worker chỉ ra mạng qua relay đã ghim, proxy lỗi thì ô dừng.":p5==null?"P5 chưa mở; cấu hình đang offline.":"P5: ô "+p5.slot()+" → "+p5.ip()+":"+p5.port()+"; hết hạn "+p5.deadline()));
+                info.putAll(manager.timeInfo());json(x,200,info);
                 return;
             }
             if(path.equals("/api/servers")&&method.equals("GET")){
