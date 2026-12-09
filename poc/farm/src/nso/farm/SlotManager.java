@@ -25,6 +25,7 @@ public final class SlotManager implements AutoCloseable {
         boolean desired,applied,watchdog,loginFinished,appControl;
         long loginDeadline,observedAt;
         Integer lastHp,lastLevel;
+        long deadSince=-1,reviveRequestedAt=-1;boolean reviveFailed;
         boolean bagFull,safetyPaused,deathStopped,deathLimitNotified;
         final DeathTracker deaths=new DeathTracker();
         Map<String,Object> homeAnchor=Map.of();
@@ -216,7 +217,7 @@ public final class SlotManager implements AutoCloseable {
         s.catalogRetryAt=0;
         s.wasRunning=false;
         s.reconnects=0;
-        s.connectedSince=0;s.lastHp=null;s.lastLevel=null;s.bagFull=false;s.safetyPaused=false;s.deathStopped=false;s.deathLimitNotified=false;s.deaths.reset();
+        s.connectedSince=0;s.lastHp=null;s.lastLevel=null;s.bagFull=false;s.safetyPaused=false;s.deathStopped=false;s.deathLimitNotified=false;s.deaths.reset();s.deadSince=-1;s.reviveRequestedAt=-1;s.reviveFailed=false;
         s.rates.reset();
         s.state=State.STARTING;
         saveRunning();
@@ -342,6 +343,7 @@ public final class SlotManager implements AutoCloseable {
             if(!s.applied){s.worker.request(Map.of("cmd","appControl","enabled",true));s.applied=true;}
             s.state=State.RUNNING;s.reason="APP_CONTROL";return;
         }
+        reviveTimeout(s);
         observeDeathLimit(s);
         observeBag(s);
         if("GRINDER".equals(s.profile.get("role"))&&!s.bagFull&&!s.deathStopped&&s.applied&&activeQuest(s)==null) {
@@ -380,6 +382,15 @@ public final class SlotManager implements AutoCloseable {
         if(full&&quest!=null&&(quest.phase()==DailyQuestController.Phase.STARTING||quest.phase()==DailyQuestController.Phase.QUESTING)) {
             s.worker.request(Map.of("cmd",quest.spec().section(),"action","stop"));quest.abort("BAG_FULL",clock.getAsLong());
         }
+    }
+    private void reviveTimeout(Slot s)throws Exception {
+        if(!"GRINDER".equals(s.profile.get("role"))||!Data.bool(Data.section(s.profile,"support"),"remap")||activeQuest(s)!=null||s.deathStopped||s.deadSince<0)return;
+        long now=clock.getAsLong();
+        if(s.reviveRequestedAt<0&&now-s.deadSince>=1000L*Data.integer(Data.section(s.profile,"support"),"reviveWaitSeconds",10,600)) {
+            try{s.worker.request(Map.of("cmd","returnToVillage"));s.reviveRequestedAt=now;event(s,"REVIVE_TIMEOUT",position(s));}
+            catch(IllegalStateException transientState){if(!Set.of("NOT_DEAD","TRAVEL_IN_PROGRESS","NOT_IN_GAME").contains(transientState.getMessage()))throw transientState;}
+        }
+        if(s.reviveRequestedAt>=0&&!s.reviveFailed&&now-s.reviveRequestedAt>=60_000){s.reviveFailed=true;event(s,"REVIVE_FAILED",position(s));}
     }
     private void observeDeathLimit(Slot s)throws Exception {
         var cfg=Data.section(s.profile,"support");int limit=Data.integer(cfg,"deathLimitPerHour",0,60),count=s.deaths.count(clock.getAsLong());
@@ -565,6 +576,8 @@ public final class SlotManager implements AutoCloseable {
             int hp=n.intValue();
             if(s.lastHp!=null&&s.lastHp>0&&hp<=0){s.deaths.died(clock.getAsLong());event(s,"DIED",position(s));}
             if(s.lastHp!=null&&s.lastHp<=0&&hp>0)event(s,"REVIVED",position(s));
+            if(hp<=0){if(s.deadSince<0)s.deadSince=clock.getAsLong();}
+            else{s.deadSince=-1;s.reviveRequestedAt=-1;s.reviveFailed=false;}
             s.lastHp=hp;
         }
         if(s.snapshot.get("level") instanceof Number n) {
@@ -595,7 +608,7 @@ public final class SlotManager implements AutoCloseable {
             return;
         }
         s.worker=null;
-        s.lastHp=null;s.lastLevel=null;s.safetyPaused=false;
+        s.lastHp=null;s.lastLevel=null;s.safetyPaused=false;s.deadSince=-1;s.reviveRequestedAt=-1;s.reviveFailed=false;
         s.snapshot=Map.of();
         s.applied=false;
         s.lastBuff=null;

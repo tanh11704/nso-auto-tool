@@ -210,6 +210,9 @@ def main():
     if digest != PINNED:
         print('FAIL game.jar hash mismatch', digest); return 1
     refs = references()
+    # Plan A: revive API and UI busy guard must remain explicitly pinned even if callers are refactored.
+    for owner, name, desc, kind in [('bK', 'di', '()V', 'method'), ('a', 'e', 'Z', 'field')]:
+        refs.append(dict(owner=owner, name=name, descriptor=desc, kind=kind, file='Plan A revive preflight', expr='pinned', line=0))
     owners = {r['owner'] for r in refs}
     members, code = javap(owners)
     for r in refs:

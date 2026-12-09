@@ -34,6 +34,7 @@ public final class LegacyGamePort implements LoginController.Port {
     public void preflight()throws Exception {
         r.method("bK","b",void.class,String.class,String.class,String.class);
         r.method("bK","J",void.class,String.class); // J(int) is unrelated: character selection uses J(String).
+        r.method("bK","di",void.class);r.field("a","e",boolean.class);
         r.method("bK","G",void.class,int.class);r.method("bK","dp",void.class);r.method("bK","X",void.class,int.class);
         r.method("bB","t",int.class,int.class);r.method("B","e",boolean.class,int.class,int.class);
         r.field("aM","a",type("be"));r.field("aM","y",type("cu"));r.field("bt","n",String.class);
@@ -307,6 +308,15 @@ public final class LegacyGamePort implements LoginController.Port {
         long before=(long)r.get("B","G",long.class,null);
         r.invoke("B","aW",void.class,null,new Class<?>[0]);
         if(before!=(long)r.get("B","G",long.class,null))partyCycles++;
+    }
+    /** Existing client API only: bK.di() enqueues command -9; never block on cF.iI(). */
+    public Map<String,Object> returnToVillage()throws Exception {
+        LegacyGuardAgent.require();
+        if(!inGame())throw new IllegalStateException("NOT_IN_GAME");
+        if(number("aM","cz",int.class,character())>0)throw new IllegalStateException("NOT_DEAD");
+        if(travelThread!=null&&travelThread.isAlive()||Boolean.TRUE.equals(r.get("a","e",boolean.class,null)))throw new IllegalStateException("TRAVEL_IN_PROGRESS");
+        r.invoke("bK","di",void.class,singleton("bK"),new Class<?>[0]);
+        return Map.of("requested",true);
     }
     public Map<String,Object> travel(int map)throws Exception {
         LegacyGuardAgent.require();

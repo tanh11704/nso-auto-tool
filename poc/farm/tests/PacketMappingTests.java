@@ -345,6 +345,13 @@ public final class PacketMappingTests {
                     put("aM","cz",int.class,self,0);
                     java.util.function.Function<List<Object>,Long> village=packets->packets.stream().filter(x->{try{return command(x)==247;}catch(Exception e){throw new RuntimeException(e);}}).count();
                     put("aM","bW",boolean.class,null,false);put("aM","bL",boolean.class,null,false);
+                    put("a","e",boolean.class,null,false);
+                    check(village.apply(capture(()->port.returnToVillage()))==1,"returnToVillage did not send exactly -9");
+                    put("aM","cz",int.class,self,100);
+                    check(capture(()->{try{port.returnToVillage();throw new AssertionError("living return");}catch(IllegalStateException expected){check("NOT_DEAD".equals(expected.getMessage()),"living refusal");}}).isEmpty(),"living emitted packet");
+                    put("aM","cz",int.class,self,0);put("a","e",boolean.class,null,true);
+                    check(capture(()->{try{port.returnToVillage();throw new AssertionError("busy return");}catch(IllegalStateException expected){check("TRAVEL_IN_PROGRESS".equals(expected.getMessage()),"busy refusal");}}).isEmpty(),"busy emitted packet");
+                    put("a","e",boolean.class,null,false);
                     check(village.apply(capture(()->r.invoke("w","F",void.class,task,new Class<?>[0])))==0,"remap off still left the dead character");
                     put("aM","bW",boolean.class,null,true);
                     check(village.apply(capture(()->r.invoke("w","F",void.class,task,new Class<?>[0])))==1,"remap on did not return to the village");

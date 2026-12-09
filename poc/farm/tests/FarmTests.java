@@ -203,6 +203,19 @@ public final class FarmTests {
                 m.save("01",profile("01"));rejects(()->m.start("01"),"NETWORK_GATE_P5");check(first(m).get("state").equals("CONFIGURED"),"false state");
             }
         });
+        test("revive timeout: remap only, one village request per death, failure after sixty seconds",()->{
+            AtomicLong clock=new AtomicLong(1000);Map<String,Object> snap=new HashMap<>(Map.of("inGame",true,"map",14,"zone",0,"hp",100));var w=new SnapshotWorker(()->new HashMap<>(snap));
+            try(var m=new SlotManager(Files.createTempDirectory("nso-revive"),id->w,new Secrets.Memory(),true,clock::get)) {
+                var p=profile("01");Data.section(p,"support").putAll(Map.of("remap",true,"reviveWaitSeconds",10));m.save("01",p);m.start("01");m.tick();
+                snap.put("hp",0);m.tick();clock.addAndGet(9999);m.tick();check(w.commands.stream().noneMatch(c->"returnToVillage".equals(c.get("cmd"))),"early return");
+                clock.incrementAndGet();m.tick();clock.addAndGet(60_000);m.tick();m.tick();check(w.commands.stream().filter(c->"returnToVillage".equals(c.get("cmd"))).count()==1,"repeated return");
+                check(m.events("01",-1).stream().filter(e->"REVIVE_FAILED".equals(e.get("code"))).count()==1,"failure event");
+                snap.put("hp",100);m.tick();snap.put("hp",0);m.tick();clock.addAndGet(10_000);m.tick();check(w.commands.stream().filter(c->"returnToVillage".equals(c.get("cmd"))).count()==2,"next death not rearmed");
+                m.stop("01");Data.section(p,"support").put("remap",false);m.save("01",p);m.start("01");m.tick();clock.addAndGet(600_000);m.tick();check(w.commands.stream().filter(c->"returnToVillage".equals(c.get("cmd"))).count()==2,"remap off ignored");
+            }
+            var old=profile("01");Data.section(old,"support").remove("reviveWaitSeconds");check(((Number)Data.section(valid("01",old,Map.of(),Map.of()),"support").get("reviveWaitSeconds")).intValue()==60,"migration");
+            for(int bad:List.of(9,601)){var p=profile("01");Data.section(p,"support").put("reviveWaitSeconds",bad);rejects(()->valid("01",p,Map.of(),Map.of()),"reviveWaitSeconds");}
+        });
         test("death safety: sliding hour, no repeated zero-HP deaths, sticky stop and explicit continue",()->{
             var tracker=new DeathTracker();tracker.died(1000);tracker.died(2000);check(tracker.count(3_600_999)==2&&tracker.count(3_601_000)==1,"window boundary");
             var old=profile("01");Data.section(old,"support").remove("deathLimitPerHour");Data.section(old,"support").remove("onDeathLimit");check(((Number)Data.section(valid("01",old,Map.of(),Map.of()),"support").get("deathLimitPerHour")).intValue()==0,"migration");

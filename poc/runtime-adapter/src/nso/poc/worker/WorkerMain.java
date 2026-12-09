@@ -350,6 +350,7 @@ public final class WorkerMain {
                 case "configure": return bridge.configure(nso.farm.Data.section(command,"profile"));
                 case "login": return bridge.login(nso.farm.Data.str(command,"username"),nso.farm.Data.str(command,"password").toCharArray());
                 case "activate": return bridge.activate(nso.farm.Data.section(command,"profile"),Boolean.TRUE.equals(command.get("buffActive")));
+                case "returnToVillage": return bridge.returnToVillage();
                 case "deactivate": return bridge.deactivate();
                 case "applyConfig": return bridge.apply(nso.farm.Data.section(command,"profile"));
                 case "snapshot": return bridge.snapshot();

@@ -28,7 +28,7 @@ public final class FakeWorkerMain {
             Map<String,Object> profile=null,sharedTarget=Map.of(),homeAnchor=Map.of();
             List<?> sharedTargets=List.of();
             boolean buff=false,inGame=true,watchdogOff=false;
-            int map=1,zone=0,mp=100,bagSize=24,bagFree=24,hp=100;boolean grind=false;
+            int map=1,zone=0,mp=100,bagSize=24,bagFree=24,hp=100;boolean grind=false;int villageRequests=0;
             // Simulated daily quests: one quest per dailyStepMs at the "school" map 22, 20 a day, then the task ends.
             long dailyStartedAt=0,dailyStepMs=2000;int dailyCount=0;boolean dailyRunning=false,dailyStalled=false;String loginError="",loginMessage="";
             // Simulated Tà Thú: each start takes one turn (when no quest is held) and kills the quest mob after taThuStepMs.
@@ -67,7 +67,7 @@ public final class FakeWorkerMain {
                     snap.put("zone",zone);
                     snap.put("selfX",100);snap.put("selfY",100);snap.put("characterId",Integer.parseInt(Data.str(profile,"slot")));
                     snap.put("sharedTargets",sharedTargets);snap.put("sharedTarget",sharedTarget);snap.put("homeAnchor",homeAnchor);
-                    snap.put("hp",hp);snap.put("bagSize",bagSize);snap.put("bagFree",bagFree);snap.put("grindActive",grind);
+                    snap.put("hp",hp);snap.put("villageRequests",villageRequests);snap.put("bagSize",bagSize);snap.put("bagFree",bagFree);snap.put("grindActive",grind);
                     snap.put("maxHp",100);
                     snap.put("mp",mp);
                     snap.put("maxMp",100);
@@ -94,6 +94,7 @@ public final class FakeWorkerMain {
                     buff=Boolean.TRUE.equals(cmd.get("buffActive"))&&!watchdogOff;
                     result=Map.of("buffActive",buff,"grindActive",!"BUFFER".equals(profile.get("role"))&&List.of("normal","elite","leader","huntTatl").stream().anyMatch(k->Boolean.TRUE.equals(Data.section(Data.section(cmd,"profile"),"combat").get(k))));
                     break;
+                    case "returnToVillage":if(hp>0){refusal="NOT_DEAD";}else villageRequests++;result=Map.of("requested",hp<=0);break;
                     case "deactivate":buff=false;grind=false;dailyRunning=false;taThuRunning=false;result=Map.of("activated",false);break;
                     case "coordination":sharedTargets=(List<?>)cmd.getOrDefault("targets",List.of());
                     for(Object raw:sharedTargets)if(!Profiles.targetSlots(profile).contains(Data.str(Data.map(raw),"sourceSlot")))throw new IllegalArgumentException("BUFF_TARGET_SLOT_NOT_SELECTED");

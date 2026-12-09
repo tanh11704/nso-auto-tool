@@ -328,6 +328,7 @@ public final class LegacyBridge {
         }
         return Map.of("reason",port.buffReason());
     }
+    public Map<String,Object> returnToVillage()throws Exception {requireGameplay();return port.returnToVillage();}
     public Map<String,Object> deactivate()throws Exception {
         login.close();port.deactivate();return Map.of("activated",false,"buffActive",false,"grindActive",false);
     }
