@@ -25,7 +25,8 @@ public final class SlotManager implements AutoCloseable {
         boolean desired,applied,watchdog,loginFinished,appControl;
         long loginDeadline,observedAt;
         Integer lastHp,lastLevel;
-        boolean bagFull,safetyPaused;
+        boolean bagFull,safetyPaused,deathStopped,deathLimitNotified;
+        final DeathTracker deaths=new DeathTracker();
         Map<String,Object> homeAnchor=Map.of();
         int retries;
         long maintenanceSince=-1;
@@ -173,6 +174,7 @@ public final class SlotManager implements AutoCloseable {
             slots.put(id,s);
         }else{
             s.profile=p;
+            if("NOTIFY".equals(Data.section(p,"support").get("onDeathLimit")))s.deathStopped=false;
             s.homeAnchor=Map.of();
             s.applied=false;
             s.watchdog=false;
@@ -214,7 +216,7 @@ public final class SlotManager implements AutoCloseable {
         s.catalogRetryAt=0;
         s.wasRunning=false;
         s.reconnects=0;
-        s.connectedSince=0;s.lastHp=null;s.lastLevel=null;s.bagFull=false;s.safetyPaused=false;
+        s.connectedSince=0;s.lastHp=null;s.lastLevel=null;s.bagFull=false;s.safetyPaused=false;s.deathStopped=false;s.deathLimitNotified=false;s.deaths.reset();
         s.rates.reset();
         s.state=State.STARTING;
         saveRunning();
@@ -340,8 +342,9 @@ public final class SlotManager implements AutoCloseable {
             if(!s.applied){s.worker.request(Map.of("cmd","appControl","enabled",true));s.applied=true;}
             s.state=State.RUNNING;s.reason="APP_CONTROL";return;
         }
+        observeDeathLimit(s);
         observeBag(s);
-        if("GRINDER".equals(s.profile.get("role"))&&!s.bagFull&&s.applied&&activeQuest(s)==null) {
+        if("GRINDER".equals(s.profile.get("role"))&&!s.bagFull&&!s.deathStopped&&s.applied&&activeQuest(s)==null) {
             var local=java.time.LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(clock.getAsLong()),zone);
             // Both due at once: the daily quests first; Tà Thú on a later tick, once grinding was re-activated.
             if(DailyQuestController.due(s.profile,"daily",s.dailyDate,local))beginQuest(s,s.daily,"SCHEDULE");
@@ -378,9 +381,24 @@ public final class SlotManager implements AutoCloseable {
             s.worker.request(Map.of("cmd",quest.spec().section(),"action","stop"));quest.abort("BAG_FULL",clock.getAsLong());
         }
     }
+    private void observeDeathLimit(Slot s)throws Exception {
+        var cfg=Data.section(s.profile,"support");int limit=Data.integer(cfg,"deathLimitPerHour",0,60),count=s.deaths.count(clock.getAsLong());
+        boolean reached=limit>0&&count>=limit;
+        if(reached&&!s.deathLimitNotified) {
+            event(s,"DEATH_LIMIT",Map.of("deaths",count));
+            if("STOP_GRIND".equals(cfg.get("onDeathLimit"))&&"GRINDER".equals(s.profile.get("role")))s.deathStopped=true;
+        }
+        s.deathLimitNotified=reached;
+        if(s.deathStopped) {
+            var quest=activeQuest(s);
+            if(quest!=null&&(quest.phase()==DailyQuestController.Phase.QUESTING||quest.phase()==DailyQuestController.Phase.STARTING)) {
+                s.worker.request(Map.of("cmd",quest.spec().section(),"action","stop"));quest.abort("DEATH_LIMIT",clock.getAsLong());
+            }
+        }
+    }
     private boolean pauseForSafety(Slot s)throws Exception {
-        boolean pause="GRINDER".equals(s.profile.get("role"))&&s.bagFull&&"STOP_GRIND".equals(Data.section(s.profile,"support").get("onBagFull"));
-        if(pause){if(!s.safetyPaused){s.worker.request(Map.of("cmd","deactivate"));s.safetyPaused=true;s.applied=false;s.lastBuff=null;}s.reason="BAG_FULL";return true;}
+        boolean pause="GRINDER".equals(s.profile.get("role"))&&(s.deathStopped||s.bagFull&&"STOP_GRIND".equals(Data.section(s.profile,"support").get("onBagFull")));
+        if(pause){if(!s.safetyPaused){s.worker.request(Map.of("cmd","deactivate"));s.safetyPaused=true;s.applied=false;s.lastBuff=null;}s.reason=s.deathStopped?"DEATH_LIMIT":"BAG_FULL";return true;}
         if(s.safetyPaused){s.safetyPaused=false;s.applied=false;s.lastBuff=null;}
         return false;
     }
@@ -441,6 +459,7 @@ public final class SlotManager implements AutoCloseable {
             case "start"->{
                 if(!"GRINDER".equals(s.profile.get("role")))throw new IllegalStateException("DAILY_GRINDER_ONLY");
                 if(s.appControl)throw new IllegalStateException("APP_CONTROL_ACTIVE");
+                if(s.deathStopped)throw new IllegalStateException("DEATH_LIMIT");
                 if(s.bagFull)throw new IllegalStateException("BAG_FULL");
                 if(!s.desired||s.worker==null||s.state!=State.RUNNING||!Boolean.TRUE.equals(s.snapshot.get("inGame")))throw new IllegalStateException("DAILY_REQUIRES_RUNNING_SLOT");
                 if(s.taThu.active())throw new IllegalStateException("QUEST_ALREADY_RUNNING");
@@ -458,6 +477,7 @@ public final class SlotManager implements AutoCloseable {
             case "start"->{
                 if(!"GRINDER".equals(s.profile.get("role")))throw new IllegalStateException("TA_THU_GRINDER_ONLY");
                 if(s.appControl)throw new IllegalStateException("APP_CONTROL_ACTIVE");
+                if(s.deathStopped)throw new IllegalStateException("DEATH_LIMIT");
                 if(s.bagFull)throw new IllegalStateException("BAG_FULL");
                 if(!s.desired||s.worker==null||s.state!=State.RUNNING||!Boolean.TRUE.equals(s.snapshot.get("inGame")))throw new IllegalStateException("TA_THU_REQUIRES_RUNNING_SLOT");
                 if(s.daily.active())throw new IllegalStateException("QUEST_ALREADY_RUNNING");
@@ -543,7 +563,7 @@ public final class SlotManager implements AutoCloseable {
     private void observeEvents(Slot s) {
         if(s.snapshot.get("hp") instanceof Number n) {
             int hp=n.intValue();
-            if(s.lastHp!=null&&s.lastHp>0&&hp<=0)event(s,"DIED",position(s));
+            if(s.lastHp!=null&&s.lastHp>0&&hp<=0){s.deaths.died(clock.getAsLong());event(s,"DIED",position(s));}
             if(s.lastHp!=null&&s.lastHp<=0&&hp>0)event(s,"REVIVED",position(s));
             s.lastHp=hp;
         }
@@ -626,7 +646,7 @@ public final class SlotManager implements AutoCloseable {
             row.put("reason",s.reason);
             row.put("error",s.error);if(!s.loginMessage.isEmpty())row.put("loginMessage",s.loginMessage);
             row.put("retries",s.retries);
-            row.put("bagFull",s.bagFull);
+            row.put("bagFull",s.bagFull);row.put("deathsLastHour",s.deaths.count(clock.getAsLong()));row.put("grindStopped",s.deathStopped);
             row.put("nextRetry",s.state==State.RECONNECTING?s.nextRetry:0);
             row.put("uptimeSeconds",s.desired?(clock.getAsLong()-s.started)/1000:0);
             row.put("connectedSeconds",s.desired&&s.connectedSince>0?(clock.getAsLong()-s.connectedSince)/1000:0);
@@ -699,7 +719,7 @@ public final class SlotManager implements AutoCloseable {
             row.put("server",Data.section(s.profile,"account").get("server"));row.put("pid",s.worker==null?-1L:s.worker.pid());
             row.put("uptimeSeconds",(now-s.started)/1000);row.put("connectedSeconds",s.connectedSince>0?(now-s.connectedSince)/1000:0);
             row.put("reconnects",s.reconnects);row.put("retries",s.retries);
-            row.put("bagFull",s.bagFull);
+            row.put("bagFull",s.bagFull);row.put("deathsLastHour",s.deaths.count(clock.getAsLong()));row.put("grindStopped",s.deathStopped);
             row.put("nextRetry",s.state==State.RECONNECTING?s.nextRetry:0);row.put("error",s.error);
             for(String k:List.of("inGame","level","exp","yen","map","zone","hp","mp","effects","buffTiming","buffCastsSent"))if(s.snapshot.containsKey(k))row.put(k,s.snapshot.get(k));
             row.put("rates",s.rates.summary(now));

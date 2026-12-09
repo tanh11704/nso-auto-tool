@@ -203,6 +203,23 @@ public final class FarmTests {
                 m.save("01",profile("01"));rejects(()->m.start("01"),"NETWORK_GATE_P5");check(first(m).get("state").equals("CONFIGURED"),"false state");
             }
         });
+        test("death safety: sliding hour, no repeated zero-HP deaths, sticky stop and explicit continue",()->{
+            var tracker=new DeathTracker();tracker.died(1000);tracker.died(2000);check(tracker.count(3_600_999)==2&&tracker.count(3_601_000)==1,"window boundary");
+            var old=profile("01");Data.section(old,"support").remove("deathLimitPerHour");Data.section(old,"support").remove("onDeathLimit");check(((Number)Data.section(valid("01",old,Map.of(),Map.of()),"support").get("deathLimitPerHour")).intValue()==0,"migration");
+            for(int bad:List.of(-1,61)){var p=profile("01");Data.section(p,"support").put("deathLimitPerHour",bad);rejects(()->valid("01",p,Map.of(),Map.of()),"deathLimitPerHour");}
+            for(String mode:List.of("NOTIFY","STOP_GRIND")) {
+                AtomicLong clock=new AtomicLong(1000);Map<String,Object> snap=new HashMap<>(Map.of("inGame",true,"map",14,"zone",0,"hp",100));var w=new SnapshotWorker(()->new HashMap<>(snap));
+                try(var m=new SlotManager(Files.createTempDirectory("nso-deaths"),id->w,new Secrets.Memory(),true,clock::get)) {
+                    var p=profile("01");Data.section(p,"support").putAll(Map.of("deathLimitPerHour",2,"onDeathLimit",mode));m.save("01",p);m.start("01");m.tick();
+                    snap.put("hp",0);m.tick();m.tick();check(((Number)first(m).get("deathsLastHour")).intValue()==1,"zero hp counted twice");
+                    snap.put("hp",100);m.tick();snap.put("hp",0);m.tick();
+                    check(w.commands.stream().anyMatch(c->"deactivate".equals(c.get("cmd")))==mode.equals("STOP_GRIND"),"wrong death action");
+                    check(m.events("01",-1).stream().filter(e->"DEATH_LIMIT".equals(e.get("code"))).count()==1,"limit event");
+                    clock.addAndGet(DeathTracker.WINDOW_MS+1);snap.put("hp",100);m.tick();check(((Number)first(m).get("deathsLastHour")).intValue()==0,"old deaths remain");
+                    if(mode.equals("STOP_GRIND")){check("DEATH_LIMIT".equals(first(m).get("reason")),"auto-resumed");Data.section(p,"support").put("onDeathLimit","NOTIFY");m.save("01",p);m.tick();check("GRINDING".equals(first(m).get("reason")),"explicit continue failed");}
+                }
+            }
+        });
         test("bag safety: migration, ranges, three actions, one event per full episode, early quest result",()->{
             var old=profile("01");Data.section(old,"support").remove("onBagFull");Data.section(old,"support").remove("bagFullBelow");
             check("NOTIFY".equals(Data.section(valid("01",old,Map.of(),Map.of()),"support").get("onBagFull")),"migration");
