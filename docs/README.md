@@ -115,6 +115,7 @@ Bộ tài liệu tiếng Việt cho snapshot ngày **30/11/2026**. Bắt đầu 
 ### PoC / roadmap / backlog
 
 - [Plan treo đánh quái + Quạt buff + menu quản lý — Proposed](roadmap/auto-grind-buff-plan.md)
+- [Plan sửa theo review 09/12/2026 (nhóm A–H) — Proposed](roadmap/review-2026-12/README.md)
 - [Acceptance criteria và Definition of Done](roadmap/acceptance-criteria.md)
 - [Backlog triển khai — Proposed, chưa bắt đầu](roadmap/backlog.md)
 - [Implementation roadmap — Proposed](roadmap/implementation-roadmap.md)
