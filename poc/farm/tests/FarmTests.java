@@ -203,6 +203,18 @@ public final class FarmTests {
                 m.save("01",profile("01"));rejects(()->m.start("01"),"NETWORK_GATE_P5");check(first(m).get("state").equals("CONFIGURED"),"false state");
             }
         });
+        test("stable sessions reset consecutive retries but retain cumulative reconnects",()->{
+            AtomicLong clock=new AtomicLong(1000);AtomicBoolean online=new AtomicBoolean(true);
+            try(var m=new SlotManager(Files.createTempDirectory("nso-stable"),id->new SnapshotWorker(()->Map.of("inGame",online.get())),new Secrets.Memory(),true,clock::get)) {
+                m.save("01",profile("01"));m.start("01");m.tick();
+                for(int i=0;i<5;i++) {
+                    clock.addAndGet(SlotManager.STABLE_SESSION_MS);m.tick();online.set(false);m.tick();
+                    check("RECONNECTING".equals(first(m).get("state")),"sporadic failure exhausted budget");
+                    clock.addAndGet(60_000);online.set(true);m.tick();
+                }
+                check(((Number)first(m).get("reconnects")).intValue()==5,"lost reconnect total");
+            }
+        });
         test("supervisor retry budget / backoff / terminal login errors",()->{
             AtomicLong clock=new AtomicLong();AtomicInteger spawns=new AtomicInteger();try(var m=new SlotManager(Files.createTempDirectory("nso-retry"),id->new Stub(spawns),new Secrets.Memory(),true,clock::get)){
                 m.save("01",profile("01"));m.start("01");m.tick();check(first(m).get("state").equals("RECONNECTING"),"retry");m.tick();check(spawns.get()==1,"backoff ignored");for(int i=0;i<5;i++){
@@ -917,6 +929,15 @@ public final class FarmTests {
         });
         System.out.println("TOTAL pass="+pass+" fail="+fail);
         System.exit(fail==0?0:1);
+    }
+    static class SnapshotWorker implements Worker {
+        final java.util.function.Supplier<Map<String,Object>> snapshot;
+        final List<Map<String,Object>> commands=new ArrayList<>();boolean alive;
+        SnapshotWorker(java.util.function.Supplier<Map<String,Object>> snapshot){this.snapshot=snapshot;}
+        public void start(){alive=true;}
+        public boolean alive(){return alive;}
+        public Map<String,Object> request(Map<String,Object> c){commands.add(c);return Map.of("ok",true,"result","snapshot".equals(c.get("cmd"))?snapshot.get():Map.of("buffActive",c.getOrDefault("buffActive",false)));}
+        public void close(){alive=false;}
     }
     static class Stub implements Worker {
         final AtomicInteger starts;

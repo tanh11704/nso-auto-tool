@@ -411,3 +411,7 @@ Trạng thái: VERIFIED trên macOS và trong container Linux sau Caddy. Tailsca
 ## Treo trên VPS bằng systemd (P3, 09/12/2026)
 
 Hướng dẫn đầy đủ nằm ở [../deploy/README.md](../deploy/README.md): `bundle.sh` → `deploy.sh user@vps` → sửa `/etc/nso-farm/nso-farmd.env` → `systemctl restart nso-farmd`. Unit chạy bằng user `nso` và có hardening. Runtime và state nằm trong `/var/lib/nso-farm`, được giữ lại qua restart. Trên Ubuntu 24.04+, `NSO_POC_UNSHARE=/opt/nso/bin/unshare` cùng profile AppArmor riêng thay cho việc nới lỏng giới hạn user namespace của cả hệ thống. Nếu file này không thuộc root, hoặc nhóm/người khác ghi được, thì worker không chạy.
+
+## Vận hành 24/7 (Plan A)
+
+- A1 — VERIFIED offline: sau 5 phút liên tục trong game, xoá bộ đếm lỗi liên tiếp; tổng reconnect vẫn giữ cho dashboard. Lỗi liên tiếp giữ backoff 2–32 giây và budget cũ, LOGIN_REJECTED chờ ít nhất 30 giây, lỗi terminal vẫn dừng ngay.

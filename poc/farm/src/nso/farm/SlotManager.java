@@ -14,6 +14,7 @@ public final class SlotManager implements AutoCloseable {
     public interface StartPolicy { void check(Map<String,Object> profile)throws Exception; }
     private final StartPolicy startPolicy;
     static final long LOGIN_REJECTED_RETRY_MS=30_000;
+    static final long STABLE_SESSION_MS=5*60_000L;
     private static final Set<String> TERMINAL=Set.of("BAD_PASSWORD","ACCOUNT_LOCKED","MAINTENANCE","PROXY_DOWN","PROXY_AUTH_FAILED","PROXY_CREDENTIALS_REQUIRED","PROXY_DNS_FAILED","PROXY_NOT_FOUND","ARTIFACT_PIN_MISMATCH","NETWORK_GATE_P5","CHARACTER_SELECTION_REQUIRED","CHARACTER_NOT_FOUND","NO_CHARACTER","MANUAL_VERIFICATION_REQUIRED","FAN_CLASS_REQUIRED","SKILL_NOT_LEARNED","RECONFIGURE_REQUIRED","CREDENTIALS_REQUIRED","PINNED_SERVER_CHANGED","LEGACY_FETCH_GUARD_REQUIRED","UNSUPPORTED_SETTING","UNSUPPORTED_COMBAT_SETTING","UNSUPPORTED_FOOD_SETTING","UNSUPPORTED_FOOD_LEVEL","FOOD_LEVEL_NOT_BUYABLE","SUPPORT_SKILL_GRINDER_ONLY","HUD_PATCH_FAILED","INVALID_SCREEN_SIZE","UNSUPPORTED_LOOT_FILTER","UNSUPPORTED_FAR_BUFF","UNSUPPORTED_MOB_FILTER","UNSUPPORTED_POINTS_SETTING","LEGACY_RECOVERY_CANNOT_BE_DISABLED","P5_WINDOW_EXPIRED","P5_PROFILE_CHANGED","P5_SINGLE_SLOT_ONLY","P5_DIRECT_ONLY","SECONDARY_ACCOUNT_CONFIRMATION_REQUIRED","SERVER_OWNERSHIP_UNVERIFIED");
     public static final class Slot {
         final String id;
@@ -316,6 +317,7 @@ public final class SlotManager implements AutoCloseable {
         if(!s.loginFinished)s.connectedSince=clock.getAsLong();
         s.loginFinished=true;s.loginMessage="";
         s.state=State.IN_GAME;
+        if(s.retries>0&&clock.getAsLong()-s.connectedSince>=STABLE_SESSION_MS)s.retries=0;
         s.error="";
         s.rates.add(clock.getAsLong(),s.snapshot);
         importCatalog(s);
