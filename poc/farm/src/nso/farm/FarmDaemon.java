@@ -13,6 +13,7 @@ import nso.poc.common.Json;
 public final class FarmDaemon implements AutoCloseable {
     private final HttpServer http;
     private final SlotManager manager;
+    private final Notifier notifier;
     private final String token,origin;
     /** Read-only token, or null when the viewer role is off. */
     private final String viewerToken;
@@ -120,6 +121,7 @@ public final class FarmDaemon implements AutoCloseable {
             if(!secrets.has("slot-"+Data.str(profile,"slot")))throw new IllegalStateException("CREDENTIALS_REQUIRED");
         });
         manager.zone(zone);
+        notifier=new Notifier(root,secrets,zone);manager.eventSink(notifier::offer);
         http=HttpServer.create(new InetSocketAddress("127.0.0.1",port),32);
         origin="http://127.0.0.1:"+http.getAddress().getPort();
         Set<String> hosts=new LinkedHashSet<>(List.of("127.0.0.1:"+port(),"localhost:"+port())),origins=new LinkedHashSet<>(List.of(origin,"http://localhost:"+port()));
@@ -310,6 +312,10 @@ public final class FarmDaemon implements AutoCloseable {
                 info.putAll(manager.timeInfo());json(x,200,info);
                 return;
             }
+            if(path.equals("/api/notify")&&method.equals("GET")){json(x,200,notifier.status());return;}
+            if(path.equals("/api/notify")&&method.equals("PUT")){json(x,200,notifier.configure(body(x)));return;}
+            if(path.equals("/api/notify/credentials")&&method.equals("PUT")){notifier.credentials(Data.str(body(x),"secret").toCharArray());ok(x);return;}
+            if(path.equals("/api/notify/test")&&method.equals("POST")){notifier.test();json(x,202,Map.of("queued",true));return;}
             if(path.equals("/api/servers")&&method.equals("GET")){
                 json(x,200,manager.servers());
                 return;
@@ -501,6 +507,7 @@ public final class FarmDaemon implements AutoCloseable {
     public void close()throws Exception {
         if(closed)return;
         closed=true;
+        notifier.close();
         http.stop(1);
         supervisor.shutdownNow();
         metrics.shutdownNow();

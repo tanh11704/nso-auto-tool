@@ -203,6 +203,57 @@ public final class FarmTests {
                 m.save("01",profile("01"));rejects(()->m.start("01"),"NETWORK_GATE_P5");check(first(m).get("state").equals("CONFIGURED"),"false state");
             }
         });
+        test("notifier: opt-in, loopback transport, coalescing, hourly cap, redaction and host rejection",()->{
+            Path root=Files.createTempDirectory("nso-notify");var secrets=new Secrets.Memory();AtomicLong clock=new AtomicLong(1_000_000);List<String> payloads=Collections.synchronizedList(new ArrayList<>());
+            var server=com.sun.net.httpserver.HttpServer.create(new InetSocketAddress("127.0.0.1",0),16);
+            server.createContext("/",x->{payloads.add(new String(x.getRequestBody().readAllBytes(),java.nio.charset.StandardCharsets.UTF_8));x.sendResponseHeaders(204,-1);x.close();});server.start();
+            try(var n=new Notifier(root,secrets,java.time.ZoneId.of("Asia/Ho_Chi_Minh"),clock::get,(target,bytes)->{
+                check("api.telegram.org".equals(target.getHost()),"non-fixed target");
+                var connection=(HttpURLConnection)URI.create("http://127.0.0.1:"+server.getAddress().getPort()+"/").toURL().openConnection(Proxy.NO_PROXY);
+                connection.setConnectTimeout(2000);connection.setReadTimeout(2000);connection.setDoOutput(true);connection.setRequestMethod("POST");
+                try{try(var out=connection.getOutputStream()){out.write(bytes);}check(connection.getResponseCode()==204,"loopback delivery");}finally{connection.disconnect();}
+            })) {
+                var event=Map.<String,Object>of("at",clock.get(),"code","ERROR","detail",Map.of("error","DISCONNECTED"));
+                n.offer("01",event,"private-character");check(!Data.bool(n.status(),"enabled")&&payloads.isEmpty(),"default enabled");rejects(n::test,"NOTIFY_DISABLED");
+                char[] secret="123456:unit-canary_token".toCharArray();n.credentials(secret);check(secret[0]==0,"secret not erased");
+                var cfg=Notifier.defaults();cfg.putAll(Map.of("enabled",true,"chatId","-1234"));n.configure(cfg);
+                n.offer("01",event,"private-character");await(()->number(n.status(),"sent")==1,"first delivery");
+                check(!payloads.get(0).contains("private-character")&&!payloads.get(0).contains("unit-canary_token")&&payloads.get(0).contains("Ô 01"),"payload leak");
+                n.offer("01",event,"private-character");await(()->number(n.status(),"coalesced")==1,"coalescing");
+                n.offer("01",Map.of("at",clock.get(),"code","DAILY_FINISHED","detail",Map.of("result","DONE")),"private-character");
+                for(int i=2;i<=22;i++)n.offer(String.format("%02d",i),event,"private-character");
+                await(()->number(n.status(),"limited")==2&&number(n.status(),"sent")==20,"hourly cap");
+                clock.addAndGet(3_600_001);cfg.put("includeCharacterName",true);n.configure(cfg);n.offer("01",event,"opt-in-character");await(()->number(n.status(),"sent")==21,"hourly reset");
+                check(payloads.get(payloads.size()-1).contains("opt-in-character"),"name opt-in ignored");
+                check(!Json.write(n.status()).contains("unit-canary_token")&&!Files.readString(root.resolve("notify.json")).contains("unit-canary_token"),"secret in JSON");
+                check(Files.getPosixFilePermissions(root.resolve("notify.json")).equals(java.nio.file.attribute.PosixFilePermissions.fromString("rw-------")),"notify file perms");
+            }finally{server.stop(0);}
+            for(String bad:List.of("http://discord.com/api/webhooks/123/abcdefghijk","https://evil.invalid/api/webhooks/123/abcdefghijk","https://discord.com.evil.invalid/api/webhooks/123/abcdefghijk","https://discord.com@evil.invalid/api/webhooks/123/abcdefghijk","https://discord.com/api/webhooks/123/abcdefghijk?x=1","https://discord.com:444/api/webhooks/123/abcdefghijk"))rejects(()->Notifier.destination("discord",bad.toCharArray()),"INVALID_NOTIFY_SECRET");
+            check(Notifier.destination("discord","https://discord.com/api/webhooks/123/abcdefghijk".toCharArray()).getHost().equals("discord.com"),"discord valid");
+            rejects(()->Notifier.destination("telegram","1:abc/../../bad".toCharArray()),"INVALID_NOTIFY_SECRET");
+        });
+        test("notifier queue is bounded and a blocked transport never blocks the supervisor producer",()->{
+            var secrets=new Secrets.Memory();var entered=new java.util.concurrent.CountDownLatch(1);var release=new java.util.concurrent.CountDownLatch(1);
+            try(var n=new Notifier(Files.createTempDirectory("nso-notify-queue"),secrets,java.time.ZoneOffset.UTC,System::currentTimeMillis,(uri,bytes)->{entered.countDown();release.await();})) {
+                n.credentials("123456:queue-test-canary".toCharArray());var cfg=Notifier.defaults();cfg.putAll(Map.of("enabled",true,"chatId","1"));n.configure(cfg);
+                var event=Map.<String,Object>of("at",1L,"code","ERROR","detail",Map.of());n.offer("01",event,"");check(entered.await(2,java.util.concurrent.TimeUnit.SECONDS),"no transport");
+                long begin=System.nanoTime();for(int i=0;i<1000;i++)n.offer("02",event,"");
+                check(System.nanoTime()-begin<1_000_000_000L&&number(n.status(),"queued")<=128&&number(n.status(),"dropped")>0,"producer blocked / queue unbounded");
+                cfg.put("enabled",false);n.configure(cfg);release.countDown();
+            }finally{release.countDown();}
+        });
+        test("notification API is admin only, event history is viewer-readable and secrets stay redacted",()->{
+            Path root=Files.createTempDirectory("nso-notify-api");var secrets=new Secrets.Memory();var remote=new RemoteAccess(List.of(),false,true);
+            try(var daemon=new FarmDaemon(root,0,true,secrets,null,false,FarmDaemon.LIVE_DNS,remote)) {
+                daemon.start();String admin=Files.readString(root.resolve("token")).trim(),viewer=Files.readString(root.resolve("viewer-token")).trim(),host="127.0.0.1:"+daemon.port();
+                for(String path:List.of("/api/notify","/api/notify/credentials","/api/notify/test"))for(String method:List.of("GET","PUT","POST"))check(raw(daemon.port(),method,path,host,null,viewer,"{}").startsWith("HTTP/1.1 403"),"viewer notify access "+method+path);
+                check(raw(daemon.port(),"PUT","/api/slots/01/profile",host,null,admin,Json.write(profile("01"))).startsWith("HTTP/1.1 200"),"profile");
+                check(raw(daemon.port(),"GET","/api/slots/01/events?since=0",host,null,viewer).startsWith("HTTP/1.1 200"),"viewer events");
+                check(raw(daemon.port(),"GET","/api/slots/01/events?since=bad",host,null,viewer).contains("INVALID_EVENT_SINCE"),"invalid since");
+                check(raw(daemon.port(),"PUT","/api/notify/credentials",host,null,admin,Json.write(Map.of("secret","123456:api-test-canary"))).startsWith("HTTP/1.1 200"),"secret save");
+                String state=raw(daemon.port(),"GET","/api/notify",host,null,admin);check(state.contains("secretStored")&&!state.contains("api-test-canary"),"response leak");
+            }
+        });
         test("Fan self-revive profile migration and fake worker returns to its home anchor",()->{
             var old=buffer();Data.section(old,"buff").remove("reviveSelf");Data.section(old,"buff").remove("reviveSelfWaitSeconds");check(!Data.bool(Data.section(valid("02",old,Map.of(),Map.of()),"buff"),"reviveSelf"),"migration");
             var bad=profile("01");Data.section(bad,"buff").put("reviveSelf",true);rejects(()->valid("01",bad,Map.of(),Map.of()),"SELF_REVIVE_BUFFER_ONLY");
@@ -1030,6 +1081,8 @@ public final class FarmTests {
         System.out.println("TOTAL pass="+pass+" fail="+fail);
         System.exit(fail==0?0:1);
     }
+    interface Condition {boolean get()throws Exception;}
+    static void await(Condition condition,String message)throws Exception{long until=System.nanoTime()+3_000_000_000L;while(!condition.get()){if(System.nanoTime()>until)throw new AssertionError(message);Thread.sleep(10);}}
     static int number(Map<String,Object> map,String key){return ((Number)map.get(key)).intValue();}
     static class SnapshotWorker implements Worker {
         final java.util.function.Supplier<Map<String,Object>> snapshot;

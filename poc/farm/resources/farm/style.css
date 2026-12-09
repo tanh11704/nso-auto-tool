@@ -175,3 +175,5 @@ dialog::backdrop{background:#0009}
 .chips .chip button{padding:0 6px;min-height:0;line-height:18px}
 /* Read-only viewer (daemon --viewer): status, progress and game view only. */
 body.viewer #add,body.viewer #proxySettings,body.viewer #resume,body.viewer #settingsTab,body.viewer #appTab,body.viewer #settings,body.viewer #app,body.viewer .panel-foot{display:none!important}
+
+body.viewer #notifyOpen,body.viewer #notify{display:none!important}

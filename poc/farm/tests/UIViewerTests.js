@@ -35,7 +35,7 @@ const labels=card=>all(card,n=>n.tag==='button').map(b=>b.textContent);
 (async()=>{
  await vm.runInContext(`(async()=>{
   assert.equal(await signIn('a'.repeat(64),true),true);
-  assert.equal(viewer,true);assert.ok(document.body.classList.contains('viewer'));
+  assert.equal(viewer,true);assert.equal($('notifyOpen').hidden,true);assert.ok(document.body.classList.contains('viewer'));
   assert.match($('banner').textContent,/^CHỈ XEM · /);
  })()`,context);
  console.log('PASS a viewer token signs in read-only: body.viewer set and the banner says CHỈ XEM');
@@ -51,7 +51,7 @@ const labels=card=>all(card,n=>n.tag==='button').map(b=>b.textContent);
  console.log('PASS VIEWER_READ_ONLY from the daemon is explained in Vietnamese');
  role='admin';
  await vm.runInContext(`signIn('b'.repeat(64),true)`,context);
- assert.equal(vm.runInContext('viewer',context),false);assert.ok(!body.classList.contains('viewer'));
+ assert.equal(vm.runInContext('viewer',context),false);assert.equal(document.getElementById('notifyOpen').hidden,false);assert.ok(!body.classList.contains('viewer'));
  const adminCard=vm.runInContext(`slotCard(slots[0])`,context);
  for(const l of ['Cài đặt','Xem game','Làm NV ngày','Làm Tà Thú'])assert.ok(labels(adminCard).includes(l),'admin card misses '+l);
  console.log('PASS the admin token keeps every control and clears viewer mode');

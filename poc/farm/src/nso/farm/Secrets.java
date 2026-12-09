@@ -12,7 +12,7 @@ public interface Secrets {
     char[] read(String ref)throws Exception;
     void delete(String ref)throws Exception;
     static String checkRef(String ref){
-        if(ref==null||!ref.matches("(slot-[0-9]{2,3}|proxy-[a-zA-Z0-9_-]{1,40})"))throw new IllegalArgumentException("INVALID_SECRET_REF");
+        if(ref==null||!ref.matches("(notify|slot-[0-9]{2,3}|proxy-[a-zA-Z0-9_-]{1,40})"))throw new IllegalArgumentException("INVALID_SECRET_REF");
         return ref;
     }
     /** The store for this host; an unsupported platform is refused rather than falling back to plain text. */

@@ -24,6 +24,7 @@ run() {
   node "$here/farm/tests/UIGameViewTests.js" || return
   node "$here/farm/tests/UIAppTests.js" || return
   node "$here/farm/tests/UIViewerTests.js" || return
+  node "$here/farm/tests/UINotifyTests.js" || return
   python3 "$here/../tooling/check_legacy_descriptors.py" || return
   after=$(sha256_of "$here/build/nso-poc.jar")
   test "$before" = "$after" || return

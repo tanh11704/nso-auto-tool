@@ -50,6 +50,9 @@ public final class SlotManager implements AutoCloseable {
     }
     private final Path root;
     private final SlotEvents events;
+    interface EventSink {void accept(String slot,Map<String,Object> event,String character);}
+    private EventSink eventSink=(id,event,character)->{};
+    synchronized void eventSink(EventSink sink){eventSink=sink;}
     private final Factory factory;
     private final Secrets secrets;
     private final boolean fake;
@@ -576,7 +579,11 @@ public final class SlotManager implements AutoCloseable {
         if(leader!=null&&Data.str(party,"leaderName").isBlank())party.put("leaderName",Objects.toString(leader.snapshot.get("characterName"),""));
         return profile;
     }
-    private void event(Slot s,String code,Map<String,Object> detail){events.add(s.id,clock.getAsLong(),code,detail);}
+    private void event(Slot s,String code,Map<String,Object> detail){
+        var event=events.add(s.id,clock.getAsLong(),code,detail);
+        if("BAG_FULL".equals(code)&&"CONTINUE".equals(Data.section(s.profile,"support").get("onBagFull")))return;
+        eventSink.accept(s.id,event,Objects.toString(s.snapshot.get("characterName"),Data.str(Data.section(s.profile,"account"),"characterName")));
+    }
     private void observeEvents(Slot s) {
         if(s.snapshot.get("hp") instanceof Number n) {
             int hp=n.intValue();
