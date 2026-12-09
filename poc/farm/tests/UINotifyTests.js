@@ -15,7 +15,7 @@ const context=vm.createContext({document,fetch,assert,console});vm.runInContext(
 (async()=>{
  await vm.runInContext("token='a'.repeat(64);openNotify()",context);
  assert.equal(elements.get('notify').open,true);assert.equal(elements.get('notifyEnabled').checked,false);assert.equal(elements.get('notifySecret').value,'');
- assert.equal(elements.get('notifyEvents').querySelectorAll('input').length,9);
+ assert.equal(elements.get('notifyEvents').querySelectorAll('input').length,11);
  elements.get('notifyEnabled').checked=true;elements.get('notifyChat').value='123';elements.get('notifySecret').value='123456:ui-only-canary';
  await elements.get('notifyForm').onsubmit({preventDefault(){}});
  assert.deepEqual(posts.slice(-3).map(p=>[p.url,p.body.enabled]),[['/api/notify',false],['/api/notify/credentials',undefined],['/api/notify',true]]);

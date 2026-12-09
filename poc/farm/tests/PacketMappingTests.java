@@ -391,7 +391,7 @@ public final class PacketMappingTests {
         ok("progression potential: original q packet, bounded batch, wait for model acknowledgement, zero surplus sends none");
         Data.section(p,"points").put("autoPotential",false);Data.section(p,"combat").put("skillBar","AUTO");
         var attacks=construct("cu");Object first=skill(98,1),second=skill(99,1);put("bj","fh",int.class,first,10);put("bj","fh",int.class,second,20);add(attacks,first);add(attacks,second);put("aM","y",type("cu"),self,attacks);
-        actions.skillBar(p);int[] bar=(int[])r.get("V","H",int[].class,null);check(Arrays.equals(bar,new int[]{99,-1,-1,-1,-1}),"AUTO did not choose highest learned attack "+Arrays.toString(bar));
+        actions.skillBar(p);int[] bar=(int[])r.get("V","H",int[].class,null);check(Arrays.equals(bar,new int[]{99,98,-1,-1,-1}),"AUTO did not fill the bar by level requirement "+Arrays.toString(bar));
         put("V","H",int[].class,null,new int[]{-1,-1,-1,-1,-1});r.invoke("V","bz",void.class,null,new Class<?>[0]);check(((int[])r.get("V","H",int[].class,null))[0]==99,"native form did not persist RMS");
         Data.section(p,"combat").put("skillBar",List.of(98,99));actions.skillBar(p);check(Arrays.equals((int[])r.get("V","H",int[].class,null),new int[]{98,99,-1,-1,-1}),"explicit bar");
         Data.section(p,"combat").put("skillBar",List.of(97));try{actions.skillBar(p);throw new AssertionError("unlearned skill accepted");}catch(IllegalArgumentException expected){check("SKILL_NOT_LEARNED".equals(expected.getMessage()),"unlearned code");}
@@ -402,10 +402,21 @@ public final class PacketMappingTests {
         nativePackets=capture(()->r.invoke("bK","r",void.class,service,new Class<?>[]{int.class,int.class},99,1));packets=capture(()->actions.tick(p,7000));
         check(packets.size()==1&&Arrays.equals(payload(packets.get(0)),payload(nativePackets.get(0)))&&command(packets.get(0))==command(nativePackets.get(0)),"skill upgrade differs from original handler");check(capture(()->actions.tick(p,8000)).isEmpty(),"unacknowledged skill sent twice");
         put("bj","fg",int.class,second,1);put("aM","cG",int.class,self,1);actions.tick(p,9000);check(capture(()->actions.tick(p,10000)).isEmpty(),"max rank sent upgrade");
-        ok("progression skill upgrade: original r packet, respects rank/level/surplus and waits for acknowledgement");
+        // The first skill on the bar is maxed: the surplus point goes to the next one instead of idling.
+        Data.section(p,"combat").put("skillBar",List.of(99,98));actions.skillBar(p);
+        Object t98=r.get("bj","a",type("bt"),first);Object[] r98=(Object[])java.lang.reflect.Array.newInstance(type("bj"),2);r98[0]=first;r98[1]=skill(98,1);
+        put("bj","fh",int.class,r98[1],50);put("bt","a",type("[Lbj;"),t98,r98);put("bt","fl",int.class,t98,1);
+        nativePackets=capture(()->r.invoke("bK","r",void.class,service,new Class<?>[]{int.class,int.class},98,1));
+        var nextSkill=capture(()->actions.tick(p,11000));
+        check(nextSkill.size()==1&&command(nextSkill.get(0))==command(nativePackets.get(0))&&Arrays.equals(payload(nextSkill.get(0)),payload(nativePackets.get(0))),"maxed first skill blocked the next one on the bar: packets="+nextSkill.size()+" bar="+Arrays.toString((int[])r.get("V","H",int[].class,null))+" telemetry="+actions.telemetry());
+        put("bj","fg",int.class,first,1);put("aM","cG",int.class,self,0);actions.tick(p,12000);
+        ok("progression skill upgrade: original r packet, respects rank/level/surplus, waits for acknowledgement, walks the bar past a maxed skill");
         var unresponsive=new LegacyProgression(r);var pendingProfile=Profiles.defaults("01");Data.section(pendingProfile,"points").put("autoPotential",true);Data.section(Data.section(pendingProfile,"points"),"potentialPlan").put("chakra",100);put("aM","cF",int.class,self,1);
         check(capture(()->unresponsive.tick(pendingProfile,100_000)).size()==1,"timeout fixture did not send initial command");
-        check(capture(()->{try{unresponsive.tick(pendingProfile,130_001);throw new AssertionError("unacknowledged command did not stop");}catch(IllegalStateException expected){check("POINTS_ACK_TIMEOUT".equals(expected.getMessage()),"timeout code");}}).isEmpty(),"timeout retransmitted points");
+        check(capture(()->unresponsive.tick(pendingProfile,130_001)).isEmpty(),"timeout retransmitted points");
+        check(((List<?>)unresponsive.telemetry().get("pointsPaused")).equals(List.of("POTENTIAL_ACK_TIMEOUT")),"timeout not reported as paused: "+unresponsive.telemetry());
+        put("aM","cF",int.class,self,5);check(capture(()->unresponsive.tick(pendingProfile,140_000)).isEmpty(),"paused potential sent again");
+        check(((Number)unresponsive.telemetry().get("pointsSpent")).longValue()==0,"unacknowledged points counted");
         var hunt=Profiles.defaults("01");var port=new LegacyGamePort(r);port.activate(hunt,false,7);
         Object task=r.get("B","c",type("c"),null);check(type("w").isInstance(task)&&(int)r.get("c","F",int.class,task)==7,"B.e(-1,map) ignored progression target");port.deactivate();
         port.startMainQuest(hunt);task=r.get("B","c",type("c"),null);check(type("r").isInstance(task)&&Boolean.TRUE.equals(port.mainQuestStatus().get("running")),"as20 task not started");port.stopMainQuest();check(r.get("B","c",type("c"),null)==null,"main quest stop left task");

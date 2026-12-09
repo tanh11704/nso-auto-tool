@@ -13,6 +13,9 @@ final class LegacyProgression {
     private int potentialBudget,pendingSkill=-1,pendingRank;
     private final double[] potentialCredit=new double[4];private String potentialWeights="";
     private long potentialAt,skillAt,pointsSpent;
+    /** Kinds of point whose last command the server never acknowledged: not sent again by this worker. */
+    private boolean potentialPaused,skillPaused;
+    static final int BAR_SIZE=5;
     LegacyProgression(LegacyAccess r)throws Exception {
         this.r=r;
         r.field("aM","cF",int.class);r.field("aM","cG",int.class);r.field("aM","Q",int[].class);
@@ -44,8 +47,10 @@ final class LegacyProgression {
         if(selection instanceof List<?> ids&&ids.isEmpty())return null; // migration/default: keep the user's native bar
         validateSkills(p);List<Integer> ids=new ArrayList<>();
         if("AUTO".equals(selection)) {
-            Object best=null;for(Object skill:attacks())if(best==null||n("bj","fh",skill)>n("bj","fh",best)||n("bj","fh",skill)==n("bj","fh",best)&&templateId(skill)<templateId(best))best=skill;
-            if(best!=null)ids.add(templateId(best));
+            // Up to five learned attacks, highest level requirement first (ties: lower template ID), one per template.
+            List<Object> sorted=new ArrayList<>(attacks());
+            sorted.sort((a,b)->{try{int c=Integer.compare(n("bj","fh",b),n("bj","fh",a));return c!=0?c:Integer.compare(templateId(a),templateId(b));}catch(Exception e){throw new IllegalStateException("MAPPING_MISMATCH");}});
+            for(Object skill:sorted){int id=templateId(skill);if(ids.size()<BAR_SIZE&&!ids.contains(id))ids.add(id);}
         }else for(Object id:(List<?>)selection)ids.add(((Number)id).intValue());
         int[] out=new int[5];Arrays.fill(out,-1);for(int i=0;i<ids.size();i++)out[i]=ids.get(i);return out;
     }
@@ -70,15 +75,15 @@ final class LegacyProgression {
             int[] current=(int[])r.get("aM","Q",int[].class,self);boolean acknowledged=current!=null&&current.length>=4;
             for(int i=0;acknowledged&&i<4;i++)if(potentialAllocation[i]>0&&current[i]-potentialBefore[i]<potentialAllocation[i])acknowledged=false;
             if(acknowledged){pointsSpent+=potentialBudget;potentialBefore=null;}
-            else if(now-potentialAt>30_000)throw new IllegalStateException("POINTS_ACK_TIMEOUT");
+            else if(now-potentialAt>30_000){potentialBefore=null;potentialPaused=true;}
         }
         if(pendingSkill>=0) {
             boolean acknowledged=false;for(Object skill:learned())if(templateId(skill)==pendingSkill&&n("bj","fg",skill)>=pendingRank)acknowledged=true;
             if(acknowledged){pointsSpent++;pendingSkill=-1;}
-            else if(now-skillAt>30_000)throw new IllegalStateException("POINTS_ACK_TIMEOUT");
+            else if(now-skillAt>30_000){pendingSkill=-1;skillPaused=true;}
         }
         skillBar(p);var points=Data.section(p,"points");
-        if(Data.bool(points,"autoPotential")&&potentialBefore==null&&n("aM","cF",self)>0) {
+        if(Data.bool(points,"autoPotential")&&!potentialPaused&&potentialBefore==null&&n("aM","cF",self)>0) {
             var weights=Data.section(points,"potentialPlan");String[] names={"str","agi","vit","chakra"};
             int total=0;for(String name:names)total+=Data.integer(weights,name,0,100);
             if(total==0)throw new IllegalArgumentException("POTENTIAL_PLAN_REQUIRED");
@@ -94,17 +99,27 @@ final class LegacyProgression {
             Object service=r.invoke("bK","a",type("bK"),null,new Class<?>[0]);
             for(int i=0;i<4;i++)if(allocation[i]>0)r.invoke("bK","q",void.class,service,new Class<?>[]{int.class,int.class},i,allocation[i]);
         }
-        if(Data.bool(points,"autoSkill")&&pendingSkill<0&&n("aM","cG",self)>0) {
-            int[] ids=chosen(p);Object chosen=null;
-            if(ids!=null&&ids[0]>=0)for(Object s:attacks())if(templateId(s)==ids[0])chosen=s;
+        if(Data.bool(points,"autoSkill")&&!skillPaused&&pendingSkill<0&&n("aM","cG",self)>0) {
+            // Walk the bar in order: the first skill that can still rank up at this level gets the point.
+            int[] ids=chosen(p);Object chosen=null;int next=-1;
+            for(int slot=0;ids!=null&&chosen==null&&slot<ids.length;slot++){
+                if(ids[slot]<0)continue;
+                for(Object s:attacks()){
+                    if(templateId(s)!=ids[slot])continue;
+                    Object template=r.get("bj","a",type("bt"),s);int rank=n("bj","fg",s)+1;
+                    Object[] ranks=(Object[])r.get("bt","a",type("[Lbj;"),template);
+                    if(rank<=n("bt","fl",template)&&ranks!=null&&rank<ranks.length&&ranks[rank]!=null&&n("bj","fh",ranks[rank])<=n("aM","cw",self)){chosen=s;next=rank;}
+                    break;
+                }
+            }
             if(chosen==null)return;
-            Object template=r.get("bj","a",type("bt"),chosen);int next=n("bj","fg",chosen)+1;
-            Object[] ranks=(Object[])r.get("bt","a",type("[Lbj;"),template);
-            if(next>n("bt","fl",template)||ranks==null||next>=ranks.length||ranks[next]==null||n("bj","fh",ranks[next])>n("aM","cw",self))return;
             pendingSkill=templateId(chosen);pendingRank=next;skillAt=now;
             Object service=r.invoke("bK","a",type("bK"),null,new Class<?>[0]);
             r.invoke("bK","r",void.class,service,new Class<?>[]{int.class,int.class},templateId(chosen),1);
         }
     }
-    Map<String,Object> telemetry(){return Map.of("pointsSpent",pointsSpent);}
+    Map<String,Object> telemetry(){
+        List<String> paused=new ArrayList<>();if(potentialPaused)paused.add("POTENTIAL_ACK_TIMEOUT");if(skillPaused)paused.add("SKILL_ACK_TIMEOUT");
+        return Map.of("pointsSpent",pointsSpent,"pointsPaused",paused);
+    }
 }

@@ -15,6 +15,7 @@ public final class SlotManager implements AutoCloseable {
     private final StartPolicy startPolicy;
     static final long LOGIN_REJECTED_RETRY_MS=30_000;
     static final long STABLE_SESSION_MS=5*60_000L;
+    static final long PROGRESSION_TRAVEL_MS=600_000L;
     static final long MAINTENANCE_RETRY_MS=5*60_000L,MAINTENANCE_MAX_MS=8*60*60_000L;
     /** Connection failures the client did not explain. During maintenance a server may refuse TCP or stay silent
      *  instead of showing "bảo trì", so once the fast retry budget is spent these fall back to the slow maintenance wait. */
@@ -22,7 +23,7 @@ public final class SlotManager implements AutoCloseable {
     /** Upper bound for a wait the game itself asks for ("vui lòng chờ N giây/phút"). */
     static final long LOGIN_WAIT_MAX_MS=30*60_000L;
     private static final java.util.regex.Pattern LOGIN_WAIT=java.util.regex.Pattern.compile("(?:cho|doi|sau)\\D{0,30}?(\\d{1,5})\\s*(giay|phut|s|p)\\b");
-    private static final Set<String> TERMINAL=Set.of("BAD_PASSWORD","ACCOUNT_LOCKED","SELF_HOME_UNKNOWN","PROXY_DOWN","PROXY_AUTH_FAILED","PROXY_CREDENTIALS_REQUIRED","PROXY_DNS_FAILED","PROXY_NOT_FOUND","ARTIFACT_PIN_MISMATCH","NETWORK_GATE_P5","CHARACTER_SELECTION_REQUIRED","CHARACTER_NOT_FOUND","NO_CHARACTER","MANUAL_VERIFICATION_REQUIRED","FAN_CLASS_REQUIRED","SKILL_NOT_LEARNED","RECONFIGURE_REQUIRED","CREDENTIALS_REQUIRED","PINNED_SERVER_CHANGED","LEGACY_FETCH_GUARD_REQUIRED","UNSUPPORTED_SETTING","UNSUPPORTED_COMBAT_SETTING","UNSUPPORTED_FOOD_SETTING","UNSUPPORTED_FOOD_LEVEL","FOOD_LEVEL_NOT_BUYABLE","SUPPORT_SKILL_GRINDER_ONLY","HUD_PATCH_FAILED","INVALID_SCREEN_SIZE","UNSUPPORTED_LOOT_FILTER","UNSUPPORTED_FAR_BUFF","UNSUPPORTED_MOB_FILTER","UNSUPPORTED_POINTS_SETTING","UNSUPPORTED_POTION_SETTING","UNSUPPORTED_AUTO_EQUIP","UNSUPPORTED_SKILL_LEARN","POINTS_ACK_TIMEOUT","PROGRESSION_TRAVEL_FAILED","LEGACY_RECOVERY_CANNOT_BE_DISABLED","P5_WINDOW_EXPIRED","P5_PROFILE_CHANGED","P5_SINGLE_SLOT_ONLY","P5_DIRECT_ONLY","SECONDARY_ACCOUNT_CONFIRMATION_REQUIRED","SERVER_OWNERSHIP_UNVERIFIED");
+    private static final Set<String> TERMINAL=Set.of("BAD_PASSWORD","ACCOUNT_LOCKED","SELF_HOME_UNKNOWN","PROXY_DOWN","PROXY_AUTH_FAILED","PROXY_CREDENTIALS_REQUIRED","PROXY_DNS_FAILED","PROXY_NOT_FOUND","ARTIFACT_PIN_MISMATCH","NETWORK_GATE_P5","CHARACTER_SELECTION_REQUIRED","CHARACTER_NOT_FOUND","NO_CHARACTER","MANUAL_VERIFICATION_REQUIRED","FAN_CLASS_REQUIRED","SKILL_NOT_LEARNED","RECONFIGURE_REQUIRED","CREDENTIALS_REQUIRED","PINNED_SERVER_CHANGED","LEGACY_FETCH_GUARD_REQUIRED","UNSUPPORTED_SETTING","UNSUPPORTED_COMBAT_SETTING","UNSUPPORTED_FOOD_SETTING","UNSUPPORTED_FOOD_LEVEL","FOOD_LEVEL_NOT_BUYABLE","SUPPORT_SKILL_GRINDER_ONLY","HUD_PATCH_FAILED","INVALID_SCREEN_SIZE","UNSUPPORTED_LOOT_FILTER","UNSUPPORTED_FAR_BUFF","UNSUPPORTED_MOB_FILTER","UNSUPPORTED_POINTS_SETTING","UNSUPPORTED_POTION_SETTING","UNSUPPORTED_AUTO_EQUIP","UNSUPPORTED_SKILL_LEARN","LEGACY_RECOVERY_CANNOT_BE_DISABLED","P5_WINDOW_EXPIRED","P5_PROFILE_CHANGED","P5_SINGLE_SLOT_ONLY","P5_DIRECT_ONLY","SECONDARY_ACCOUNT_CONFIRMATION_REQUIRED","SERVER_OWNERSHIP_UNVERIFIED");
     public static final class Slot {
         final String id;
         Map<String,Object> profile,snapshot=Map.of();
@@ -42,7 +43,8 @@ public final class SlotManager implements AutoCloseable {
         int reconnects;
         final FarmRates rates=new FarmRates();
         Progression progression=new Progression();
-        int progressionMap=-1,progressionZone=-1,progressionFrom=-1;
+        int progressionMap=-1,progressionZone=-1,progressionFrom=-1,progressionFromZone=-1;Progression.Band progressionBand;
+        final Set<String> pointsPaused=new HashSet<>();
         String progressionEvent="MAP_PROGRESSED",progressionCommand="";long progressionStarted,progressionCommandAt=-1;
         final DailyQuestController mainQuest=new DailyQuestController(DailyQuestController.Spec.MAIN_QUEST);
         boolean mainQuestDone;
@@ -310,7 +312,7 @@ public final class SlotManager implements AutoCloseable {
             }
             if(!fake)startPolicy.check(s.profile);
             s.state=State.STARTING;
-            s.worker=factory.create(s.id);s.lastPointsSpent=0;
+            s.worker=factory.create(s.id);s.lastPointsSpent=0;s.pointsPaused.clear();
             s.worker.display(Data.section(s.profile,"display"));
             s.mainQuest.workerReplaced(clock.getAsLong());s.daily.workerReplaced(clock.getAsLong());s.taThu.workerReplaced(clock.getAsLong());
             s.worker.start();
@@ -434,6 +436,7 @@ public final class SlotManager implements AutoCloseable {
     private void beginProgression(Slot s,Progression.Band band,String code)throws Exception {
         s.worker.request(Map.of("cmd","deactivate"));s.applied=false;s.lastBuff=null;
         s.progressionMap=band.map();s.progressionZone=band.zone();s.progressionFrom=number(s.snapshot,"map",-1);
+        s.progressionFromZone=number(s.snapshot,"zone",-1);s.progressionBand=band;
         s.progressionEvent=code;s.progressionStarted=clock.getAsLong();s.progressionCommandAt=-1;s.progressionCommand="";
     }
     private boolean runProgression(Slot s)throws Exception {
@@ -444,7 +447,7 @@ public final class SlotManager implements AutoCloseable {
             if(band!=null){beginProgression(s,band,"MAP_PROGRESSED");s.reason="PROGRESSION_TRAVELLING";return true;}
         }
         if(s.progressionMap<0)return false;
-        if(now-s.progressionStarted>600_000)throw new IllegalStateException("PROGRESSION_TRAVEL_FAILED");
+        if(now-s.progressionStarted>PROGRESSION_TRAVEL_MS){progressionFailed(s,now);return true;}
         s.reason="PROGRESSION_TRAVELLING";
         if(number(s.snapshot,"hp",0)<=0||Boolean.TRUE.equals(s.snapshot.get("travelActive")))return true;
         int map=number(s.snapshot,"map",-1),zone=number(s.snapshot,"zone",-1);
@@ -462,6 +465,27 @@ public final class SlotManager implements AutoCloseable {
         s.applied=true;s.lastBuff=false;
         event(s,s.progressionEvent,Map.of("from",s.progressionFrom,"to",s.progressionMap,"level",number(s.snapshot,"level",-1)));
         s.progressionMap=-1;s.progression.moved(now);saveProgression();return true;
+    }
+    /**
+     * A route that does not arrive within {@link #PROGRESSION_TRAVEL_MS} never stops the slot:
+     * a level-up move goes back to the map it left and locks that band for two hours; a failed way back grinds where
+     * the character stands; a failed MAP_LOWERED has no safe destination, so grinding stops (as with no lower band).
+     */
+    private void progressionFailed(Slot s,long now)throws Exception {
+        String failed=s.progressionEvent;int map=number(s.snapshot,"map",-1),zone=number(s.snapshot,"zone",-1);
+        event(s,"PROGRESSION_FAILED",Map.of("from",s.progressionFrom,"to",s.progressionMap,"result",failed));
+        if("MAP_LOWERED".equals(failed)){s.progressionMap=-1;s.deathStopped=true;s.progression.moved(now);saveProgression();return;}
+        // Only a band of the table is locked and walked back from; a lock redirect that fails just grinds here.
+        if("MAP_PROGRESSED".equals(failed)&&s.progressionFrom>=0&&s.progressionFrom!=map
+            &&s.progression.travelFailed(Data.section(s.profile,"progression"),s.progressionBand,s.progressionFrom,s.progressionFromZone,now)) {
+            int back=s.progressionFrom,backZone=s.progressionFromZone;
+            s.progressionMap=back;s.progressionZone=backZone;s.progressionFrom=map;s.progressionFromZone=zone;s.progressionBand=null;
+            s.progressionEvent="PROGRESSION_RETURNED";s.progressionStarted=now;s.progressionCommandAt=-1;s.progressionCommand="";
+            saveProgression();return;
+        }
+        // Already standing where it started, or the way back is blocked too: grind here; the main path re-activates.
+        if("MAP_PROGRESSED".equals(failed))s.progression.travelFailed(Data.section(s.profile,"progression"),s.progressionBand,map,zone,now);
+        s.progressionMap=-1;s.progressionBand=null;s.applied=false;s.lastBuff=null;s.progression.moved(now);saveProgression();
     }
     private void observeBag(Slot s)throws Exception {
         var support=Data.section(s.profile,"support");
@@ -708,6 +732,9 @@ public final class SlotManager implements AutoCloseable {
     private void observeEvents(Slot s) {
         long spent=s.snapshot.get("pointsSpent") instanceof Number n?n.longValue():0;
         if(spent>s.lastPointsSpent)event(s,"POINTS_SPENT",Map.of("points",spent-s.lastPointsSpent));s.lastPointsSpent=spent;
+        // An unacknowledged allocation pauses only that kind of point for this worker; grinding goes on.
+        if(s.snapshot.get("pointsPaused") instanceof List<?> paused)for(Object code:paused)
+            if(code instanceof String c&&c.matches("[A-Z_]{1,40}")&&s.pointsPaused.add(c))event(s,"POINTS_PAUSED",Map.of("error",c));
         if(s.snapshot.get("hp") instanceof Number n) {
             int hp=n.intValue();
             if(s.lastHp!=null&&s.lastHp>0&&hp<=0){s.deaths.died(clock.getAsLong());event(s,"DIED",position(s));}

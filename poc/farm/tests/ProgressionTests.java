@@ -88,7 +88,58 @@ public final class ProgressionTests {
                 m.save("01",profile());m.start("01");m.tick();m.app("01",Map.of("op","control","enabled",true));
                 now.addAndGet(100_000);m.tick();check(travel.get()==0&&applied.get()==1,"progression ran behind app");
                 m.app("01",Map.of("op","control","enabled",false));m.tick();now.addAndGet(60_000);m.tick();m.tick();check(travel.get()==1,"travel command missing");
-                int activations=applied.get();now.addAndGet(600_001);m.tick();check("ERROR".equals(status(m).get("state"))&&"PROGRESSION_TRAVEL_FAILED".equals(status(m).get("error")),"timeout was not terminal");check(applied.get()==activations&&m.events("01",0).stream().noneMatch(e->"MAP_PROGRESSED".equals(e.get("code"))),"failed route reported success");
+                int activations=applied.get();now.addAndGet(SlotManager.PROGRESSION_TRAVEL_MS+1);m.tick();
+                check("RUNNING".equals(status(m).get("state"))&&"".equals(status(m).get("error")),"travel timeout stopped the slot "+status(m));
+                check(applied.get()==activations&&m.events("01",0).stream().noneMatch(e->"MAP_PROGRESSED".equals(e.get("code"))),"failed route reported success");
+                check(m.events("01",0).stream().anyMatch(e->"PROGRESSION_FAILED".equals(e.get("code"))),"failure event");
+                m.tick();check(applied.get()==activations+1,"grinding not re-activated where it stands");
+                now.addAndGet(30*60_000);ticks(m,3);check(travel.get()==1,"locked band retried within two hours: "+travel.get());
+                now.addAndGet(Progression.LOCK_MS);ticks(m,3);check(travel.get()==2,"band not retried after the lock: "+travel.get());
+            }
+        });
+        test("a blocked level-up route walks back and locks the band; a blocked way back grinds in place",()->{
+            for(boolean homeReachable:List.of(true,false)) {
+                AtomicLong now=new AtomicLong(100_000);AtomicInteger map=new AtomicInteger(1);AtomicReference<Object> target=new AtomicReference<>();AtomicBoolean up=new AtomicBoolean();List<Integer> travels=new ArrayList<>();
+                Worker worker=new Worker(){public void start(){up.set(true);}public boolean alive(){return up.get();}public void close(){up.set(false);}
+                    public Map<String,Object> request(Map<String,Object> cmd){
+                        if("applyConfig".equals(cmd.get("cmd")))target.set(cmd.get("targetMap"));
+                        if("travel".equals(cmd.get("action"))){int to=((Number)cmd.get("map")).intValue();travels.add(to);map.set(to==1&&homeReachable?1:3);}
+                        return Map.of("result","snapshot".equals(cmd.get("cmd"))?Map.of("inGame",true,"hp",100,"level",50,"map",map.get(),"zone",0):Map.of("buffActive",false));
+                    }};
+                var secrets=new Secrets.Memory();secrets.put("slot-01","fixture".toCharArray());
+                Path root=Files.createTempDirectory("nso-progress-back");
+                try(var m=new SlotManager(root,id->worker,secrets,false,now::get,p->{})) {
+                    m.save("01",profile());m.start("01");m.tick();now.addAndGet(60_000);m.tick();m.tick();
+                    check(travels.equals(List.of(2))&&map.get()==3,"fixture did not get stuck en route "+travels);
+                    now.addAndGet(SlotManager.PROGRESSION_TRAVEL_MS+1);m.tick();m.tick();
+                    check(travels.equals(List.of(2,1)),"no walk back to the map it left: "+travels);
+                    if(homeReachable) {
+                        m.tick();
+                        check(Integer.valueOf(1).equals(target.get())&&m.events("01",0).stream().anyMatch(e->"PROGRESSION_RETURNED".equals(e.get("code"))),"not grinding back home "+target.get());
+                    }else {
+                        now.addAndGet(SlotManager.PROGRESSION_TRAVEL_MS+1);m.tick();m.tick();
+                        check(Integer.valueOf(3).equals(target.get()),"blocked way back did not grind in place: "+target.get());
+                        check(m.events("01",0).stream().filter(e->"PROGRESSION_FAILED".equals(e.get("code"))).count()==2,"both failures reported");
+                    }
+                    check("RUNNING".equals(status(m).get("state")),"slot stopped "+status(m));
+                    var state=Data.object(Files.readString(root.resolve("progression-state.json")));
+                    check(Data.map(Data.map(state.get("01")).get("locks")).size()==1,"band lock not persisted "+state);
+                }
+            }
+        });
+        test("a failed MAP_LOWERED route has no safe destination: grinding stops, the slot keeps running",()->{
+            AtomicLong now=new AtomicLong(100_000);AtomicInteger hp=new AtomicInteger(100);AtomicBoolean up=new AtomicBoolean();
+            Worker worker=new Worker(){public void start(){up.set(true);}public boolean alive(){return up.get();}public void close(){up.set(false);}
+                public Map<String,Object> request(Map<String,Object> cmd){
+                    return Map.of("result","snapshot".equals(cmd.get("cmd"))?Map.of("inGame",true,"hp",hp.get(),"level",50,"map",2,"zone",0):Map.of("buffActive",false));
+                }};
+            var secrets=new Secrets.Memory();secrets.put("slot-01","fixture".toCharArray());
+            try(var m=new SlotManager(Files.createTempDirectory("nso-lower-fail"),id->worker,secrets,false,now::get,p->{})) {
+                var p=profile();Data.section(p,"support").putAll(Map.of("deathLimitPerHour",1,"onDeathLimit","LOWER_MAP"));m.save("01",p);m.start("01");m.tick();now.addAndGet(60_000);m.tick();
+                hp.set(0);m.tick();hp.set(100);m.tick();check("PROGRESSION_TRAVELLING".equals(status(m).get("reason")),"did not start lowering "+status(m));
+                now.addAndGet(SlotManager.PROGRESSION_TRAVEL_MS+1);m.tick();m.tick();
+                check("RUNNING".equals(status(m).get("state"))&&"DEATH_LIMIT".equals(status(m).get("reason"))&&Boolean.TRUE.equals(status(m).get("grindStopped")),"not stopped safely "+status(m));
+                check(m.events("01",0).stream().anyMatch(e->"PROGRESSION_FAILED".equals(e.get("code"))&&"MAP_LOWERED".equals(Data.map(e.get("detail")).get("result"))),"failure event");
             }
         });
         test("fake worker: death lowers once, persists locks, restarts without automatic start",()->{

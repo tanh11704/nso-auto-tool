@@ -68,6 +68,16 @@ public final class Progression {
         if(target==null)return null;
         locks.put(b.key(),Map.of("until",now+LOCK_MS,"map",target.map,"zone",target.zone));return target;
     }
+    /**
+     * The route to {@code band} did not arrive in time: send this band back to the map it was left from for
+     * {@link #LOCK_MS}, the same lock {@link #lower} uses, so the slot grinds where it was instead of retrying the
+     * blocked route every cooldown. Bands built from a lock (not in the table) are not locked again.
+     */
+    public boolean travelFailed(Map<String,Object> cfg,Band band,int fromMap,int fromZone,long now) {
+        if(band==null||fromMap<0||fromMap>255||!bands(cfg).contains(band))return false;
+        locks.put(band.key(),Map.of("until",now+LOCK_MS,"map",fromMap,"zone",fromZone>=-1&&fromZone<=29?fromZone:-1));
+        return true;
+    }
     public void moved(long now){lastMove=now;}
     public Map<String,Object> state(){return Map.of("lastMove",lastMove,"locks",locks);}
     public void restore(Map<String,Object> state,long now) {

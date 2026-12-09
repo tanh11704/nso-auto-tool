@@ -14,9 +14,9 @@ import nso.poc.common.Json;
 
 /** Opt-in external notifications. No network on construction; bounded queue is independent of the supervisor. */
 public final class Notifier implements AutoCloseable {
-    public static final List<String> DEFAULT_EVENTS=List.of("ERROR","MAINTENANCE_TOO_LONG","SERVER_UNREACHABLE_TOO_LONG","DEATH_LIMIT","BAG_FULL","PROXY_DOWN","REVIVE_FAILED","DAILY_FINISHED","TA_THU_FINISHED");
+    public static final List<String> DEFAULT_EVENTS=List.of("ERROR","MAINTENANCE_TOO_LONG","SERVER_UNREACHABLE_TOO_LONG","PROGRESSION_FAILED","POINTS_PAUSED","DEATH_LIMIT","BAG_FULL","PROXY_DOWN","REVIVE_FAILED","DAILY_FINISHED","TA_THU_FINISHED");
     private static final Set<String> ALLOWED_EVENTS=new HashSet<>(DEFAULT_EVENTS);
-    private static final Map<String,String> LABELS=Map.of("ERROR","Ô đã dừng do lỗi","MAINTENANCE_TOO_LONG","Bảo trì quá 8 giờ","SERVER_UNREACHABLE_TOO_LONG","Mất kết nối server quá 8 giờ","DEATH_LIMIT","Đạt giới hạn chết","BAG_FULL","Hành trang đầy","PROXY_DOWN","Proxy bị ngắt","REVIVE_FAILED","Hồi sinh thất bại","DAILY_FINISHED","Kết quả nhiệm vụ ngày","TA_THU_FINISHED","Kết quả Tà Thú","TEST","Gửi thử thông báo");
+    private static final Map<String,String> LABELS=Map.ofEntries(Map.entry("ERROR","Ô đã dừng do lỗi"),Map.entry("MAINTENANCE_TOO_LONG","Bảo trì quá 8 giờ"),Map.entry("SERVER_UNREACHABLE_TOO_LONG","Mất kết nối server quá 8 giờ"),Map.entry("PROGRESSION_FAILED","Không tới được map lên cấp"),Map.entry("POINTS_PAUSED","Tạm dừng tự cộng điểm"),Map.entry("DEATH_LIMIT","Đạt giới hạn chết"),Map.entry("BAG_FULL","Hành trang đầy"),Map.entry("PROXY_DOWN","Proxy bị ngắt"),Map.entry("REVIVE_FAILED","Hồi sinh thất bại"),Map.entry("DAILY_FINISHED","Kết quả nhiệm vụ ngày"),Map.entry("TA_THU_FINISHED","Kết quả Tà Thú"),Map.entry("TEST","Gửi thử thông báo"));
     private final Path file;
     private final Secrets secrets;
     private final LongSupplier clock;
