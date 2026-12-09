@@ -1,4 +1,4 @@
-image=apache/kafka:4.1.2 bundle=nso-farm-d4b139a-dirty.tar.gz 2026-12-09T12:20:35Z
+image=apache/kafka:4.1.2 bundle=nso-farm-40a6ce0-dirty.tar.gz 2026-12-09T12:56:15Z
 PASS install.sh --no-systemd
      Đã tạo user hệ thống nso
      Đã cài vào /opt/nso
@@ -15,14 +15,16 @@ PASS check-host.sh with a 1-minute soak as nso
           AppArmor không chặn user namespace (không cần profile)
      OK   user nso tạo được network namespace riêng (chỉ có lo)
      OK   doctor: jar đã ghim, lớp chặn mạng có sẵn, runtime root /var/lib/nso-farm/runtime
-          soak offline 1 phút, 1 worker: /var/lib/nso-farm/runtime/soak-20261209-122035 (worker thật, không đăng nhập, không mạng)
+          soak offline 1 phút, 1 worker: /var/lib/nso-farm/runtime/soak-20261209-125617 (worker thật, không đăng nhập, không mạng)
      soak minutes=1 workers=1 calls=87 errors=0 warmupSeconds=60
      INCONCLUSIVE slot 1: fewer than 2 samples after warm-up
      VERDICT PASS (offline worker only; in-game/network soak is P6)
      OK   soak offline đạt
      TỔNG: đạt
+PASS env selects Vietnam time zone
 PASS daemon starts as nso with the unit environment
 PASS admin API
+PASS daemon schedules use Vietnam time
 PASS viewer API
 PASS tokens exist (64 hex)
 PASS no token in daemon log
@@ -35,6 +37,6 @@ PASS update keeps the operator's env file
 PASS update keeps the previous install
 PASS world-writable unshare copy refused
 PASS tampered bundle refused
-TOTAL deploy pass=21 fail=0
+TOTAL deploy pass=23 fail=0
 PASS active poc/build/nso-poc.jar unchanged
 overall status=0

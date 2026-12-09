@@ -1,0 +1,143 @@
+Plan A — kiểm thử offline
+Ngày UTC: 2026-12-09T13:04:39.265343+00:00
+Source: b4f1a3a (9 commit A1 → A2 → A3 → A9 → A5 → A6 → A7 → A8 → A4, rồi rà soát giao nhau).
+
+VERIFIED offline:
+- macOS: poc/farm/test-visit.sh — Visit 20, Follow 14, Mapping 10, Farm 56, P5Network, Packet 32, Bridge, UI và descriptor PASS; JAR active không đổi.
+- macOS bổ sung trên bản cuối: FarmTests 57/57, PacketMappingTests 32/32, mọi UI*Tests.js PASS; có test khôi phục home trước snapshot và SELF_HOME_UNKNOWN.
+- poc/farm/test-app-mapping.sh — NativeControl, NativeApp, Farm, Mapping, Packet, Bridge và UI PASS (build riêng).
+- poc/scripts/test-linux-docker.sh — bản cuối PASS: Poc 34, Mapping 10, Follow 14, Visit 20, Farm 57, P5Network, Packet 32, NativeApp, Bridge và hai kiểm tra fail closed; overall status=0, JAR active không đổi.
+- poc/scripts/test-deploy-docker.sh — 23/23, overall status=0; env có NSO_FARM_TZ, daemon trả Asia/Ho_Chi_Minh, không có token trong log.
+- node --check, check_legacy_descriptors.py (346 references, 0 mismatch/unchecked), audit_snapshot.py --check, check_docs.py --matrix và git diff --check PASS.
+- CLI --time-zone invalid/timezone: thoát khác 0 với INVALID_TIME_ZONE, trước khi tạo daemon.
+
+Ghi nhận lỗi chập chờn: lượt test-visit tổng hợp đầu gặp lỗi packet đã có trong README: station failed to cast selected burst: DISABLED. Lượt test-app-mapping, lượt tổng hợp kế tiếp và packet bản cuối đều PASS. Chưa sửa nguyên nhân lỗi timing cũ này (thuộc Plan H).
+
+UNKNOWN: bảo trì thật; packet -9 và task w quay lại map/khu trên server thật; Quạt tự về làng/điểm chờ; Telegram/Discord thật; VPS thật. Chỉ gửi thông báo tới transport/server loopback giả. Thông báo mặc định tắt. Không start/login/restart ô thật, không thay JAR đang dùng, không mở/gia hạn P5.
+
+FarmTests bản cuối (build riêng):
+PASS platform: runtime root is fixed on macOS, configurable but validated on Linux, refused elsewhere
+PASS file secret store: AES-GCM round trip, owner-only files, tamper and swap detection, ref validation
+PASS frame pixels reflect subsequent repaints instead of cached first capture
+PASS json strict nested roundtrip / duplicates / trailing garbage
+PASS profile types, ranges and unknown fields
+PASS no plaintext credentials in profiles
+PASS secret store clears caller buffer and deletes reference
+PASS BUFFER clears grinding, requires BY_NAME target
+PASS leader validation: self, cycle, server, missing
+PASS proxy capacity counts configured assignments
+PASS automatic proxy assignment selects first available endpoint
+PASS buff waits for external target / low MP / watchdog
+PASS buff waits when leader offline or changes map / zone
+PASS persist 0600, reload CONFIGURED, no desired auto-resume
+PASS real mode never enters simulated RUNNING
+PASS notifier: opt-in, loopback transport, coalescing, hourly cap, redaction and host rejection
+PASS notifier queue is bounded and a blocked transport never blocks the supervisor producer
+PASS notification API is admin only, event history is viewer-readable and secrets stay redacted
+PASS Fan reconnect restores home before the first snapshot can recapture a village position
+PASS Fan self-revive profile migration and fake worker returns to its home anchor
+PASS revive timeout: remap only, one village request per death, failure after sixty seconds
+PASS death safety: sliding hour, no repeated zero-HP deaths, sticky stop and explicit continue
+PASS bag safety: migration, ranges, three actions, one event per full episode, early quest result
+PASS slot events: bounded ring, private rotated files, safe details, death and disconnect transitions
+PASS schedule time zone: flag overrides env, invalid IDs fail, 06:00 Vietnam is 23:00 UTC
+PASS a terminal failure after maintenance clears the maintenance reason
+PASS maintenance waits five minutes without spending retries, recovers or expires after eight hours
+PASS stable sessions reset consecutive retries but retain cumulative reconnects
+PASS supervisor retry budget / backoff / terminal login errors
+PASS separate JVM workers / leader first / watchdog / stop
+PASS HTTP auth, origin, loopback host, profile, secrets redaction, SSE, frame
+PASS remote access: public origin validation, Host/Origin allowlists, stable tokens, read-only viewer
+PASS fake worker crash reconnects and delete purges private state
+PASS real-adapter lifecycle waits for login and sends credentials once, terminal errors stop
+PASS P5 review is private, exact, redacted and never starts or enables a worker
+PASS SOCKS remote DNS and auth via local fake proxy, no direct fallback
+PASS P5 profile edits and repeated preflight preserve the approved window without spawning
+PASS dashboard setting locks name real profile paths and match activation validation
+PASS live mode pins each slot's catalog server without approval, window or slot scope, and never spawns on start
+PASS live proxy slot pins a SOCKS5 policy: only the proxy host is resolved, game host stays a name, no IP or password
+PASS latched proxy failure stops the slot as terminal PROXY_DOWN: no reconnect, no retry
+PASS game catalog parses the client's own map/item caches strictly and is served per server
+PASS farm rates: same-level EXP gains, net yen, no bridging across gaps or level changes, 2-minute minimum
+PASS daemon restart shows previously running slots as resumable and never starts them by itself
+PASS soak recorder appends private JSON lines per slot with process metrics and no credentials, and rotates
+PASS daemon persists learned skill-to-effect bindings per server and sends them to every Fan coordination
+PASS food and potions: HP/MP optional, food levels as the client menu, auto-buy only up to 50
+PASS daily quests: start, quest until the engine ends, travel home, zone, resume; stall and restart
+PASS large frame replies: only the frame path accepts more than 64 KiB / 1 MiB
+PASS display profile: preset screen sizes only, HUD option, legacy profiles gain the section; worker refuses others
+PASS daily profile: schedule only for GRINDER, HH:MM required, legacy profiles gain the section
+PASS daily schedule with a fake worker: due at 06:00, quests, back to the grind map, once a day, survives restart
+PASS Tà Thú controller: one round per turn while turns remain, NO_QUEST when refused, no loop on a held quest
+PASS Tà Thú profile: schedule only for GRINDER, HH:MM required, legacy profiles gain the section
+PASS Tà Thú with a fake worker: after the daily quests, every turn, back to the grind map, once a day, refusals
+PASS a failed login reports the controller's own reason and the game's message, not LOGIN_TIMEOUT
+PASS a rejected login is retried after at least 30 s, not stopped
+TOTAL pass=57 fail=0
+
+PacketMappingTests bản cuối (game.jar thật, world/socket bộ nhớ, sandbox deny-all):
+PASS hide HUD: bP.x(aL) patched to a bare return, verified by the JVM; a mismatching class is refused
+PASS bv.s patched in memory before HTTP/DNS, original JAR unchanged
+PASS login/select/buff/revive/activate descriptors resolve against real PC classes
+PASS real learned skill model includes 67/72 and revive, excludes attack
+PASS real an/bp model: own effect template, length (ms/1000 in the client constructor) and remaining time read back
+PASS actual bK login packets encode credentials/version, no bW password or RMS pass
+PASS actual character selection uses J(String) with exact character name
+PASS BUFFER clears legacy grinding; ALL_BUFF emits real select41/use74 for 10/67/72
+PASS revive emits real legacy target packet for dead party member
+PASS party/target and cast telemetry reflect real packet sends without claiming server effects
+PASS deactivate clears all active modes
+PASS buffer map/zone travel descriptors resolve and same-destination requests never grind
+PASS follow binds visible target/learned range and never moves or grinds when already in range
+PASS station resolves the exact zone NPC13 and rejects unavailable NPC state15 in the real binary
+PASS station sends each explicitly selected buff once and waits at home after the burst
+PASS station watchdog disables buff and clears unexpected grinding even while waiting at home
+PASS shared coordinates cannot bypass visible character identity/freshness; replacement worker restores original home
+PASS two checked same-zone targets share a trip, cast counters are per target, duration is read from real option descriptors, and unchecked slots are refused
+PASS GRINDER activation enters real legacy w mode and deactivates cleanly
+PASS GRINDER retains explicit map 14 as legacy task destination for travel/reconnect
+PASS food on (level 30, auto-buy) and HP/MP off read back from the client's own flags; its potion hooks honour the off flags
+PASS zone rotation, remap, suicide, TATL, dodge PK, party and clone toggles are written off from the profile
+PASS remap on writes the client's own aM.bW (its grind task handles death only with it), and only that toggle
+PASS attack range 0 means no limit (-1, like the client's kts 0); other values are written as is
+PASS bag telemetry counts null slots in the real aM.b inventory
+PASS client's own update eats exactly the configured food level (type 18) when no food effect is active, and never with auto food off
+PASS support skills: the client's idle self-buff casts one learned self skill when on, none when off or while a task runs; a Fan never enables it
+PASS daily: real task o starts alone on the stack, syncs its counter from the headmaster text and pops itself when today is done
+PASS daily: user stop removes the task, a Fan is refused, and grinding re-activates on the normal path
+PASS Tà Thú: real task v starts alone on the stack with the turn counter, is refused without turns or for a Fan, and stops cleanly
+PASS Fan self revive: no cast when dead, one -9 after wait, scheduler restored at home without grinding
+PASS remap: the real grind task leaves a dead character alone when off, returns to the village when on, and keeps its map/zone
+TOTAL pass=32 fail=0
+
+
+Linux container — bản cuối:
+image=apache/kafka:4.1.2 2026-12-09T13:02:58Z
+--- run 1: netns available (seccomp=unconfined, --network none)
+host: Linux 7.2.12-orbstack-00394-gbecdd6130068 aarch64 user=appuser root=/tmp/nso-poc interfaces=lo 
+== PocTests exit=0
+TOTAL pass=34 fail=0
+== MappingTests exit=0
+TOTAL pass=10 fail=0
+== FollowTests exit=0
+TOTAL pass=14 fail=0
+== VisitTests exit=0
+TOTAL pass=20 fail=0
+== NativeControlTests exit=0
+== FarmTests exit=0
+TOTAL pass=57 fail=0
+== P5NetworkTests exit=0
+TOTAL child pass=7 fail=0
+TOTAL proxy-child pass=2 fail=0
+TOTAL parent pass=14 fail=0
+== PacketMappingTests exit=0
+TOTAL pass=32 fail=0
+== NativeAppTests exit=0
+== BridgeTests exit=0
+PASS worker refuses a netns with interface d0 (exit 4)
+--- run 2: user namespaces blocked (default seccomp, --network none)
+PASS deny_network refuses (exit 3) without user namespaces
+== LinuxFailClosedProbe exit=0
+PASS farm refuses real workers without a network namespace
+PASS active poc/build/nso-poc.jar unchanged; isolated build: /private/tmp/nso-poc/build-linux-n9tbly
+overall status=0
