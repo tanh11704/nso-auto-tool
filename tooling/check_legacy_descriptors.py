@@ -23,7 +23,7 @@ GAME = ROOT / 'NSO-CLI/lib/game.jar'
 PINNED = 'aaf40eba6793fd1ad23c0acf81e73cd7b2fc5eca98ecc85b1a3677c06057d3de'
 SOURCES = sorted((ROOT / 'poc/farm/src').rglob('*.java')) + sorted((ROOT / 'poc/runtime-adapter/src').rglob('*.java'))
 PRIMITIVE = {'int': 'I', 'long': 'J', 'boolean': 'Z', 'byte': 'B', 'short': 'S', 'char': 'C', 'float': 'F', 'double': 'D', 'void': 'V'}
-KNOWN = {'String': 'java/lang/String', 'Object': 'java/lang/Object', 'Vector': 'java/util/Vector', 'Hashtable': 'java/util/Hashtable'}
+KNOWN = {'TextField': 'javax/microedition/lcdui/TextField', 'ChoiceGroup': 'javax/microedition/lcdui/ChoiceGroup', 'Command': 'javax/microedition/lcdui/Command', 'Displayable': 'javax/microedition/lcdui/Displayable', 'String': 'java/lang/String', 'Object': 'java/lang/Object', 'Vector': 'java/util/Vector', 'Hashtable': 'java/util/Hashtable'}
 # Field-style helpers: (owner, name, TYPE, ...). Method-style: (owner, name, RETURN, [receiver,] PARAMS).
 FIELD_CALLS = ('get', 'put', 'field', 'number', 'set')
 LOADERS = {  # bH.c / bH.a, mirrored by nso.farm.GameCatalog.parseMaps / parseItems
@@ -213,6 +213,9 @@ def main():
     # Plan A: revive API and UI busy guard must remain explicitly pinned even if callers are refactored.
     for owner, name, desc, kind in [('bK', 'di', '()V', 'method'), ('a', 'e', 'Z', 'field')]:
         refs.append(dict(owner=owner, name=name, descriptor=desc, kind=kind, file='Plan A revive preflight', expr='pinned', line=0))
+    # Plan B: native Auto 20 constructors (school 0 uses r(), school 1..6 uses r(int)).
+    for desc in ('()V', '(I)V'):
+        refs.append(dict(owner='r', name='r', descriptor=desc, kind='method', file='Plan B main quest constructor', expr='pinned', line=0))
     owners = {r['owner'] for r in refs}
     members, code = javap(owners)
     for r in refs:

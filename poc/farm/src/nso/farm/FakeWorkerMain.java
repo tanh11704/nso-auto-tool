@@ -28,7 +28,7 @@ public final class FakeWorkerMain {
             Map<String,Object> profile=null,sharedTarget=Map.of(),homeAnchor=Map.of();
             List<?> sharedTargets=List.of();
             boolean buff=false,inGame=true,watchdogOff=false;
-            int map=1,zone=0,mp=100,bagSize=24,bagFree=24,hp=100;boolean grind=false;int villageRequests=0;var recovery=new BuffRecovery();long simulationOffset=0;
+            int level=50,targetMap=-1;int map=1,zone=0,mp=100,bagSize=24,bagFree=24,hp=100;boolean mainQuestRunning=false;boolean grind=false;int villageRequests=0;var recovery=new BuffRecovery();long simulationOffset=0;
             // Simulated daily quests: one quest per dailyStepMs at the "school" map 22, 20 a day, then the task ends.
             long dailyStartedAt=0,dailyStepMs=2000;int dailyCount=0;boolean dailyRunning=false,dailyStalled=false;String loginError="",loginMessage="";
             // Simulated Tà Thú: each start takes one turn (when no quest is held) and kills the quest mob after taThuStepMs.
@@ -79,7 +79,7 @@ public final class FakeWorkerMain {
                     snap.put("maxHp",100);
                     snap.put("mp",mp);
                     snap.put("maxMp",100);
-                    snap.put("level",50);
+                    snap.put("level",level);snap.put("targetMap",targetMap);
                     snap.put("exp",(System.currentTimeMillis()-started)/1000);
                     snap.put("yen",(System.currentTimeMillis()-started)/100);
                     snap.put("buffActive",buff);snap.put("buffReason",hp<=0?"SELF_DEAD":recovery.recovering()?"SELF_RETURNING":"BUFFING");snap.put("selfRecovering",recovery.recovering());snap.put("selfVillageRequests",villageRequests);snap.put("selfReviveFailed",recovery.failed());
@@ -90,6 +90,7 @@ public final class FakeWorkerMain {
                         dailyCount=(int)Math.min(21,(System.currentTimeMillis()-dailyStartedAt)/dailyStepMs);
                         if(dailyCount>20)dailyRunning=false;
                     }
+                    snap.put("mainQuest",Map.of("running",mainQuestRunning,"questIndex",level));
                     snap.put("daily",dailyRunning?Map.of("running",true,"count",dailyCount,"progress",0,"target",10,"questMap",2):Map.of("running",false,"count",dailyCount));
                     if(taThuRunning&&taThuQuest&&System.currentTimeMillis()-taThuStartedAt>=taThuStepMs){taThuRunning=false;taThuQuest=false;}
                     snap.put("taThu",taThuRunning?Map.of("running",true,"remaining",taThuRemaining,"hasQuest",taThuQuest,"progress",0,"target",1,"questMap",30)
@@ -98,21 +99,31 @@ public final class FakeWorkerMain {
                     break;
                     case "applyConfig":if(profile==null)throw new IllegalStateException();
                     profile=Data.copy(Data.section(cmd,"profile"));
+                    targetMap=cmd.get("targetMap") instanceof Number n&&n.intValue()>=0?n.intValue():map;
                     grind=!"BUFFER".equals(profile.get("role"));
                     buff=Boolean.TRUE.equals(cmd.get("buffActive"))&&!watchdogOff;
                     result=Map.of("buffActive",buff,"grindActive",!"BUFFER".equals(profile.get("role"))&&List.of("normal","elite","leader","huntTatl").stream().anyMatch(k->Boolean.TRUE.equals(Data.section(Data.section(cmd,"profile"),"combat").get(k))));
                     break;
                     case "returnToVillage":if(hp>0){refusal="NOT_DEAD";}else villageRequests++;result=Map.of("requested",hp<=0);break;
-                    case "deactivate":buff=false;grind=false;dailyRunning=false;taThuRunning=false;result=Map.of("activated",false);break;
+                    case "deactivate":mainQuestRunning=false;buff=false;grind=false;dailyRunning=false;taThuRunning=false;result=Map.of("activated",false);break;
                     case "coordination":sharedTargets=(List<?>)cmd.getOrDefault("targets",List.of());
                     for(Object raw:sharedTargets)if(!Profiles.targetSlots(profile).contains(Data.str(Data.map(raw),"sourceSlot")))throw new IllegalArgumentException("BUFF_TARGET_SLOT_NOT_SELECTED");
                     sharedTarget=Data.copy(Data.section(cmd,"target"));if(!Data.section(cmd,"home").isEmpty())homeAnchor=Data.copy(Data.section(cmd,"home"));
                     result=Map.of("updated",true);break;
+                    case "mainQuest":
+                    switch(Data.str(cmd,"action")) {
+                        case "start"->{mainQuestRunning=true;grind=false;}
+                        case "stop"->mainQuestRunning=false;
+                        case "travel"->map=Data.integer(cmd,"map",0,255);
+                        case "zone"->zone=Data.integer(cmd,"zone",0,29);
+                        default->throw new IllegalArgumentException("UNSUPPORTED_DAILY_ACTION");
+                    }
+                    result=Map.of("running",mainQuestRunning);break;
                     case "daily":
                     if(profile==null)throw new IllegalStateException("CONFIGURE_REQUIRED");
                     if(!"GRINDER".equals(profile.get("role")))throw new IllegalStateException("DAILY_GRINDER_ONLY");
                     switch(Data.str(cmd,"action")) {
-                        case "start"->{dailyRunning=true;dailyStartedAt=System.currentTimeMillis();dailyCount=0;map=22;zone=0;}
+                        case "start"->{grind=false;dailyRunning=true;dailyStartedAt=System.currentTimeMillis();dailyCount=0;map=22;zone=0;}
                         case "stop"->dailyRunning=false;
                         case "travel"->map=Data.integer(cmd,"map",0,255);
                         case "zone"->zone=Data.integer(cmd,"zone",0,127);
@@ -126,7 +137,7 @@ public final class FakeWorkerMain {
                     switch(Data.str(cmd,"action")) {
                         case "start"->{
                             if(!taThuQuest&&taThuRemaining<=0){refusal="TA_THU_NO_TURNS";break;}
-                            taThuRunning=true;taThuStartedAt=System.currentTimeMillis();map=1;zone=0;
+                            grind=false;taThuRunning=true;taThuStartedAt=System.currentTimeMillis();map=1;zone=0;
                             if(!taThuQuest&&!taThuRefused){taThuQuest=true;taThuRemaining--;}
                         }
                         case "stop"->taThuRunning=false;
@@ -139,6 +150,8 @@ public final class FakeWorkerMain {
                     case "frame":result=Base64.getEncoder().encodeToString(frame(name));
                     break;
                     case "simulate":if(cmd.containsKey("inGame"))inGame=Data.bool(cmd,"inGame");
+                    if(cmd.containsKey("mainQuestRunning"))mainQuestRunning=Data.bool(cmd,"mainQuestRunning");
+                    if(cmd.containsKey("level"))level=Data.integer(cmd,"level",1,150);
                     if(cmd.containsKey("map"))map=Data.integer(cmd,"map",0,999);
                     if(cmd.containsKey("zone"))zone=Data.integer(cmd,"zone",0,127);
                     if(cmd.containsKey("bagSize"))bagSize=Data.integer(cmd,"bagSize",0,255);

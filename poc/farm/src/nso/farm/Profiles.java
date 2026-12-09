@@ -12,12 +12,15 @@ public final class Profiles {
         {"schemaVersion":1,"slot":"%s","role":"GRINDER",
         "account":{"server":"Bokken","username":"","characterName":"","passwordRef":"keychain:nso/slot-%s"},
         "network":{"group":"shared"},
-        "support":{"autoHp":{"enabled":true,"belowPercent":50},"autoMp":{"enabled":true,"belowPercent":20},"autoFood":{"enabled":false,"foodLevel":50},"useSupportSkill":false,"autoReconnect":true,"onBagFull":"NOTIFY","bagFullBelow":1,"reviveWaitSeconds":60,"deathLimitPerHour":0,"onDeathLimit":"NOTIFY","changeMapWhenNoBoss":false,"remap":false,"suicideWhenOutOfMp":false,"autoBuyFood":false,"antiPkAtMapEntry":false},
-        "combat":{"normal":true,"elite":true,"leader":true,"huntTatl":false,"followParty":false,"dodgePk":false,"usePill":false,"useClone":false,"autoHsl":false,"attackRange":0},
+        "support":{"autoHp":{"enabled":true,"belowPercent":50},"autoMp":{"enabled":true,"belowPercent":20},"autoFood":{"enabled":false,"foodLevel":50},"useSupportSkill":false,"autoReconnect":true,"onBagFull":"NOTIFY","bagFullBelow":1,"reviveWaitSeconds":60,"deathLimitPerHour":0,"onDeathLimit":"NOTIFY","changeMapWhenNoBoss":false,"remap":false,"suicideWhenOutOfMp":false,"autoBuyFood":false,"autoBuyPotion":false,"antiPkAtMapEntry":false},
+        "combat":{"skillBar":[],"autoLearn":false,"normal":true,"elite":true,"leader":true,"huntTatl":false,"followParty":false,"dodgePk":false,"usePill":false,"useClone":false,"autoHsl":false,"attackRange":0},
         "loot":{"range":150,"filter":[]},
         "party":{"autoParty":false,"role":"REQUEST","leaderName":"","leaderSlot":"","members":[]},
         "buff":{"buff":true,"revive":true,"reviveSelf":false,"reviveSelfWaitSeconds":30,"target":"BY_NAME","targetName":"","skills":"ALL_BUFF","farBuff":false,"farRevive":false,"mpReserve":30,"targetSlot":"","targetSlots":[],"returnAfterBuff":false,"anchorMode":"ZONE_POLE","followTarget":false,"followZoneCount":30,"followMap":-1},
-        "points":{"autoPotential":false,"autoSkill":false},
+        "progression":{"enabled":false,"bands":[],"checkEverySeconds":60},
+        "newCharacter":{"enabled":false,"untilLevel":20,"school":0},
+        "equip":{"autoEquip":false,"rule":"LEVEL_HIGHER"},
+        "points":{"autoPotential":false,"autoSkill":false,"potentialPlan":{"str":0,"agi":0,"vit":0,"chakra":0}},
         "daily":{"schedule":false,"time":"","returnMap":-1},
         "taThu":{"schedule":false,"time":"","returnMap":-1},
         "display":{"screen":"176x220","hideHud":false}}
@@ -34,6 +37,12 @@ public final class Profiles {
         Data.section(p,"account").putIfAbsent("characterName","");
         var incomingSupport=Data.section(p,"support");
         incomingSupport.putIfAbsent("reviveWaitSeconds",60);
+        incomingSupport.putIfAbsent("autoBuyPotion",false);
+        Data.section(p,"combat").putIfAbsent("skillBar",List.of());Data.section(p,"combat").putIfAbsent("autoLearn",false);
+        Data.section(p,"points").putIfAbsent("potentialPlan",Data.copy(Data.section(Data.section(defaults(id),"points"),"potentialPlan")));
+        if(!p.containsKey("progression"))p.put("progression",Data.copy(Data.section(defaults(id),"progression")));
+        if(!p.containsKey("newCharacter"))p.put("newCharacter",Data.copy(Data.section(defaults(id),"newCharacter")));
+        if(!p.containsKey("equip"))p.put("equip",Data.copy(Data.section(defaults(id),"equip")));
         incomingSupport.putIfAbsent("deathLimitPerHour",0);incomingSupport.putIfAbsent("onDeathLimit","NOTIFY");
         incomingSupport.putIfAbsent("onBagFull","NOTIFY");incomingSupport.putIfAbsent("bagFullBelow",1);
         var incomingBuff=Data.section(p,"buff");
@@ -62,11 +71,24 @@ public final class Profiles {
         if(Data.str(account,"username").isBlank())throw new IllegalArgumentException("USERNAME_REQUIRED");
         Map<String,Object> support=Data.section(p,"support");
         Data.integer(support,"reviveWaitSeconds",10,600);
-        Data.integer(support,"deathLimitPerHour",0,60);choice(support,"onDeathLimit","NOTIFY","STOP_GRIND");
+        Data.integer(support,"deathLimitPerHour",0,60);choice(support,"onDeathLimit","NOTIFY","STOP_GRIND","LOWER_MAP");
+        Progression.validate(p);
+        var newCharacter=Data.section(p,"newCharacter");Data.integer(newCharacter,"untilLevel",2,20);Data.integer(newCharacter,"school",0,6);
+        if(Data.bool(newCharacter,"enabled")&&(!"GRINDER".equals(p.get("role"))||!Data.bool(Data.section(p,"progression"),"enabled")))throw new IllegalArgumentException("NEW_CHARACTER_REQUIRES_PROGRESSION");choice(Data.section(p,"equip"),"rule","LEVEL_HIGHER");
         choice(support,"onBagFull","NOTIFY","STOP_GRIND","CONTINUE");Data.integer(support,"bagFullBelow",0,10);
         for(String k:List.of("autoHp","autoMp"))Data.integer(Data.section(support,k),"belowPercent",1,100);
         Data.integer(Data.section(support,"autoFood"),"foodLevel",1,130);
         Data.integer(Data.section(p,"combat"),"attackRange",0,2000);
+        var plan=Data.section(Data.section(p,"points"),"potentialPlan");int total=0;
+        for(String key:List.of("str","agi","vit","chakra"))total+=Data.integer(plan,key,0,100);
+        if(Data.bool(Data.section(p,"points"),"autoPotential")&&total==0)throw new IllegalArgumentException("POTENTIAL_PLAN_REQUIRED");
+        Object skillBar=Data.section(p,"combat").get("skillBar");
+        if(!"AUTO".equals(skillBar)) {
+            if(!(skillBar instanceof List<?> ids)||ids.size()>5)throw new IllegalArgumentException("INVALID_SKILL_BAR");
+            Set<Integer> seen=new HashSet<>();for(Object raw:ids)if(!(raw instanceof Integer||raw instanceof Long)||((Number)raw).longValue()<0||((Number)raw).longValue()>127||!seen.add(((Number)raw).intValue()))throw new IllegalArgumentException("INVALID_SKILL_BAR");
+        }
+        if(Data.bool(Data.section(p,"points"),"autoSkill")&&skillBar instanceof List<?> ids&&ids.isEmpty())throw new IllegalArgumentException("SKILL_BAR_REQUIRED");
+        if(!"GRINDER".equals(p.get("role"))&&(Data.bool(Data.section(p,"points"),"autoPotential")||Data.bool(Data.section(p,"points"),"autoSkill")||"AUTO".equals(skillBar)||skillBar instanceof List<?> ids&&!ids.isEmpty()))throw new IllegalArgumentException("PROGRESSION_GRINDER_ONLY");
         Data.integer(Data.section(p,"loot"),"range",0,2000);
         for(Object item:(List<?>)Data.section(p,"loot").get("filter"))if(!(item instanceof String s)||!s.matches("[0-9]{1,5}"))throw new IllegalArgumentException("LOOT_ITEM_ID_REQUIRED");
         Map<String,Object> party=Data.section(p,"party"),buff=Data.section(p,"buff");
@@ -195,6 +217,7 @@ public final class Profiles {
         for(var e:template.entrySet()){
             String k=e.getKey();
             Object a=value.get(k),b=e.getValue();
+            if(path.equals("combat.")&&k.equals("skillBar")&&"AUTO".equals(a))continue;
             if(path.equals("buff.")&&k.equals("skills")&&a instanceof List<?>)continue;
             if(b instanceof Map<?,?>)shape(Data.map(a),Data.map(b),path+k+".");
             else if(b instanceof Boolean)Data.bool(value,k);

@@ -255,7 +255,8 @@ public final class LegacyGamePort implements LoginController.Port {
         }
         return null;
     }
-    public Map<String,Object> activate(Map<String,Object> profile,boolean enableBuff)throws Exception {
+    public Map<String,Object> activate(Map<String,Object> profile,boolean enableBuff)throws Exception {return activate(profile,enableBuff,-1);}
+    public Map<String,Object> activate(Map<String,Object> profile,boolean enableBuff,int requestedMap)throws Exception {
         LegacyGuardAgent.require();
         if(!inGame())throw new IllegalStateException("NOT_IN_GAME");preflight();configureParty(profile);
         if("BUFFER".equals(profile.get("role"))) {
@@ -277,7 +278,7 @@ public final class LegacyGamePort implements LoginController.Port {
         }else {
             bufferActive=false;scheduler.reset();
             if(!grindActive()) {
-                int targetMap=Integer.getInteger("nso.farm.targetMap",-1);
+                int targetMap=requestedMap>=0?requestedMap:Integer.getInteger("nso.farm.targetMap",-1);
                 if(targetMap < -1||targetMap>255)throw new IllegalStateException("INVALID_TARGET_MAP");
                 if(targetMap<0)targetMap=number("cF","W",short.class,null);
                 Object accepted=r.invoke("B","e",boolean.class,null,new Class<?>[]{int.class,int.class},-1,targetMap);
@@ -586,6 +587,23 @@ public final class LegacyGamePort implements LoginController.Port {
      * an empty task stack, so it pops back to nothing when the server says today's quests are done. Grinding and
      * buffing are stopped first; the daemon re-activates grinding afterwards through {@link #activate}.
      */
+    public Map<String,Object> mainQuestStatus()throws Exception {
+        Object self=character();return Map.of("running",type("q").isInstance(r.get("B","c",type("c"),null)),"questIndex",self==null?-1:number("aM","cs",int.class,self));
+    }
+    public Map<String,Object> startMainQuest(Map<String,Object> profile)throws Exception {
+        LegacyGuardAgent.require();if(!inGame())throw new IllegalStateException("NOT_IN_GAME");
+        if(!"GRINDER".equals(profile.get("role")))throw new IllegalStateException("PROGRESSION_GRINDER_ONLY");
+        if(travelThread!=null&&travelThread.isAlive())throw new IllegalStateException("TRAVEL_IN_PROGRESS");
+        int school=Data.integer(Data.section(profile,"newCharacter"),"school",0,6);
+        Object task=school==0?type("r").getConstructor().newInstance():type("r").getConstructor(int.class).newInstance(school);
+        deactivate();r.put("B","aF",int.class,null,-1);
+        synchronized(type("B")){r.put("B","c",type("c"),null,null);r.invoke("B","a",void.class,null,new Class<?>[]{type("c")},task);}
+        r.invoke("B","J",void.class,r.get("B","a",type("B"),null),new Class<?>[0]);return mainQuestStatus();
+    }
+    public Map<String,Object> stopMainQuest()throws Exception {
+        synchronized(type("B")){if(type("q").isInstance(r.get("B","c",type("c"),null)))r.put("B","c",type("c"),null,null);}
+        return mainQuestStatus();
+    }
     public Map<String,Object> startDaily(Map<String,Object> profile)throws Exception {
         LegacyGuardAgent.require();
         if(!inGame())throw new IllegalStateException("NOT_IN_GAME");

@@ -112,8 +112,8 @@ Danh sách 14 server/pin nằm tại `resources/farm/servers.json` và `.sha256`
 - Supervisor retry 5 lần, backoff 2–32 s, stop có xác nhận process chết; delete dọn state/ref. Desired RUNNING không tự phục hồi khi mở daemon (chỉ hiện `resumable`, chạy lại bằng `POST /api/resume` khi người dùng bấm).
 - HTTP loopback + token/Host/Origin/CSP; SSE mỗi giây, tối đa 4 stream; card/panel/tab, PNG (tab Xem game: chọn 1/2/5/10/15 FPS, mặc định 2, trình duyệt nhớ lựa chọn; khung cao hết panel, giữ đúng tỉ lệ; nút **Phóng to** hoặc bấm đúp để xem toàn màn hình, Esc để thoát) và pool proxy.
 - Snapshot/readback, năm mảng server trùng tên khác descriptor, frame PNG và key input.
-- Chưa mở các tùy chọn chưa map: thức ăn/mua đồ, lọc loot/quái riêng, đan/phân thân, far buff, tự cộng điểm và các engine P7 (Remap đã mở, xem mục "Chết thì về làng rồi quay lại"). Activate thật từ chối cấu hình đó thay vì lặng lẽ bỏ qua.
-- `B.aY()` trong grinder không kiểm cờ tắt HP/MP; cấu hình muốn tắt hồi HP/MP bị từ chối khi activate grinder. Buffer dùng cờ idle và ngưỡng đã map.
+- Các mục chưa mở vẫn bị từ chối khi activate: lọc loot/quái riêng, đan/phân thân, tự mua bình HP/MP, tự dùng sách học skill và tự mặc trang bị. Thức ăn, Remap, cộng điểm và cài thanh skill đã có mapping; xem Plan B bên dưới. Buff xa cần chế độ tới buff rồi quay về.
+- Hồi HP/MP là tuỳ chọn: các hook `A.w()/A.u()` kiểm cờ `aM.bq/br`; ngưỡng theo profile. Kiểm thử packet xác nhận tắt cờ thì không dùng bình.
 - Proxy SOCKS5 đã nối vào GCF game trong `--mode live` và được kiểm bằng proxy/server giả trên loopback trong sandbox. Chưa chạy qua proxy thật tới server game (lượt proxy của gate P5 vẫn còn mở).
 - UI được kiểm tra JS/static assets/API/SSE/PNG; chưa kiểm tra trực quan do browser access host không khả dụng trong phiên trước.
 
@@ -441,3 +441,59 @@ Nghiệm thu live còn UNKNOWN (chỉ người dùng quyết định chạy): m�
 Rà soát giao nhau: đổi chính sách chết sang STOP_GRIND áp dụng ngay khi số chết đã đạt ngưỡng; không tự nhả dừng vì snapshot tạm thiếu bagFree; lỗi terminal sau bảo trì xoá lý do chờ cũ; quest bị dừng ô/ERROR cũng có sự kiện kết thúc.
 
 Quạt reconnect khôi phục homeAnchor trước snapshot đầu tiên. Nếu bắt đầu khi đã chết mà chưa từng có điểm chờ, sau hồi sinh báo `SELF_HOME_UNKNOWN` và dừng ô để người dùng chọn lại; không tự coi vị trí trong làng là điểm chờ cũ.
+
+
+## Lên cấp qua nhiều map (Plan B, 09/12/2026)
+
+Mặc định mọi tính năng mới đều tắt; profile cũ được bổ sung field trước khi kiểm schema. Không có bảng map mặc định hay mẫu cộng điểm theo phái. Chỉ bật cho ô Đánh quái; không điều khiển game trong chế độ app.
+
+### B1 / B7 — Bảng cấp và lùi map: VERIFIED offline
+
+Tab **Lên cấp** có bảng tối đa 30 khung không chồng lấn, cấp 1–150, map 0–255, khu −1 hoặc 0–29. `progression={enabled:false,bands:[],checkEverySeconds:60}`; mỗi dòng có `minLevel`, `maxLevel`, `map`, `zone`, và có thể thêm `fallbackMap`. `checkEverySeconds` 1–3600. Khi cấp ổn định ít nhất 60 giây, ngoài quest và app, daemon dừng task đánh quái → API `daily travel/zone` đã có (route `ab/aa`) → activate `B.e(-1,targetMap)` ở đích. Có ít nhất 10 phút giữa hai lần đổi map thành công. Chưa tới đúng map/khu sau 10 phút: `PROGRESSION_TRAVEL_FAILED`, dừng ô. Không bật task đánh quái khi còn đang đi.
+
+`daily.returnMap` / `taThu.returnMap = -1` dùng band theo cấp mới nhất, kể cả lên cấp trong quest. Giá trị map cố định vẫn thắng. Ngoài khung đã cấu hình thì giữ map cũ. **Lưu mẫu cho server** ghi `<state>/catalog/<server>-progression.json`; **Nạp mẫu** thay bảng/check interval, giữ cờ bật/tắt của ô. Không tự ghi đè cấu hình của ô khác. API admin GET/PUT `/api/progression/<server>`; viewer chỉ GET.
+
+`support.onDeathLimit=LOWER_MAP` chỉ hợp lệ với progression bật. Đạt giới hạn chết sẽ ngắt quest nếu có, chọn `fallbackMap` hoặc band thấp hơn còn mở; khi còn chết thì chờ theo `reviveWaitSeconds`, dùng API về làng gốc một lần, sau sống lại đi đến đích. Không còn map thấp hơn: giữ dừng đánh quái như STOP_GRIND. Band vừa rời bị khoá 2 giờ; chọn đích qua các khoá liên tiếp, không tự quay lên khi mới reconnect. Khoá, thời gian đổi map và trạng thái nhiệm vụ đầu game lưu riêng trong `<state>/progression-state.json` (0600), gắn với server và hash định danh nhân vật của profile. File không hợp lệ làm daemon từ chối đọc thay vì bỏ khoá. Đổi nhân vật/server xoá trạng thái tương ứng trong RAM; daemon restart không tự chạy ô. Các sự kiện `MAP_PROGRESSED` / `MAP_LOWERED {from,to,level}` chỉ ghi sau khi tới đúng đích và activate được client.
+
+### B2 — Cộng điểm: VERIFIED mapping và packet offline
+
+Khảo sát bằng `javap -p -c` trên game.jar ghim, đối chiếu `B.case.java`, `bP.case.java` và fixture model gốc:
+
+- Hai cờ cuối menu `bP.aw(40)` là `aM.bZ:Z` (tiềm năng) / `aM.ca:Z` (kỹ năng). Vòng `B.run()` chỉ dùng chúng khi `B.c instanceof r` (Auto 20); task `w` đánh quái không dùng. Vì vậy managed worker luôn tắt hai cờ này, tránh RMS cũ tự cộng thêm.
+- Màn hình nhân vật dùng `bK.q(II)V` với chỉ số 0–3. Nhãn thật `bM.ap:[Ljava/lang/String;` đọc được là **Sức mạnh, Thân pháp, Thể lực, Chakra**. Điểm dư `aM.cF:I`, giá trị chỉ số `aM.Q:[I`. Profile `points.potentialPlan={str:0,agi:0,vit:0,chakra:0}` là trọng số 0–100 mỗi chỉ số, phải có tổng >0 khi `autoPotential=true`. Không áp preset phái. Mỗi lượt tối đa 10 điểm, giữ phần làm tròn giữa các lượt để tiến dần về tỉ lệ đã nhập.
+- Kỹ năng dùng `bK.r(II)V`, tham số template ID và số điểm. `aM.cG:I` là điểm dư, `bj.fg:I` cấp skill, `bj.fh:I` cấp nhân vật cần, `bt.fl:I` cấp skill tối đa và `bt.a:[Lbj;` bảng cấp. `points.autoSkill` nâng **skill đầu tiên** của thanh skill đã chọn, một điểm mỗi lượt, khi đã học và đủ cấp; không học template mới.
+- Worker chờ các chỉ số tăng đủ số đã gửi / cấp skill tăng trước lượt kế. Không có thay đổi được xác nhận sau 30 giây: dừng ô với `POINTS_ACK_TIMEOUT`, không tự gửi lại. `POINTS_SPENT` chỉ tính sau xác nhận model, không coi enqueue là thành công.
+
+Chỉ chạy dưới quyền managed grinder hoặc task nhiệm vụ đầu game; không chen vào NV ngày / Tà Thú. Điểm/kỹ năng vẫn phụ thuộc model server; cần nghiệm thu live trước khi coi việc cộng thành công trên server là VERIFIED.
+
+### B6 — Mua bình: UNKNOWN, giữ khoá
+
+`B.aV()` chỉ mua **thức ăn**, cờ `aM.bO`, map làng/trường qua `cF.n/p`, cấp `aM.dp ≤ 50`; dùng menu NPC `bP.e(III)V` rồi handler cửa hàng `bK.b(III)V`. Bảng 29 cờ không có cờ tự mua HP/MP. Đã tìm thấy handler mua ở cửa hàng, nhưng chưa xác minh được ánh xạ hàng HP/MP, giá/loại tiền và thời điểm shop model đã sẵn sàng cho từng server. `vjitem` của GameCatalog chỉ có tên/loại/cấp/giới tính, không có giá cửa hàng. Không suy giá từ ID item hay gửi thử packet. `support.autoBuyPotion=false` là mặc định; bật sẽ bị `UNSUPPORTED_POTION_SETTING`. UI khoá và nhắc thức ăn cấp >50 chỉ ăn, cần nhặt/chuẩn bị tay.
+
+### B3 — Thanh skill VERIFIED offline; dùng sách UNKNOWN
+
+`combat.skillBar=[]` mặc định giữ cài đặt gốc để profile cũ không đổi hành vi. `AUTO` chọn skill tấn công đã học (`bt.ao=1`) có `bj.fh` cao nhất; hoà thì template ID thấp hơn. Danh sách nhận tối đa 5 template ID tấn công đã học, không trùng; ID chưa học bị `SKILL_NOT_LEARNED`. Adapter đi qua form **`V.a()`**, `TextField[] b`, `ChoiceGroup k`, command lưu `o` và `V.commandAction(Command,Displayable)`, rồi đọc lại `V.H:[I` / `V.aU:Z`. Ô trống giữ **−1**. `V.d(false)` áp vào thanh skill qua handler client. Fixture xoá cấu hình trong RAM rồi gọi `V.bz()` để kiểm RMS do chính form gốc lưu.
+
+Đã thấy handler dùng item `bK.F(I)V` (cũng được task `q/r` dùng với item nhiệm vụ). Chưa xác minh được dữ liệu tổng quát nối sách → skill/phái/cấp và phân biệt sách phù hợp trên các server; không dùng bảng item từ trí nhớ. `combat.autoLearn` vẫn bị `UNSUPPORTED_SKILL_LEARN`; không tự báo `SKILL_LEARNED`.
+
+### B4 — Tự mặc đồ: UNKNOWN, giữ khoá
+
+Handler dùng item là `bK.F(I)V`. Nhánh `bP.fM()` kiểm `aW.z:B` với giới tính `aM.cr:I` (2 = cả hai) và `aW.A:B` với cấp `aM.cw:I`, có nhánh xác nhận khoá item. `aT.cg:Z` là đồ đã khoá, `aM.d:[LaT;` là trang bị đang mặc; ForgeModel thao tác đồ được chọn riêng. Chưa xác minh đầy đủ điều kiện phái/loại vũ khí cho một bộ chọn trang bị tự động tổng quát. Không bỏ qua điều kiện bằng cách gọi thẳng API dùng item. `equip={autoEquip:false,rule:"LEVEL_HIGHER"}` đã có schema; bật bị `UNSUPPORTED_AUTO_EQUIP`. Không có thao tác bán/vứt hay sự kiện EQUIPPED giả.
+
+### B5 — Số liệu gợi ý map: VERIFIED offline
+
+`MapStats` dùng FarmRates theo từng đoạn cùng server/map/khung **1–5, 6–10, …, 146–150**, chỉ khi managed grinder đang chạy và progression bật; ngắt đoạn ở quest, app, mất mạng hoặc đổi map/khung cấp. Mỗi lượt đủ ít nhất 2 phút sẽ lưu một mẫu rồi bắt đầu lượt mới, không lưu lặp các cửa sổ trượt. EXP theo giới hạn của FarmRates: không đoán EXP qua lần lên cấp hay giảm EXP. Chết tính từ chuyển HP >0 → ≤0 quan sát được trong đoạn. Không suy ra lần chết bị thiếu snapshot.
+
+`catalog/<server>-map-stats.json` lưu tối đa 120 mẫu/map/khung và 20.000 mẫu/server. UI **Cập nhật số liệu map** hiển thị EXP/giờ trung vị, chết/giờ theo tổng thời gian và số phút đo cho các khung 5 cấp giao với band đang sửa. API GET `/api/map-stats/<server>`, viewer được xem. Dữ liệu chỉ để tham khảo; không sửa bảng hay tự chọn map. Số liệu fake là mô phỏng. C1 lọc nhặt còn chưa triển khai; các mẫu chưa chuẩn hoá theo cách nhặt, cấu hình đánh hay trang bị, cần cân nhắc khi so sánh.
+
+### B8 — Nhiệm vụ đầu game: VERIFIED task offline
+
+Đã tìm thấy engine: chat thực tế đi qua **`B.f(String)`**, không phải `B.e(String)` (hàm `e(String)` là kiểm tên trong nhóm). `as10` tạo `q`, `as20` tạo `r extends q`; các lệnh theo phái tạo `r(int)`. `q.F()` tự nhận/trả/đi map theo model nhiệm vụ; `r.d(aM)` kết thúc khi chỉ số nhiệm vụ `aM.cs ≥17`, có các nhánh nhiệm vụ cấp 15/20, học/dùng đồ và nâng cấp đồ. Đây là engine nhiệm vụ đầu game, không phải auto toàn bộ chính tuyến cấp cao.
+
+`newCharacter={enabled:false,untilLevel:20,school:0}`: chỉ bật khi progression bật cho grinder; cấp dừng 2–20, ID phái 0–6. 0 giữ quyết định của task gốc (chưa chọn phái thì task có thể dừng để người dùng chọn); ID 1–6 được truyền đúng constructor, không tự gán phái theo suy đoán. Controller dùng Spec `MAIN_QUEST`, chờ task tự rời stack hoặc đạt cấp đặt trước, dừng task, về band hiện tại rồi activate đánh quái. Có giới hạn không tiến triển 10 phút / toàn lượt 3 giờ như quest ngày; kết quả và sự kiện `MAIN_QUEST_STARTED/FINISHED`, trạng thái hoàn tất giữ qua restart. Khi muốn chạy lại, đổi cấu hình nhiệm vụ đầu game và lưu. Task gốc có hành động dùng/mua/nâng đồ nhiệm vụ; người dùng cần xem lựa chọn này trước khi bật.
+
+### Kiểm thử và nghiệm thu
+
+Chạy `poc/farm/test-progression.sh`: build riêng vào runtime root, không đổi jar daemon đang dùng; ProgressionTests, FarmTests, PacketMappingTests (game.jar thật trong sandbox deny-all), toàn bộ UI*Tests.js. Các gate khác: `python3 tooling/check_legacy_descriptors.py`, `python3 tooling/audit_snapshot.py --check`, `python3 tooling/check_docs.py --matrix`. Kết quả offline ở `results/plan-b-last-run.txt`.
+
+**UNKNOWN live:** đường map/khu khi lên cấp và sau chết; quest lên cấp rồi về đúng band; thời gian khoá map qua reconnect; cộng tiềm năng và nâng skill được server xác nhận; thanh skill được dùng trong đánh thật; task `as20` theo dữ liệu server. Không start/login/restart ô thật trong phiên triển khai này. Tự mua bình, dùng sách và mặc đồ tổng quát còn UNKNOWN, UI khoá; cần khảo sát bổ sung trước khi nghiệm thu các mục đó.

@@ -11,6 +11,7 @@ public final class LegacyBridge {
     private final LoginController login;
     private final boolean gameplayAllowed;
     private final NativeApp nativeApp;
+    private final LegacyProgression progression;
     private boolean appControl;
     private Map<String,Object> profile;
     public LegacyBridge(Path game,ClassLoader loader) throws Exception {
@@ -20,7 +21,7 @@ public final class LegacyBridge {
         if(!NsoPoc.PINNED.get("game.jar").equals(NsoPoc.sha256(game)))throw new IllegalStateException("UNSUPPORTED_GAME_HASH");
         this.loader=loader;
         this.gameplayAllowed=gameplayAllowed;
-        access=new LegacyAccess(loader);port=new LegacyGamePort(access);login=new LoginController(port);nativeApp=new NativeApp(access);
+        access=new LegacyAccess(loader);port=new LegacyGamePort(access);login=new LoginController(port);nativeApp=new NativeApp(access);progression=new LegacyProgression(access);
     }
     private Class<?> cls(String s) throws Exception{
         return Class.forName(s,true,loader);
@@ -53,6 +54,7 @@ public final class LegacyBridge {
         var buff=Data.section(p,"buff");
         var party=Data.section(p,"party");
         Map<String,Object> writes=new LinkedHashMap<>();
+        writes.put("aM.bZ",false);writes.put("aM.ca",false); // daemon owns point spending, including during as20
         writes.put("aM.bq",Data.bool(Data.section(support,"autoHp"),"enabled"));
         writes.put("aM.br",Data.bool(Data.section(support,"autoMp"),"enabled"));
         writes.put("aM.dn",Data.integer(Data.section(support,"autoHp"),"belowPercent",1,100));
@@ -161,6 +163,8 @@ public final class LegacyBridge {
             if(bag!=null){m.put("bagSize",bag.length);m.put("bagFree",Arrays.stream(bag).filter(Objects::isNull).count());}
             m.put("exp",get("aM","ar",long.class,ch));
             m.put("effects",port.effects(ch));
+            m.putAll(progression.telemetry());
+            m.put("mainQuest",port.mainQuestStatus());
             m.put("daily",port.dailyStatus());
             m.put("taThu",port.taThuStatus());
         }
@@ -224,6 +228,20 @@ public final class LegacyBridge {
      * Daily quests for a GRINDER: start/stop the client's own quest task, and travel back to the grinding map/zone
      * afterwards (only while grinding is off; activation resumes it). Other actions are rejected.
      */
+    public Map<String,Object> mainQuest(Map<String,Object> command)throws Exception {
+        requireGameplay();if(appControl)throw new IllegalStateException("APP_CONTROL_ACTIVE");
+        if(profile==null)throw new IllegalStateException("CONFIGURE_REQUIRED");
+        return switch(Data.str(command,"action")) {
+            case "start"->{
+                var current=Data.copy(profile);if(command.containsKey("school"))Data.section(current,"newCharacter").put("school",Data.integer(command,"school",0,6));
+                validateActivation(current);progression.validateSkills(current);progression.skillBar(current);yield port.startMainQuest(current);
+            }
+            case "stop"->port.stopMainQuest();
+            case "travel"->port.travel(Data.integer(command,"map",0,255));
+            case "zone"->port.changeZone(Data.integer(command,"zone",0,29));
+            default->throw new IllegalArgumentException("UNSUPPORTED_DAILY_ACTION");
+        };
+    }
     public Map<String,Object> daily(Map<String,Object> command)throws Exception {
         requireGameplay();
         if(appControl)throw new IllegalStateException("APP_CONTROL_ACTIVE");
@@ -264,7 +282,9 @@ public final class LegacyBridge {
         port.buffEffects(buffEffects);
         port.coordination(profile,target,home,targets);return Map.of("updated",true);
     }
-    public Map<String,Object> activate(Map<String,Object> p,boolean buffActive)throws Exception {
+    public Map<String,Object> activate(Map<String,Object> p,boolean buffActive)throws Exception {return activate(p,buffActive,-1);}
+    public Map<String,Object> activate(Map<String,Object> p,boolean buffActive,int targetMap)throws Exception {
+        if(targetMap < -1||targetMap>255)throw new IllegalArgumentException("INVALID_TARGET_MAP");
         requireGameplay();
         if(appControl)throw new IllegalStateException("APP_CONTROL_ACTIVE");
         if(profile==null)throw new IllegalStateException("CONFIGURE_REQUIRED");
@@ -272,8 +292,9 @@ public final class LegacyBridge {
             if(!Objects.equals(profile.get(key),p.get(key)))throw new IllegalStateException("RECONFIGURE_REQUIRED");
         validateActivation(p);
         try {
+            progression.validateSkills(p);progression.skillBar(p);
             apply(p);profile=Data.copy(p);
-            return port.activate(profile,buffActive);
+            return port.activate(profile,buffActive,targetMap);
         }catch(Exception failed){port.deactivate();throw failed;}
     }
     /** Settings with no client mapping yet: must stay off. Single source for validation and the dashboard (/api/info). */
@@ -295,7 +316,7 @@ public final class LegacyBridge {
     /** Dotted profile paths the dashboard must keep off, and those a GRINDER must keep on. */
     public static List<String> unsupportedPaths(){
         var paths=new ArrayList<String>();for(String f:UNSUPPORTED_SUPPORT)paths.add("support."+f);
-        for(String f:UNSUPPORTED_COMBAT)paths.add("combat."+f);paths.add("loot.filter");return List.copyOf(paths);
+        for(String f:UNSUPPORTED_COMBAT)paths.add("combat."+f);paths.add("loot.filter");paths.add("support.autoBuyPotion");paths.add("equip.autoEquip");paths.add("combat.autoLearn");return List.copyOf(paths);
     }
     public static List<String> grinderRequiredPaths(){
         var paths=new ArrayList<String>();for(String f:GRINDER_MOB_FILTER)paths.add("combat."+f);return List.copyOf(paths);
@@ -317,13 +338,16 @@ public final class LegacyBridge {
         }
         if((Data.bool(buff,"farBuff")||Data.bool(buff,"farRevive"))&&!Boolean.TRUE.equals(buff.get("returnAfterBuff")))throw new IllegalArgumentException("UNSUPPORTED_FAR_BUFF");
         if(!((List<?>)Data.section(p,"loot").get("filter")).isEmpty())throw new IllegalArgumentException("UNSUPPORTED_LOOT_FILTER");
-        for(Object value:Data.section(p,"points").values())if(Boolean.TRUE.equals(value))throw new IllegalArgumentException("UNSUPPORTED_POINTS_SETTING");
+        if(Boolean.TRUE.equals(support.get("autoBuyPotion")))throw new IllegalArgumentException("UNSUPPORTED_POTION_SETTING");
+        if(p.get("equip") instanceof Map<?,?> eq&&Boolean.TRUE.equals(eq.get("autoEquip")))throw new IllegalArgumentException("UNSUPPORTED_AUTO_EQUIP");
+        if(Boolean.TRUE.equals(combat.get("autoLearn")))throw new IllegalArgumentException("UNSUPPORTED_SKILL_LEARN");
     }
     public Map<String,Object> tick()throws Exception {
         login.tick(System.currentTimeMillis());
         if(appControl)return Map.of("reason","APP_CONTROL");
         if(profile!=null && port.inGame()) {
             if(port.tickSelfRecovery(profile,System.currentTimeMillis()))return Map.of("reason",port.buffReason());
+            if(port.grindActive()||Boolean.TRUE.equals(port.mainQuestStatus().get("running")))progression.tick(profile,System.currentTimeMillis());
             if(!port.grindActive())port.tickParty();
             port.tickFollow(profile,System.currentTimeMillis());
             if(port.buffActive()&&port.followSettled(System.currentTimeMillis()))return port.tickBuff(profile,System.currentTimeMillis());

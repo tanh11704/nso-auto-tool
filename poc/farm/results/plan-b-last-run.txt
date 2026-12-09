@@ -1,0 +1,343 @@
+Plan B — kiểm thử offline 09/12/2026 (Asia/Ho_Chi_Minh)
+Không đăng nhập/khởi động lại ô thật. Build riêng, hash jar daemon được giữ nguyên.
+
+Lệnh: poc/farm/test-progression.sh
+build OK: /private/tmp/nso-poc/build-progression-NLnbRE/nso-poc.jar /private/tmp/nso-poc/build-progression-NLnbRE/fake-midlet.jar
+PASS migration keeps old behavior; strict bands, points and skills reject invalid input
+PASS level stability, non-overlap boundaries, ten-minute cooldown and two-hour cascading locks
+PASS quest return target follows a changed band and explicit return map takes precedence
+PASS map statistics: independent windows, median, time-weighted death rate and persistence
+PASS fake worker: stable level travels, selects zone, reactivates new target and quest returns to current band
+PASS failed travel never activates at the wrong map; app control pauses progression
+PASS fake worker: death lowers once, persists locks, restarts without automatic start
+PASS fake worker: main quest reaches cap then returns to progression and remains completed after restart
+TOTAL pass=8 fail=0
+PASS platform: runtime root is fixed on macOS, configurable but validated on Linux, refused elsewhere
+PASS file secret store: AES-GCM round trip, owner-only files, tamper and swap detection, ref validation
+PASS frame pixels reflect subsequent repaints instead of cached first capture
+PASS json strict nested roundtrip / duplicates / trailing garbage
+PASS profile types, ranges and unknown fields
+PASS no plaintext credentials in profiles
+PASS secret store clears caller buffer and deletes reference
+PASS BUFFER clears grinding, requires BY_NAME target
+PASS leader validation: self, cycle, server, missing
+PASS proxy capacity counts configured assignments
+PASS automatic proxy assignment selects first available endpoint
+PASS buff waits for external target / low MP / watchdog
+PASS buff waits when leader offline or changes map / zone
+PASS persist 0600, reload CONFIGURED, no desired auto-resume
+PASS real mode never enters simulated RUNNING
+PASS notifier: opt-in, loopback transport, coalescing, hourly cap, redaction and host rejection
+PASS notifier queue is bounded and a blocked transport never blocks the supervisor producer
+PASS notification API is admin only, event history is viewer-readable and secrets stay redacted
+PASS Fan reconnect restores home before the first snapshot can recapture a village position
+PASS Fan self-revive profile migration and fake worker returns to its home anchor
+PASS revive timeout: remap only, one village request per death, failure after sixty seconds
+PASS death safety: sliding hour, no repeated zero-HP deaths, sticky stop and explicit continue
+PASS bag safety: migration, ranges, three actions, one event per full episode, early quest result
+PASS slot events: bounded ring, private rotated files, safe details, death and disconnect transitions
+PASS schedule time zone: flag overrides env, invalid IDs fail, 06:00 Vietnam is 23:00 UTC
+PASS a terminal failure after maintenance clears the maintenance reason
+PASS maintenance waits five minutes without spending retries, recovers or expires after eight hours
+PASS stable sessions reset consecutive retries but retain cumulative reconnects
+PASS unexplained connection failures fall back to the slow maintenance wait, recover or expire
+PASS a maintenance message during the slow wait keeps the same eight-hour window
+PASS login text asking to wait N seconds/minutes sets the next retry
+PASS unexplained connection failures are logged privately with the account masked
+PASS supervisor retry budget / backoff / terminal login errors
+PASS separate JVM workers / leader first / watchdog / stop
+PASS HTTP auth, origin, loopback host, profile, secrets redaction, SSE, frame
+PASS remote access: public origin validation, Host/Origin allowlists, stable tokens, read-only viewer
+PASS fake worker crash reconnects and delete purges private state
+PASS real-adapter lifecycle waits for login and sends credentials once, terminal errors stop
+PASS P5 review is private, exact, redacted and never starts or enables a worker
+PASS SOCKS remote DNS and auth via local fake proxy, no direct fallback
+PASS P5 profile edits and repeated preflight preserve the approved window without spawning
+PASS dashboard setting locks name real profile paths and match activation validation
+PASS live mode pins each slot's catalog server without approval, window or slot scope, and never spawns on start
+PASS live proxy slot pins a SOCKS5 policy: only the proxy host is resolved, game host stays a name, no IP or password
+PASS latched proxy failure stops the slot as terminal PROXY_DOWN: no reconnect, no retry
+PASS game catalog parses the client's own map/item caches strictly and is served per server
+PASS progression APIs: server template roundtrip, strict validation and read-only viewer
+PASS farm rates: same-level EXP gains, net yen, no bridging across gaps or level changes, 2-minute minimum
+PASS daemon restart shows previously running slots as resumable and never starts them by itself
+PASS soak recorder appends private JSON lines per slot with process metrics and no credentials, and rotates
+PASS daemon persists learned skill-to-effect bindings per server and sends them to every Fan coordination
+PASS food and potions: HP/MP optional, food levels as the client menu, auto-buy only up to 50
+PASS daily quests: start, quest until the engine ends, travel home, zone, resume; stall and restart
+PASS large frame replies: only the frame path accepts more than 64 KiB / 1 MiB
+PASS display profile: preset screen sizes only, HUD option, legacy profiles gain the section; worker refuses others
+PASS daily profile: schedule only for GRINDER, HH:MM required, legacy profiles gain the section
+PASS daily schedule with a fake worker: due at 06:00, quests, back to the grind map, once a day, survives restart
+PASS Tà Thú controller: one round per turn while turns remain, NO_QUEST when refused, no loop on a held quest
+PASS Tà Thú profile: schedule only for GRINDER, HH:MM required, legacy profiles gain the section
+PASS Tà Thú with a fake worker: after the daily quests, every turn, back to the grind map, once a day, refusals
+PASS a failed login reports the controller's own reason and the game's message, not LOGIN_TIMEOUT
+PASS a rejected login is retried after at least 30 s, not stopped
+TOTAL pass=62 fail=0
+PASS hide HUD: bP.x(aL) patched to a bare return, verified by the JVM; a mismatching class is refused
+PASS bv.s patched in memory before HTTP/DNS, original JAR unchanged
+PASS login/select/buff/revive/activate descriptors resolve against real PC classes
+PASS real learned skill model includes 67/72 and revive, excludes attack
+PASS real an/bp model: own effect template, length (ms/1000 in the client constructor) and remaining time read back
+PASS actual bK login packets encode credentials/version, no bW password or RMS pass
+PASS actual character selection uses J(String) with exact character name
+PASS BUFFER clears legacy grinding; ALL_BUFF emits real select41/use74 for 10/67/72
+PASS revive emits real legacy target packet for dead party member
+PASS party/target and cast telemetry reflect real packet sends without claiming server effects
+PASS deactivate clears all active modes
+PASS buffer map/zone travel descriptors resolve and same-destination requests never grind
+PASS follow binds visible target/learned range and never moves or grinds when already in range
+PASS station resolves the exact zone NPC13 and rejects unavailable NPC state15 in the real binary
+PASS station sends each explicitly selected buff once and waits at home after the burst
+PASS station watchdog disables buff and clears unexpected grinding even while waiting at home
+PASS shared coordinates cannot bypass visible character identity/freshness; replacement worker restores original home
+PASS two checked same-zone targets share a trip, cast counters are per target, duration is read from real option descriptors, and unchecked slots are refused
+PASS GRINDER activation enters real legacy w mode and deactivates cleanly
+PASS GRINDER retains explicit map 14 as legacy task destination for travel/reconnect
+PASS food on (level 30, auto-buy) and HP/MP off read back from the client's own flags; its potion hooks honour the off flags
+PASS zone rotation, remap, suicide, TATL, dodge PK, party and clone toggles are written off from the profile
+PASS remap on writes the client's own aM.bW (its grind task handles death only with it), and only that toggle
+PASS attack range 0 means no limit (-1, like the client's kts 0); other values are written as is
+PASS bag telemetry counts null slots in the real aM.b inventory
+PASS client's own update eats exactly the configured food level (type 18) when no food effect is active, and never with auto food off
+PASS support skills: the client's idle self-buff casts one learned self skill when on, none when off or while a task runs; a Fan never enables it
+PASS daily: real task o starts alone on the stack, syncs its counter from the headmaster text and pops itself when today is done
+PASS daily: user stop removes the task, a Fan is refused, and grinding re-activates on the normal path
+PASS Tà Thú: real task v starts alone on the stack with the turn counter, is refused without turns or for a Fan, and stops cleanly
+PASS Fan self revive: no cast when dead, one -9 after wait, scheduler restored at home without grinding
+PASS remap: the real grind task leaves a dead character alone when off, returns to the village when on, and keeps its map/zone
+PASS progression potential: original q packet, bounded batch, wait for model acknowledgement, zero surplus sends none
+PASS progression skill bar: AUTO/explicit learned attack IDs use native V save and RMS reload, -1 slots preserved
+PASS progression skill upgrade: original r packet, respects rank/level/surplus and waits for acknowledgement
+PASS progression real tasks: w receives new targetMap and native as20 r starts/stops through existing task API
+TOTAL pass=36 fail=0
+PASS native HTML renders radio/multiple choices, text and original commands; redacted passwords are not resubmitted; inactive mode hides commands
+PASS upgrade HTML uses equipment/method selects, material checkboxes, native cost/rate, disabled submit; reputation is read-only; both tabs open dedicated forms
+PASS one native command at a time; stale commands report refresh without replaying or leaving buttons locked
+PASS invalid Unicode, pasted commands, control characters and malformed tokens are rejected before fetch with a clear message
+PASS the exact valid token is sent unchanged in an accepted Authorization header
+PASS map names come from the matching server only, with the ID kept visible
+PASS waiting-point map is chosen by name, falling back to a number field
+PASS loot filter items are chosen by name; an unsupported filter only allows removal
+PASS ID lookup searches names without accents or by ID, per server
+PASS food levels are named from the item data of the matching server; above 50 is marked eat-only
+PASS absent server data is fetched once and retried only while a slot is in game
+PASS daily tab edits schedule/time/return map for a grinder and explains why a Fan cannot use it
+PASS card shows schedule, last result and live quest count; start/stop only on a running grinder
+PASS “Làm NV ngày” posts {action:start} to the slot
+PASS death-limit restart explicitly stops then starts the slot
+PASS FPS presets restore the saved choice and restart the frame timer
+PASS zoom fills the screen; Esc and leaving the tab exit it before the panel closes
+PASS Màn hình tab edits the screen size preset and the hide-HUD option
+PASS the daemon link signs in and leaves the address bar; a remembered token signs in quietly; malformed links are ignored
+PASS a 401 forgets the remembered token and explains that the daemon restarted
+PASS notifications default off, save secret separately, queue a test, and reject viewer access
+PASS progression tab edits bands/maps/points/skills; unsupported actions locked; catalog map names
+PASS progression stats remain advisory; server template save/load, row deletion and grinder-only UI
+PASS unsupported settings can only be switched off and grinder-required ones only on
+PASS start errors name exactly which settings to change
+PASS support skills: grinder may switch on, Fan only off with a role tag
+PASS Tà Thú tab edits schedule/time/return map for a grinder and explains why a Fan cannot use it
+PASS card shows schedule, turns left, last result and rounds; start/stop only on a running grinder, not beside daily quests
+PASS “Làm Tà Thú” posts {action:start} to the slot
+PASS a viewer token signs in read-only: body.viewer set and the banner says CHỈ XEM
+PASS viewer cards keep progress but offer only “Xem game” (no settings, daily or Tà Thú controls)
+PASS opening a slot as viewer always shows the game view, never the settings form
+PASS VIEWER_READ_ONLY from the daemon is explained in Vietnamese
+PASS the admin token keeps every control and clears viewer mode
+PASS style.css hides add, proxy, resume, settings, app and save/start/stop/delete in viewer mode
+PASS the viewer flow sends GET requests only
+PASS UI offers only other same-server slots; selecting/unselecting checkboxes updates the explicit list
+PASS dashboard renders current target, map, zone and remaining target count
+PASS original daemon/worker JAR unchanged; isolated build: /private/tmp/nso-poc/build-progression-NLnbRE
+
+Hồi quy: poc/farm/test-app-mapping.sh (PASS; NativeControl, Farm, Mapping, NativeApp/EquipmentForm, Packet, Bridge và UI)
+build OK: /private/tmp/nso-poc/build-app-7DQcUO/nso-poc.jar /private/tmp/nso-poc/build-app-7DQcUO/fake-midlet.jar
+PASS supervisor transfers ownership, gates native input, preserves it through reconnect, resumes managed config and clears it on stop
+PASS simulation cannot claim native app functionality
+PASS platform: runtime root is fixed on macOS, configurable but validated on Linux, refused elsewhere
+PASS file secret store: AES-GCM round trip, owner-only files, tamper and swap detection, ref validation
+PASS frame pixels reflect subsequent repaints instead of cached first capture
+PASS json strict nested roundtrip / duplicates / trailing garbage
+PASS profile types, ranges and unknown fields
+PASS no plaintext credentials in profiles
+PASS secret store clears caller buffer and deletes reference
+PASS BUFFER clears grinding, requires BY_NAME target
+PASS leader validation: self, cycle, server, missing
+PASS proxy capacity counts configured assignments
+PASS automatic proxy assignment selects first available endpoint
+PASS buff waits for external target / low MP / watchdog
+PASS buff waits when leader offline or changes map / zone
+PASS persist 0600, reload CONFIGURED, no desired auto-resume
+PASS real mode never enters simulated RUNNING
+PASS notifier: opt-in, loopback transport, coalescing, hourly cap, redaction and host rejection
+PASS notifier queue is bounded and a blocked transport never blocks the supervisor producer
+PASS notification API is admin only, event history is viewer-readable and secrets stay redacted
+PASS Fan reconnect restores home before the first snapshot can recapture a village position
+PASS Fan self-revive profile migration and fake worker returns to its home anchor
+PASS revive timeout: remap only, one village request per death, failure after sixty seconds
+PASS death safety: sliding hour, no repeated zero-HP deaths, sticky stop and explicit continue
+PASS bag safety: migration, ranges, three actions, one event per full episode, early quest result
+PASS slot events: bounded ring, private rotated files, safe details, death and disconnect transitions
+PASS schedule time zone: flag overrides env, invalid IDs fail, 06:00 Vietnam is 23:00 UTC
+PASS a terminal failure after maintenance clears the maintenance reason
+PASS maintenance waits five minutes without spending retries, recovers or expires after eight hours
+PASS stable sessions reset consecutive retries but retain cumulative reconnects
+PASS unexplained connection failures fall back to the slow maintenance wait, recover or expire
+PASS a maintenance message during the slow wait keeps the same eight-hour window
+PASS login text asking to wait N seconds/minutes sets the next retry
+PASS unexplained connection failures are logged privately with the account masked
+PASS supervisor retry budget / backoff / terminal login errors
+PASS separate JVM workers / leader first / watchdog / stop
+PASS HTTP auth, origin, loopback host, profile, secrets redaction, SSE, frame
+PASS remote access: public origin validation, Host/Origin allowlists, stable tokens, read-only viewer
+PASS fake worker crash reconnects and delete purges private state
+PASS real-adapter lifecycle waits for login and sends credentials once, terminal errors stop
+PASS P5 review is private, exact, redacted and never starts or enables a worker
+PASS SOCKS remote DNS and auth via local fake proxy, no direct fallback
+PASS P5 profile edits and repeated preflight preserve the approved window without spawning
+PASS dashboard setting locks name real profile paths and match activation validation
+PASS live mode pins each slot's catalog server without approval, window or slot scope, and never spawns on start
+PASS live proxy slot pins a SOCKS5 policy: only the proxy host is resolved, game host stays a name, no IP or password
+PASS latched proxy failure stops the slot as terminal PROXY_DOWN: no reconnect, no retry
+PASS game catalog parses the client's own map/item caches strictly and is served per server
+PASS farm rates: same-level EXP gains, net yen, no bridging across gaps or level changes, 2-minute minimum
+PASS daemon restart shows previously running slots as resumable and never starts them by itself
+PASS soak recorder appends private JSON lines per slot with process metrics and no credentials, and rotates
+PASS daemon persists learned skill-to-effect bindings per server and sends them to every Fan coordination
+PASS food and potions: HP/MP optional, food levels as the client menu, auto-buy only up to 50
+PASS daily quests: start, quest until the engine ends, travel home, zone, resume; stall and restart
+PASS large frame replies: only the frame path accepts more than 64 KiB / 1 MiB
+PASS display profile: preset screen sizes only, HUD option, legacy profiles gain the section; worker refuses others
+PASS daily profile: schedule only for GRINDER, HH:MM required, legacy profiles gain the section
+PASS daily schedule with a fake worker: due at 06:00, quests, back to the grind map, once a day, survives restart
+PASS Tà Thú controller: one round per turn while turns remain, NO_QUEST when refused, no loop on a held quest
+PASS Tà Thú profile: schedule only for GRINDER, HH:MM required, legacy profiles gain the section
+PASS Tà Thú with a fake worker: after the daily quests, every turn, back to the grind map, once a day, refusals
+PASS a failed login reports the controller's own reason and the game's message, not LOGIN_TIMEOUT
+PASS a rejected login is retried after at least 30 s, not stopped
+TOTAL pass=61 fail=0
+PASS ALL_BUFF includes learned IDs 67 and 72, no attack or unknown skills
+PASS explicit selection must be learned support and is respected
+PASS MP reserve includes cast cost / cooldown / cast interval
+PASS revive requires dead target in party and revive enabled
+PASS target/range/class validity
+PASS login waits for fresh character/map signals, selects by name, wipes password
+PASS ambiguous account requires explicit character selection
+PASS terminal login failure does not send more credentials or select
+PASS login timeout / disconnect
+PASS server error classification returns only codes
+TOTAL pass=10 fail=0
+PASS all 22 native entry points resolve against the pinned game.jar without a login
+PASS upgrade form filters actual inventory, reserves through native handlers, quotes native costs/rate and preflights money/insurance/stale inventory without packets
+PASS original packet21 carries exact selected bag slots/mode; in-flight requests cannot replay and native result unlocks the form
+PASS unbound equipment retains the game's lock-item confirmation and cancellation emits no packet
+PASS excess stones still use the original native confirmation, without spending before confirmation
+PASS missing server tables, max upgrade level and material capacity are enforced before any consumption request
+PASS reputation form matches all ten native character fields, remains read-only and refreshes model updates without starting quests or upgrades
+PASS canvas automation projects all 29 flags and original level selectors; actual aM fields and RMS read back correctly
+PASS native recovery restriction preflights the entire edit without partially applying other values
+PASS native menu payload opens original text dialog; original save handler changes B.aF
+PASS invalid numeric inputs and stale views fail before invoking native handlers
+PASS cave form save uses original command and reopens with actual readback
+PASS party choice runs native item-state listener and preserves dynamic text when saving
+PASS multi-step native PK list add/delete retain exact command receiver and item selection
+PASS skill form accepts the app's -1 sentinel and persists through native RMS handler
+PASS password fields are redacted from the HTML projection
+PASS bridge enforces gameplay gate, app ownership and farm/buff mutual exclusion
+PASS native UI mapping complete; all network access denied, no real login
+PASS hide HUD: bP.x(aL) patched to a bare return, verified by the JVM; a mismatching class is refused
+PASS bv.s patched in memory before HTTP/DNS, original JAR unchanged
+PASS login/select/buff/revive/activate descriptors resolve against real PC classes
+PASS real learned skill model includes 67/72 and revive, excludes attack
+PASS real an/bp model: own effect template, length (ms/1000 in the client constructor) and remaining time read back
+PASS actual bK login packets encode credentials/version, no bW password or RMS pass
+PASS actual character selection uses J(String) with exact character name
+PASS BUFFER clears legacy grinding; ALL_BUFF emits real select41/use74 for 10/67/72
+PASS revive emits real legacy target packet for dead party member
+PASS party/target and cast telemetry reflect real packet sends without claiming server effects
+PASS deactivate clears all active modes
+PASS buffer map/zone travel descriptors resolve and same-destination requests never grind
+PASS follow binds visible target/learned range and never moves or grinds when already in range
+PASS station resolves the exact zone NPC13 and rejects unavailable NPC state15 in the real binary
+PASS station sends each explicitly selected buff once and waits at home after the burst
+PASS station watchdog disables buff and clears unexpected grinding even while waiting at home
+PASS shared coordinates cannot bypass visible character identity/freshness; replacement worker restores original home
+PASS two checked same-zone targets share a trip, cast counters are per target, duration is read from real option descriptors, and unchecked slots are refused
+PASS GRINDER activation enters real legacy w mode and deactivates cleanly
+PASS GRINDER retains explicit map 14 as legacy task destination for travel/reconnect
+PASS food on (level 30, auto-buy) and HP/MP off read back from the client's own flags; its potion hooks honour the off flags
+PASS zone rotation, remap, suicide, TATL, dodge PK, party and clone toggles are written off from the profile
+PASS remap on writes the client's own aM.bW (its grind task handles death only with it), and only that toggle
+PASS attack range 0 means no limit (-1, like the client's kts 0); other values are written as is
+PASS bag telemetry counts null slots in the real aM.b inventory
+PASS client's own update eats exactly the configured food level (type 18) when no food effect is active, and never with auto food off
+PASS support skills: the client's idle self-buff casts one learned self skill when on, none when off or while a task runs; a Fan never enables it
+PASS daily: real task o starts alone on the stack, syncs its counter from the headmaster text and pops itself when today is done
+PASS daily: user stop removes the task, a Fan is refused, and grinding re-activates on the normal path
+PASS Tà Thú: real task v starts alone on the stack with the turn counter, is refused without turns or for a Fan, and stops cleanly
+PASS Fan self revive: no cast when dead, one -9 after wait, scheduler restored at home without grinding
+PASS remap: the real grind task leaves a dead character alone when off, returns to the village when on, and keeps its map/zone
+PASS progression potential: original q packet, bounded batch, wait for model acknowledgement, zero surplus sends none
+PASS progression skill bar: AUTO/explicit learned attack IDs use native V save and RMS reload, -1 slots preserved
+PASS progression skill upgrade: original r packet, respects rank/level/surplus and waits for acknowledgement
+PASS progression real tasks: w receives new targetMap and native as20 r starts/stops through existing task API
+TOTAL pass=36 fail=0
+PASS real bridge snapshot remains offline
+PASS real worker configure preflights guarded PC adapter
+PASS credentials cannot trigger login before P5 authorization
+PASS real bridge config readback / duplicate names by descriptor
+PASS real bridge 14 server arrays + NJlink overwrite
+PASS real bridge PNG capture
+PASS deny-all canaries and audit hooks retained
+PASS worker stopped, no orphan
+PASS guarded worker logs exclude credential canary
+PASS native HTML renders radio/multiple choices, text and original commands; redacted passwords are not resubmitted; inactive mode hides commands
+PASS upgrade HTML uses equipment/method selects, material checkboxes, native cost/rate, disabled submit; reputation is read-only; both tabs open dedicated forms
+PASS one native command at a time; stale commands report refresh without replaying or leaving buttons locked
+PASS invalid Unicode, pasted commands, control characters and malformed tokens are rejected before fetch with a clear message
+PASS the exact valid token is sent unchanged in an accepted Authorization header
+PASS unsupported settings can only be switched off and grinder-required ones only on
+PASS start errors name exactly which settings to change
+PASS support skills: grinder may switch on, Fan only off with a role tag
+PASS UI offers only other same-server slots; selecting/unselecting checkboxes updates the explicit list
+PASS dashboard renders current target, map, zone and remaining target count
+PASS a viewer token signs in read-only: body.viewer set and the banner says CHỈ XEM
+PASS viewer cards keep progress but offer only “Xem game” (no settings, daily or Tà Thú controls)
+PASS opening a slot as viewer always shows the game view, never the settings form
+PASS VIEWER_READ_ONLY from the daemon is explained in Vietnamese
+PASS the admin token keeps every control and clears viewer mode
+PASS style.css hides add, proxy, resume, settings, app and save/start/stop/delete in viewer mode
+PASS the viewer flow sends GET requests only
+PASS original daemon/worker JAR unchanged; isolated build: /private/tmp/nso-poc/build-app-7DQcUO
+
+Lệnh: python3 tooling/check_legacy_descriptors.py
+game.jar aaf40eba6793… pinned: True
+PASS 401 references (184 distinct members) match the pinned binary by descriptor
+PASS loader bH.c(DataInputStream) read order pinned (GameCatalog)
+PASS loader bH.a(DataInputStream) read order pinned (GameCatalog)
+TOTAL checked=401 mismatch=0 unchecked=0
+
+Lệnh: python3 tooling/audit_snapshot.py --check
+{
+  "baseline_files": 4226,
+  "current_files": 4226,
+  "missing": [],
+  "added": [],
+  "changed": [],
+  "ok": true
+}
+
+Lệnh: python3 tooling/check_docs.py --matrix
+{
+  "markdown_files": 118,
+  "relative_links_checked": 614,
+  "ok": true,
+  "errors": []
+}
+
+PASS node --check poc/farm/resources/farm/app.js
+PASS git diff --check
+
+UNKNOWN: nghiệm thu server thật; tự mua bình, dùng sách và mặc trang bị tổng quát giữ khoá theo kết quả khảo sát.

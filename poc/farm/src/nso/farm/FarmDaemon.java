@@ -324,6 +324,11 @@ public final class FarmDaemon implements AutoCloseable {
                 json(x,200,manager.statuses());
                 return;
             }
+            if(path.startsWith("/api/progression/")&&(method.equals("GET")||method.equals("PUT"))) {
+                String server=path.substring("/api/progression/".length());
+                json(x,200,method.equals("GET")?manager.progressionTemplate(server):manager.saveProgressionTemplate(server,body(x)));return;
+            }
+            if(path.startsWith("/api/map-stats/")&&method.equals("GET")){json(x,200,manager.mapStats(path.substring("/api/map-stats/".length())));return;}
             if(path.startsWith("/api/catalog/")&&method.equals("GET")){
                 String server=path.substring("/api/catalog/".length());
                 try{bytes(x,200,"application/json; charset=utf-8",manager.catalog(server).getBytes(StandardCharsets.UTF_8));}

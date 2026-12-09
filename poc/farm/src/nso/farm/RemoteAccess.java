@@ -67,7 +67,7 @@ record RemoteAccess(List<String> publicOrigins,boolean keepToken,boolean viewer)
     static boolean viewerAllowed(String method,String path){
         if(!method.equals("GET"))return false;
         if(Set.of("/api/info","/api/servers","/api/slots","/api/events","/api/proxies").contains(path))return true;
-        if(path.matches("/api/catalog/[^/]+"))return true;
+        if(path.matches("/api/(catalog|progression|map-stats)/[^/]+"))return true;
         return path.matches("/api/slots/[0-9]{2,3}/(frame|profile|skills|events)");
     }
     /** A viewer sees the slot's settings without the login name or the credential reference. */

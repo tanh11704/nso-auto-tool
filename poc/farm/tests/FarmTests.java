@@ -837,6 +837,22 @@ public final class FarmTests {
                 rejects(()->manager.catalog("Tessen"),"CATALOG_NOT_AVAILABLE");
             }
         });
+        test("progression APIs: server template roundtrip, strict validation and read-only viewer",()->{
+            Path root=Files.createTempDirectory("nso-progression-http");var remote=new RemoteAccess(List.of(),false,true);
+            try(var daemon=new FarmDaemon(root,0,true,new Secrets.Memory(),null,false,FarmDaemon.LIVE_DNS,remote)) {
+                daemon.start();int port=daemon.port();String host="127.0.0.1:"+port,admin=Files.readString(root.resolve("token")).trim(),viewer=Files.readString(root.resolve("viewer-token")).trim();
+                String path="/api/progression/Bokken",cfg="{\"enabled\":false,\"bands\":[{\"minLevel\":1,\"maxLevel\":10,\"map\":2,\"zone\":-1}],\"checkEverySeconds\":90}";
+                check(raw(port,"PUT",path,host,null,viewer,cfg).contains("VIEWER_READ_ONLY"),"viewer wrote template");
+                check(raw(port,"PUT",path,host,null,admin,cfg).startsWith("HTTP/1.1 200"),"template PUT");
+                check(raw(port,"GET",path,host,null,viewer).contains("\"checkEverySeconds\":90"),"viewer readback");
+                Path file=root.resolve("catalog/Bokken-progression.json");String before=Files.readString(file);
+                String invalid=cfg.replace("\"map\":2","\"map\":-1");check(raw(port,"PUT",path,host,null,admin,invalid).contains("PROGRESSION_BAND_INVALID")&&Files.readString(file).equals(before),"invalid template overwritten");
+                check(raw(port,"PUT",path,host,null,admin,cfg.replace("\"enabled\":false","\"enabled\":false,\"typo\":true")).contains("PROGRESSION_BAND_INVALID"),"unknown setting accepted");
+                check(raw(port,"GET","/api/progression/UnknownServer",host,null,admin).contains("UNKNOWN_SERVER"),"unknown server accepted");
+                check(raw(port,"GET","/api/map-stats/Bokken",host,null,viewer).startsWith("HTTP/1.1 200"),"viewer cannot read stats");
+                check(Files.getPosixFilePermissions(file).equals(java.nio.file.attribute.PosixFilePermissions.fromString("rw-------")),"public template file");
+            }
+        });
         test("farm rates: same-level EXP gains, net yen, no bridging across gaps or level changes, 2-minute minimum",()->{
             var r=new FarmRates();java.util.function.Function<Object[],Map<String,Object>> snap=v->Map.of("inGame",true,"level",v[0],"exp",v[1],"yen",v[2]);
             long t=0;r.add(t,snap.apply(new Object[]{10,1000L,500}));

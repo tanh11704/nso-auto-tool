@@ -349,7 +349,7 @@ public final class WorkerMain {
             switch (nso.farm.Data.str(command,"cmd")) {
                 case "configure": return bridge.configure(nso.farm.Data.section(command,"profile"));
                 case "login": return bridge.login(nso.farm.Data.str(command,"username"),nso.farm.Data.str(command,"password").toCharArray());
-                case "activate": return bridge.activate(nso.farm.Data.section(command,"profile"),Boolean.TRUE.equals(command.get("buffActive")));
+                case "activate": return bridge.activate(nso.farm.Data.section(command,"profile"),Boolean.TRUE.equals(command.get("buffActive")),command.containsKey("targetMap")?nso.farm.Data.integer(command,"targetMap",-1,255):-1);
                 case "returnToVillage": return bridge.returnToVillage();
                 case "deactivate": return bridge.deactivate();
                 case "applyConfig": return bridge.apply(nso.farm.Data.section(command,"profile"));
@@ -357,6 +357,7 @@ public final class WorkerMain {
                 case "coordination": return bridge.coordination(nso.farm.Data.section(command,"target"),nso.farm.Data.section(command,"home"),(java.util.List<?>)command.getOrDefault("targets",java.util.List.of()),command.get("buffEffects") instanceof java.util.Map<?,?> known?known:java.util.Map.of());
                 case "travel": return bridge.travel(nso.farm.Data.integer(command,"map",0,255));
                 case "zone": return bridge.changeZone(nso.farm.Data.integer(command,"zone",0,127));
+                case "mainQuest": return bridge.mainQuest(command);
                 case "daily": return bridge.daily(command);
                 case "taThu": return bridge.taThu(command);
                 case "setServers": return bridge.setServers((java.util.List<?>)command.get("servers"));

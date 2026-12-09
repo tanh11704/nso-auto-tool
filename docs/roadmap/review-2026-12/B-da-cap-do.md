@@ -1,5 +1,7 @@
 # Plan B — Đa cấp độ: nuôi nhân vật đi lên qua các cấp
 
+**Trạng thái 09/12/2026:** đã triển khai B1/B7/B2/B5/B8 và cài thanh skill B3, kiểm thử offline; nghiệm thu live còn UNKNOWN. Tự dùng sách (B3), tự mặc đồ (B4), tự mua bình (B6) giữ unsupported sau khảo sát vì điều kiện tổng quát chưa xác minh. Xem kết quả chi tiết tại [README farm — Plan B](../../../poc/farm/README.md#lên-cấp-qua-nhiều-map-plan-b-09122026).
+
 **Mục tiêu:** một ô đánh quái tự đổi map theo cấp, tự cộng điểm, học skill, mặc đồ và mua bình. Như vậy treo từ cấp thấp lên cấp cao không cần người chỉnh tay.
 
 **Phụ thuộc:** Plan A (sự kiện A9, `DEATH_LIMIT` A6, `bagFree` A5). Plan C (C1 lọc nhặt) nên xong trước B5.

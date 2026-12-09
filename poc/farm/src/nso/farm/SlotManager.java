@@ -22,7 +22,7 @@ public final class SlotManager implements AutoCloseable {
     /** Upper bound for a wait the game itself asks for ("vui lòng chờ N giây/phút"). */
     static final long LOGIN_WAIT_MAX_MS=30*60_000L;
     private static final java.util.regex.Pattern LOGIN_WAIT=java.util.regex.Pattern.compile("(?:cho|doi|sau)\\D{0,30}?(\\d{1,5})\\s*(giay|phut|s|p)\\b");
-    private static final Set<String> TERMINAL=Set.of("BAD_PASSWORD","ACCOUNT_LOCKED","SELF_HOME_UNKNOWN","PROXY_DOWN","PROXY_AUTH_FAILED","PROXY_CREDENTIALS_REQUIRED","PROXY_DNS_FAILED","PROXY_NOT_FOUND","ARTIFACT_PIN_MISMATCH","NETWORK_GATE_P5","CHARACTER_SELECTION_REQUIRED","CHARACTER_NOT_FOUND","NO_CHARACTER","MANUAL_VERIFICATION_REQUIRED","FAN_CLASS_REQUIRED","SKILL_NOT_LEARNED","RECONFIGURE_REQUIRED","CREDENTIALS_REQUIRED","PINNED_SERVER_CHANGED","LEGACY_FETCH_GUARD_REQUIRED","UNSUPPORTED_SETTING","UNSUPPORTED_COMBAT_SETTING","UNSUPPORTED_FOOD_SETTING","UNSUPPORTED_FOOD_LEVEL","FOOD_LEVEL_NOT_BUYABLE","SUPPORT_SKILL_GRINDER_ONLY","HUD_PATCH_FAILED","INVALID_SCREEN_SIZE","UNSUPPORTED_LOOT_FILTER","UNSUPPORTED_FAR_BUFF","UNSUPPORTED_MOB_FILTER","UNSUPPORTED_POINTS_SETTING","LEGACY_RECOVERY_CANNOT_BE_DISABLED","P5_WINDOW_EXPIRED","P5_PROFILE_CHANGED","P5_SINGLE_SLOT_ONLY","P5_DIRECT_ONLY","SECONDARY_ACCOUNT_CONFIRMATION_REQUIRED","SERVER_OWNERSHIP_UNVERIFIED");
+    private static final Set<String> TERMINAL=Set.of("BAD_PASSWORD","ACCOUNT_LOCKED","SELF_HOME_UNKNOWN","PROXY_DOWN","PROXY_AUTH_FAILED","PROXY_CREDENTIALS_REQUIRED","PROXY_DNS_FAILED","PROXY_NOT_FOUND","ARTIFACT_PIN_MISMATCH","NETWORK_GATE_P5","CHARACTER_SELECTION_REQUIRED","CHARACTER_NOT_FOUND","NO_CHARACTER","MANUAL_VERIFICATION_REQUIRED","FAN_CLASS_REQUIRED","SKILL_NOT_LEARNED","RECONFIGURE_REQUIRED","CREDENTIALS_REQUIRED","PINNED_SERVER_CHANGED","LEGACY_FETCH_GUARD_REQUIRED","UNSUPPORTED_SETTING","UNSUPPORTED_COMBAT_SETTING","UNSUPPORTED_FOOD_SETTING","UNSUPPORTED_FOOD_LEVEL","FOOD_LEVEL_NOT_BUYABLE","SUPPORT_SKILL_GRINDER_ONLY","HUD_PATCH_FAILED","INVALID_SCREEN_SIZE","UNSUPPORTED_LOOT_FILTER","UNSUPPORTED_FAR_BUFF","UNSUPPORTED_MOB_FILTER","UNSUPPORTED_POINTS_SETTING","UNSUPPORTED_POTION_SETTING","UNSUPPORTED_AUTO_EQUIP","UNSUPPORTED_SKILL_LEARN","POINTS_ACK_TIMEOUT","PROGRESSION_TRAVEL_FAILED","LEGACY_RECOVERY_CANNOT_BE_DISABLED","P5_WINDOW_EXPIRED","P5_PROFILE_CHANGED","P5_SINGLE_SLOT_ONLY","P5_DIRECT_ONLY","SECONDARY_ACCOUNT_CONFIRMATION_REQUIRED","SERVER_OWNERSHIP_UNVERIFIED");
     public static final class Slot {
         final String id;
         Map<String,Object> profile,snapshot=Map.of();
@@ -30,7 +30,7 @@ public final class SlotManager implements AutoCloseable {
         State state=State.CONFIGURED;
         boolean desired,applied,watchdog,loginFinished,appControl;
         long loginDeadline,observedAt;
-        Integer lastHp,lastLevel;
+        Integer lastHp,lastLevel;long lastPointsSpent;
         long deadSince=-1,reviveRequestedAt=-1,selfVillageRequests;boolean reviveFailed,selfReviveFailed;
         boolean bagFull,safetyPaused,deathStopped,deathLimitNotified;
         final DeathTracker deaths=new DeathTracker();
@@ -41,6 +41,11 @@ public final class SlotManager implements AutoCloseable {
         boolean catalogDone,wasRunning;
         int reconnects;
         final FarmRates rates=new FarmRates();
+        Progression progression=new Progression();
+        int progressionMap=-1,progressionZone=-1,progressionFrom=-1;
+        String progressionEvent="MAP_PROGRESSED",progressionCommand="";long progressionStarted,progressionCommandAt=-1;
+        final DailyQuestController mainQuest=new DailyQuestController(DailyQuestController.Spec.MAIN_QUEST);
+        boolean mainQuestDone;
         final DailyQuestController daily=new DailyQuestController();
         final DailyQuestController taThu=new DailyQuestController(DailyQuestController.Spec.TA_THU);
         String dailyDate="",dailyResult="",taThuDate="",taThuResult="",loginMessage="";
@@ -57,6 +62,7 @@ public final class SlotManager implements AutoCloseable {
     private final Path root;
     private final SlotEvents events;
     private final ConnectDiagnostics diagnostics;
+    private final MapStats mapStats;
     interface EventSink {void accept(String slot,Map<String,Object> event,String character);}
     private EventSink eventSink=(id,event,character)->{};
     synchronized void eventSink(EventSink sink){eventSink=sink;}
@@ -109,7 +115,7 @@ public final class SlotManager implements AutoCloseable {
         this.startPolicy=startPolicy;
         this.root=root;
         this.events=new SlotEvents(root);
-        this.diagnostics=new ConnectDiagnostics(root);
+        this.diagnostics=new ConnectDiagnostics(root);this.mapStats=new MapStats(root);
         this.factory=factory;
         this.secrets=secrets;
         this.fake=fake;
@@ -146,6 +152,11 @@ public final class SlotManager implements AutoCloseable {
                 }
             }
         }catch(RuntimeException|java.io.IOException corrupt){/* a lost record at worst repeats today's quests */}
+        Path progressionFile=root.resolve("progression-state.json");
+        if(Files.exists(progressionFile))for(var e:Data.object(Files.readString(progressionFile)).entrySet()) {
+            Slot slot=slots.get(e.getKey());var row=Data.map(e.getValue());
+            if(slot!=null&&Objects.equals(row.get("server"),Data.section(slot.profile,"account").get("server"))&&Objects.equals(row.get("character"),characterKey(slot))){slot.progression.restore(row,clock.getAsLong());slot.mainQuestDone=Objects.equals(row.get("newCharacter"),slot.profile.get("newCharacter"))&&Boolean.TRUE.equals(row.get("mainQuestDone"));}
+        }
         // Shown, never acted on: a daemon restart does not start any slot by itself.
         Path running=root.resolve("running.json");
         if(Files.exists(running))try {
@@ -180,11 +191,15 @@ public final class SlotManager implements AutoCloseable {
             startPolicy.check(p);
             for(String k:List.of("account","network","party","role"))if(!Objects.equals(s.profile.get(k),p.get(k)))throw new IllegalArgumentException("STOP_BEFORE_CHANGING_"+k.toUpperCase(Locale.ROOT));
         }
+        if(s!=null&&s.progressionMap>=0&&!Objects.equals(s.profile.get("progression"),p.get("progression")))throw new IllegalStateException("TRAVEL_IN_PROGRESS");
         Data.save(root.resolve("profiles/"+id+".json"),Json.write(p));
         if(s==null){
             s=new Slot(id,p);
             slots.put(id,s);
         }else{
+            boolean identityChanged=!Objects.equals(s.profile.get("account"),p.get("account"));
+            if(identityChanged){s.progression=new Progression();s.mainQuestDone=false;}
+            if(!Objects.equals(s.profile.get("newCharacter"),p.get("newCharacter")))s.mainQuestDone=false;
             s.profile=p;
             if("NOTIFY".equals(Data.section(p,"support").get("onDeathLimit")))s.deathStopped=false;
             s.homeAnchor=Map.of();
@@ -229,7 +244,7 @@ public final class SlotManager implements AutoCloseable {
         s.wasRunning=false;
         s.reconnects=0;
         s.connectedSince=0;s.lastHp=null;s.lastLevel=null;s.bagFull=false;s.safetyPaused=false;s.deathStopped=false;s.deathLimitNotified=false;s.deaths.reset();s.deadSince=-1;s.reviveRequestedAt=-1;s.reviveFailed=false;s.selfVillageRequests=0;s.selfReviveFailed=false;
-        s.rates.reset();
+        s.rates.reset();s.progression.resetObservation();s.progressionMap=-1;
         s.state=State.STARTING;
         saveRunning();
     }
@@ -244,12 +259,12 @@ public final class SlotManager implements AutoCloseable {
         s.appControl=false;
         s.state=State.STOPPING;
         if(s.worker!=null){
-            s.worker.close();
+            mapStats.end(s.id);s.worker.close();
             if(s.worker.alive())throw new IllegalStateException("STOP_FAILED");
             s.worker=null;
         }
         interruptQuests(s,"STOPPED");
-        s.daily.reset();s.taThu.reset();
+        s.daily.reset();s.taThu.reset();s.mainQuest.reset();
         s.state=State.CONFIGURED;
         s.snapshot=Map.of();
         s.observedAt=0;
@@ -266,7 +281,7 @@ public final class SlotManager implements AutoCloseable {
         secrets.delete("slot-"+id);
         Files.deleteIfExists(root.resolve("profiles/"+id+".json"));
         events.delete(id);diagnostics.delete(id);
-        slots.remove(id);
+        slots.remove(id);saveProgression();
     }
     private Slot required(String id){
         Profiles.id(id);
@@ -295,9 +310,9 @@ public final class SlotManager implements AutoCloseable {
             }
             if(!fake)startPolicy.check(s.profile);
             s.state=State.STARTING;
-            s.worker=factory.create(s.id);
+            s.worker=factory.create(s.id);s.lastPointsSpent=0;
             s.worker.display(Data.section(s.profile,"display"));
-            s.daily.workerReplaced(clock.getAsLong());s.taThu.workerReplaced(clock.getAsLong());
+            s.mainQuest.workerReplaced(clock.getAsLong());s.daily.workerReplaced(clock.getAsLong());s.taThu.workerReplaced(clock.getAsLong());
             s.worker.start();
             s.state=State.LOGGING_IN;
             s.worker.request(Map.of("cmd","configure","profile",effectiveProfile(s)));
@@ -357,16 +372,24 @@ public final class SlotManager implements AutoCloseable {
         if(s.retries>0&&clock.getAsLong()-s.connectedSince>=STABLE_SESSION_MS)s.retries=0;
         s.error="";
         s.rates.add(clock.getAsLong(),s.snapshot);
+        try{mapStats.observe(s.id,Data.str(Data.section(s.profile,"account"),"server"),s.snapshot,Data.bool(Data.section(s.profile,"progression"),"enabled")&&!s.appControl&&"GRINDER".equals(s.profile.get("role"))&&s.applied&&activeQuest(s)==null&&s.progressionMap<0,clock.getAsLong());}
+        catch(Exception invalidStats){mapStats.end(s.id);} // advisory data never breaks game control
         importCatalog(s);
         if(s.appControl) {
             // A replacement worker remains in app control after login; never reactivate farm/buff behind the UI.
             if(!s.applied){s.worker.request(Map.of("cmd","appControl","enabled",true));s.applied=true;}
             s.state=State.RUNNING;s.reason="APP_CONTROL";return;
         }
+        s.progression.observe(number(s.snapshot,"level",-1),clock.getAsLong());
         observeDeathLimit(s);
         reviveTimeout(s);
         observeBag(s);
-        if("GRINDER".equals(s.profile.get("role"))&&!s.bagFull&&!s.deathStopped&&s.applied&&activeQuest(s)==null) {
+        if("GRINDER".equals(s.profile.get("role"))&&!s.bagFull&&!s.deathStopped&&activeQuest(s)==null&&s.progressionMap<0
+            &&Data.bool(Data.section(s.profile,"newCharacter"),"enabled")&&!s.mainQuestDone) {
+            if(number(s.snapshot,"level",150)<Data.integer(Data.section(s.profile,"newCharacter"),"untilLevel",2,20))beginQuest(s,s.mainQuest,"AUTO");
+            else{s.mainQuestDone=true;saveProgression();}
+        }
+        if("GRINDER".equals(s.profile.get("role"))&&!s.bagFull&&!s.deathStopped&&s.applied&&activeQuest(s)==null&&s.progressionMap<0) {
             var local=java.time.LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(clock.getAsLong()),zone);
             // Both due at once: the daily quests first; Tà Thú on a later tick, once grinding was re-activated.
             if(DailyQuestController.due(s.profile,"daily",s.dailyDate,local))beginQuest(s,s.daily,"SCHEDULE");
@@ -375,12 +398,13 @@ public final class SlotManager implements AutoCloseable {
         var quest=activeQuest(s);
         if(quest!=null){runQuest(s,quest);s.state=State.RUNNING;return;}
         if(pauseForSafety(s)){s.state=State.RUNNING;return;}
+        if(runProgression(s)){s.state=State.RUNNING;return;}
         if(Boolean.TRUE.equals(s.lastBuff)&&!Boolean.TRUE.equals(s.snapshot.get("buffActive")))s.watchdog=true;
         Map<String,Object> leaderSnap=leader==null?null:leader.snapshot;
         var decision=BuffPolicy.decide(s.profile,s.snapshot,leaderSnap,s.watchdog);
         s.reason=decision.reason();
         if(!s.applied||!Objects.equals(s.lastBuff,decision.buffActive())){
-            Map<String,Object> ack=Data.map(ProcessWorker.result(s.worker.request(Map.of("cmd","applyConfig","profile",effectiveProfile(s),"buffActive",decision.buffActive(),"targetName",decision.targetName()))));
+            Map<String,Object> ack=Data.map(ProcessWorker.result(s.worker.request(Map.of("cmd","applyConfig","profile",effectiveProfile(s),"targetMap",grindMap(s),"buffActive",decision.buffActive(),"targetName",decision.targetName()))));
             s.applied=true;
             s.lastBuff=decision.buffActive();
             if(decision.buffActive()&&!Boolean.TRUE.equals(ack.get("buffActive"))){
@@ -392,6 +416,52 @@ public final class SlotManager implements AutoCloseable {
         if(!coordinated&&"BUFFER".equals(s.profile.get("role")))coordinate(s);
         if(s.bagFull)s.reason="BAG_FULL";
         s.state=State.RUNNING;
+    }
+    private int grindMap(Slot s){return s.progressionMap>=0?s.progressionMap:Data.bool(Data.section(s.profile,"progression"),"enabled")?number(s.snapshot,"map",-1):-1;}
+    private Progression.Band progressionBand(Slot s) {
+        var cfg=Data.section(s.profile,"progression");
+        return Data.bool(cfg,"enabled")?s.progression.selected(cfg,number(s.snapshot,"level",-1),clock.getAsLong()):null;
+    }
+    private static String characterKey(Slot s) {
+        try{return HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest((Data.str(Data.section(s.profile,"account"),"server")+"\n"+Data.str(Data.section(s.profile,"account"),"username")+"\n"+Data.str(Data.section(s.profile,"account"),"characterName")).getBytes(java.nio.charset.StandardCharsets.UTF_8)));}
+        catch(java.security.NoSuchAlgorithmException e){throw new AssertionError(e);}
+    }
+    private void saveProgression()throws java.io.IOException {
+        Map<String,Object> out=new TreeMap<>();
+        for(Slot slot:slots.values()){var state=new LinkedHashMap<>(slot.progression.state());state.put("server",Data.section(slot.profile,"account").get("server"));state.put("character",characterKey(slot));state.put("mainQuestDone",slot.mainQuestDone);state.put("newCharacter",slot.profile.get("newCharacter"));out.put(slot.id,state);}
+        Data.save(root.resolve("progression-state.json"),Json.write(out));
+    }
+    private void beginProgression(Slot s,Progression.Band band,String code)throws Exception {
+        s.worker.request(Map.of("cmd","deactivate"));s.applied=false;s.lastBuff=null;
+        s.progressionMap=band.map();s.progressionZone=band.zone();s.progressionFrom=number(s.snapshot,"map",-1);
+        s.progressionEvent=code;s.progressionStarted=clock.getAsLong();s.progressionCommandAt=-1;s.progressionCommand="";
+    }
+    private boolean runProgression(Slot s)throws Exception {
+        var cfg=Data.section(s.profile,"progression");long now=clock.getAsLong();
+        if(!Data.bool(cfg,"enabled")||!"GRINDER".equals(s.profile.get("role"))){s.progressionMap=-1;return false;}
+        if(s.progressionMap<0&&number(s.snapshot,"hp",0)>0) {
+            var band=s.progression.due(cfg,number(s.snapshot,"level",-1),number(s.snapshot,"map",-1),now);
+            if(band!=null){beginProgression(s,band,"MAP_PROGRESSED");s.reason="PROGRESSION_TRAVELLING";return true;}
+        }
+        if(s.progressionMap<0)return false;
+        if(now-s.progressionStarted>600_000)throw new IllegalStateException("PROGRESSION_TRAVEL_FAILED");
+        s.reason="PROGRESSION_TRAVELLING";
+        if(number(s.snapshot,"hp",0)<=0||Boolean.TRUE.equals(s.snapshot.get("travelActive")))return true;
+        int map=number(s.snapshot,"map",-1),zone=number(s.snapshot,"zone",-1);
+        if(map!=s.progressionMap||s.progressionZone>=0&&zone!=s.progressionZone) {
+            String action=map!=s.progressionMap?"travel":"zone";
+            if(!action.equals(s.progressionCommand)||s.progressionCommandAt<0||now-s.progressionCommandAt>=30_000) {
+                try {
+                    s.worker.request(map!=s.progressionMap?Map.of("cmd","daily","action","travel","map",s.progressionMap):Map.of("cmd","daily","action","zone","zone",s.progressionZone));s.progressionCommandAt=now;s.progressionCommand=action;
+                }catch(IllegalStateException e){if(!Set.of("TRAVEL_IN_PROGRESS","NOT_IN_GAME").contains(e.getMessage()))throw e;}
+            }
+            return true;
+        }
+        // Activate at the new destination before recording success. A refused client activation must not emit success.
+        s.worker.request(Map.of("cmd","applyConfig","profile",effectiveProfile(s),"targetMap",grindMap(s),"buffActive",false,"targetName",""));
+        s.applied=true;s.lastBuff=false;
+        event(s,s.progressionEvent,Map.of("from",s.progressionFrom,"to",s.progressionMap,"level",number(s.snapshot,"level",-1)));
+        s.progressionMap=-1;s.progression.moved(now);saveProgression();return true;
     }
     private void observeBag(Slot s)throws Exception {
         var support=Data.section(s.profile,"support");
@@ -405,7 +475,7 @@ public final class SlotManager implements AutoCloseable {
         }
     }
     private void reviveTimeout(Slot s)throws Exception {
-        if(!"GRINDER".equals(s.profile.get("role"))||!Data.bool(Data.section(s.profile,"support"),"remap")||activeQuest(s)!=null||s.deathStopped||s.deadSince<0)return;
+        if(!"GRINDER".equals(s.profile.get("role"))||(!Data.bool(Data.section(s.profile,"support"),"remap")&&s.progressionMap<0)||activeQuest(s)!=null||s.deathStopped||s.deadSince<0)return;
         long now=clock.getAsLong();
         if(s.reviveRequestedAt<0&&now-s.deadSince>=1000L*Data.integer(Data.section(s.profile,"support"),"reviveWaitSeconds",10,600)) {
             try{s.worker.request(Map.of("cmd","returnToVillage"));s.reviveRequestedAt=now;event(s,"REVIVE_TIMEOUT",position(s));}
@@ -420,6 +490,17 @@ public final class SlotManager implements AutoCloseable {
             event(s,"DEATH_LIMIT",Map.of("deaths",count));
         }
         if(reached&&"STOP_GRIND".equals(cfg.get("onDeathLimit"))&&"GRINDER".equals(s.profile.get("role")))s.deathStopped=true;
+        if(reached&&!s.deathLimitNotified&&"LOWER_MAP".equals(cfg.get("onDeathLimit"))&&"GRINDER".equals(s.profile.get("role"))) {
+            var quest=activeQuest(s);
+            if(s.progressionMap<0) {
+                var current=progressionBand(s);
+                var band=s.progression.lower(Data.section(s.profile,"progression"),number(s.snapshot,"level",-1),quest!=null&&current!=null?current.map():number(s.snapshot,"map",-1),clock.getAsLong());
+                if(band!=null){
+                    if(quest!=null){s.worker.request(Map.of("cmd",quest.spec().section(),"action","stop"));event(s,quest.spec().prefix()+"_FINISHED",Map.of("result","DEATH_LIMIT"));quest.reset();if(quest==s.mainQuest)s.mainQuestDone=true;s.pendingMap=-1;s.pendingDate="";saveDaily();}
+                    saveProgression();beginProgression(s,band,"MAP_LOWERED");
+                }else s.deathStopped=true;
+            }
+        }
         s.deathLimitNotified=reached;
         if(s.deathStopped) {
             var quest=activeQuest(s);
@@ -434,16 +515,18 @@ public final class SlotManager implements AutoCloseable {
         if(s.safetyPaused){s.safetyPaused=false;s.applied=false;s.lastBuff=null;}
         return false;
     }
-    private static DailyQuestController activeQuest(Slot s){return s.daily.active()?s.daily:s.taThu.active()?s.taThu:null;}
+    private static DailyQuestController activeQuest(Slot s){return s.mainQuest.active()?s.mainQuest:s.daily.active()?s.daily:s.taThu.active()?s.taThu:null;}
     /** Remember where the slot grinds (profile daily/taThu.returnMap, else its current map/zone) and start the quest run. */
     private void beginQuest(Slot s,DailyQuestController quest,String trigger) {
-        int fixed=Data.integer(Data.section(s.profile,quest.spec().section()),"returnMap",-1,255);
+        int fixed=quest==s.mainQuest?-1:Data.integer(Data.section(s.profile,quest.spec().section()),"returnMap",-1,255);
         int map=fixed>=0?fixed:((Number)s.snapshot.getOrDefault("map",-1)).intValue();
         int zone=fixed>=0?-1:((Number)s.snapshot.getOrDefault("zone",-1)).intValue();
+        var band=progressionBand(s);
+        if(fixed<0&&band!=null){map=band.map();zone=band.zone();}
         String today=java.time.LocalDate.ofInstant(java.time.Instant.ofEpochMilli(clock.getAsLong()),this.zone).toString();
         // A run cut short today (slot stopped, daemon restarted) left the character on a quest map: go back to the
         // original grind spot, not to wherever the quest stopped.
-        if(fixed<0&&s.pendingMap>=0&&today.equals(s.pendingDate)){map=s.pendingMap;zone=s.pendingZone;}
+        if(fixed<0&&band==null&&s.pendingMap>=0&&today.equals(s.pendingDate)){map=s.pendingMap;zone=s.pendingZone;}
         quest.start(trigger,map,zone,clock.getAsLong());
         event(s,quest.spec().prefix()+"_STARTED",Map.of("trigger",trigger));
         s.pendingMap=map;s.pendingZone=zone;s.pendingDate=today;saveDaily();
@@ -452,11 +535,17 @@ public final class SlotManager implements AutoCloseable {
     private void runQuest(Slot s,DailyQuestController quest)throws Exception {
         long now=clock.getAsLong();
         String cmd=quest.spec().section();
+        if(quest==s.mainQuest||Data.integer(Data.section(s.profile,quest.spec().section()),"returnMap",-1,255)<0) {
+            var band=progressionBand(s);if(band!=null)quest.returnTo(band.map(),band.zone());
+        }
+        if(quest==s.mainQuest&&quest.phase()==DailyQuestController.Phase.QUESTING&&number(s.snapshot,"level",0)>=Data.integer(Data.section(s.profile,"newCharacter"),"untilLevel",2,20)) {
+            s.worker.request(Map.of("cmd","mainQuest","action","stop"));quest.abort("LEVEL_REACHED",now);
+        }
         var action=quest.tick(s.snapshot,now);
         s.reason=action.reason();
         switch(action.kind()) {
             case START->{
-                try{s.worker.request(Map.of("cmd",cmd,"action","start"));quest.started(now);}
+                try{s.worker.request(quest==s.mainQuest?Map.of("cmd",cmd,"action","start","school",Data.integer(Data.section(s.profile,"newCharacter"),"school",0,6)):Map.of("cmd",cmd,"action","start"));quest.started(now);}
                 catch(IllegalStateException refused){quest.refused(safeError(refused),now);s.reason=quest.spec().prefix()+"_RETURNING";}
             }
             case STOP->{try{s.worker.request(Map.of("cmd",cmd,"action","stop"));}catch(IllegalStateException ignored){/* gone already */}}
@@ -465,7 +554,7 @@ public final class SlotManager implements AutoCloseable {
             case RESUME->{
                 // Today counts as run whatever the outcome, so a stalled run is not repeated all day by the schedule.
                 String today=java.time.LocalDate.ofInstant(java.time.Instant.ofEpochMilli(now),zone).toString();
-                if(quest==s.daily){s.dailyDate=today;s.dailyResult=quest.result();}else{s.taThuDate=today;s.taThuResult=quest.result();}
+                if(quest==s.mainQuest){s.mainQuestDone=true;saveProgression();}else if(quest==s.daily){s.dailyDate=today;s.dailyResult=quest.result();}else{s.taThuDate=today;s.taThuResult=quest.result();}
                 event(s,quest.spec().prefix()+"_FINISHED",Map.of("result",quest.result()));
                 s.pendingMap=-1;s.pendingZone=-1;s.pendingDate="";saveDaily();
                 s.applied=false;s.lastBuff=null; // the normal path re-activates grinding on the next tick
@@ -492,8 +581,10 @@ public final class SlotManager implements AutoCloseable {
                 if(!"GRINDER".equals(s.profile.get("role")))throw new IllegalStateException("DAILY_GRINDER_ONLY");
                 if(s.appControl)throw new IllegalStateException("APP_CONTROL_ACTIVE");
                 if(s.deathStopped)throw new IllegalStateException("DEATH_LIMIT");
+                if(s.progressionMap>=0)throw new IllegalStateException("TRAVEL_IN_PROGRESS");
                 if(s.bagFull)throw new IllegalStateException("BAG_FULL");
                 if(!s.desired||s.worker==null||s.state!=State.RUNNING||!Boolean.TRUE.equals(s.snapshot.get("inGame")))throw new IllegalStateException("DAILY_REQUIRES_RUNNING_SLOT");
+                if(s.mainQuest.active())throw new IllegalStateException("QUEST_ALREADY_RUNNING");
                 if(s.taThu.active())throw new IllegalStateException("QUEST_ALREADY_RUNNING");
                 beginQuest(s,s.daily,"MANUAL");
             }
@@ -510,8 +601,10 @@ public final class SlotManager implements AutoCloseable {
                 if(!"GRINDER".equals(s.profile.get("role")))throw new IllegalStateException("TA_THU_GRINDER_ONLY");
                 if(s.appControl)throw new IllegalStateException("APP_CONTROL_ACTIVE");
                 if(s.deathStopped)throw new IllegalStateException("DEATH_LIMIT");
+                if(s.progressionMap>=0)throw new IllegalStateException("TRAVEL_IN_PROGRESS");
                 if(s.bagFull)throw new IllegalStateException("BAG_FULL");
                 if(!s.desired||s.worker==null||s.state!=State.RUNNING||!Boolean.TRUE.equals(s.snapshot.get("inGame")))throw new IllegalStateException("TA_THU_REQUIRES_RUNNING_SLOT");
+                if(s.mainQuest.active())throw new IllegalStateException("QUEST_ALREADY_RUNNING");
                 if(s.daily.active())throw new IllegalStateException("QUEST_ALREADY_RUNNING");
                 beginQuest(s,s.taThu,"MANUAL");
             }
@@ -585,6 +678,19 @@ public final class SlotManager implements AutoCloseable {
         if(changed)try{GameCatalog.file(root,server);Data.save(root.resolve("catalog").resolve(server.replace(' ','_')+"-buff-effects.json"),Json.write(Map.of("schemaVersion",1,"server",server,"bindings",known)));}
         catch(Exception ignored){/* kept in memory */}
     }
+    public synchronized Map<String,Object> mapStats(String server)throws Exception{requireServer(server);return mapStats.summary(server);}
+    private void requireServer(String server){if(!serverNames.contains(server))throw new IllegalArgumentException("UNKNOWN_SERVER");}
+    private Path progressionTemplateFile(String server)throws Exception{requireServer(server);GameCatalog.file(root,server);return root.resolve("catalog").resolve(server.replace(' ','_')+"-progression.json");}
+    public synchronized Map<String,Object> progressionTemplate(String server)throws Exception {
+        Path file=progressionTemplateFile(server);return Files.exists(file)?validateProgressionTemplate(Data.object(Files.readString(file))):Map.of("enabled",false,"bands",List.of(),"checkEverySeconds",60);
+    }
+    private static Map<String,Object> validateProgressionTemplate(Map<String,Object> cfg) {
+        if(!cfg.keySet().equals(Set.of("enabled","bands","checkEverySeconds")))throw new IllegalArgumentException("PROGRESSION_BAND_INVALID");
+        Data.bool(cfg,"enabled");Data.integer(cfg,"checkEverySeconds",1,3600);Progression.bands(cfg);return Data.copy(cfg);
+    }
+    public synchronized Map<String,Object> saveProgressionTemplate(String server,Map<String,Object> cfg)throws Exception {
+        var checked=validateProgressionTemplate(cfg);Data.save(progressionTemplateFile(server),Json.write(checked));return checked;
+    }
     private Map<String,Object> effectiveProfile(Slot s) {
         Map<String,Object> profile=Data.copy(s.profile),party=Data.section(profile,"party");
         String leaderId=Data.str(party,"leaderSlot");Slot leader=slots.get(leaderId);
@@ -592,7 +698,7 @@ public final class SlotManager implements AutoCloseable {
         return profile;
     }
     private void interruptQuests(Slot s,String result) {
-        for(var quest:List.of(s.daily,s.taThu))if(quest.active())event(s,quest.spec().prefix()+"_FINISHED",Map.of("result",quest.result().isEmpty()?result:quest.result()));
+        for(var quest:List.of(s.daily,s.taThu,s.mainQuest))if(quest.active())event(s,quest.spec().prefix()+"_FINISHED",Map.of("result",quest.result().isEmpty()?result:quest.result()));
     }
     private void event(Slot s,String code,Map<String,Object> detail){
         var event=events.add(s.id,clock.getAsLong(),code,detail);
@@ -600,6 +706,8 @@ public final class SlotManager implements AutoCloseable {
         eventSink.accept(s.id,event,Objects.toString(s.snapshot.get("characterName"),Data.str(Data.section(s.profile,"account"),"characterName")));
     }
     private void observeEvents(Slot s) {
+        long spent=s.snapshot.get("pointsSpent") instanceof Number n?n.longValue():0;
+        if(spent>s.lastPointsSpent)event(s,"POINTS_SPENT",Map.of("points",spent-s.lastPointsSpent));s.lastPointsSpent=spent;
         if(s.snapshot.get("hp") instanceof Number n) {
             int hp=n.intValue();
             if(s.lastHp!=null&&s.lastHp>0&&hp<=0){s.deaths.died(clock.getAsLong());event(s,"DIED",position(s));}
@@ -626,14 +734,14 @@ public final class SlotManager implements AutoCloseable {
                 if(s.worker.alive()){
                     s.desired=false;
                     s.state=State.ERROR;
-                    s.error="STOP_FAILED";interruptQuests(s,"ERROR_STOP_FAILED");s.daily.reset();s.taThu.reset();event(s,"ERROR",Map.of("error",s.error));
+                    s.error="STOP_FAILED";interruptQuests(s,"ERROR_STOP_FAILED");s.daily.reset();s.taThu.reset();s.mainQuest.reset();event(s,"ERROR",Map.of("error",s.error));
                     return;
                 }
             }
         }catch(Exception e){
             s.desired=false;
             s.state=State.ERROR;
-            s.error="STOP_FAILED";interruptQuests(s,"ERROR_STOP_FAILED");s.daily.reset();s.taThu.reset();event(s,"ERROR",Map.of("error",s.error));
+            s.error="STOP_FAILED";interruptQuests(s,"ERROR_STOP_FAILED");s.daily.reset();s.taThu.reset();s.mainQuest.reset();event(s,"ERROR",Map.of("error",s.error));
             return;
         }
         s.worker=null;
@@ -646,7 +754,7 @@ public final class SlotManager implements AutoCloseable {
         s.applied=false;
         s.lastBuff=null;
         s.connectedSince=0;
-        s.rates.add(clock.getAsLong(),Map.of());
+        s.rates.add(clock.getAsLong(),Map.of());s.progression.resetObservation();mapStats.end(s.id);
         s.error=error;
         boolean autoReconnect=Data.bool(Data.section(s.profile,"support"),"autoReconnect");
         if("MAINTENANCE".equals(error)&&autoReconnect) {
@@ -670,7 +778,7 @@ public final class SlotManager implements AutoCloseable {
         }
         if(error.endsWith("_TOO_LONG")||TERMINAL.contains(error)||!Data.bool(Data.section(s.profile,"support"),"autoReconnect")||s.retries>=5){
             s.appControl=false;
-            interruptQuests(s,"ERROR_"+error);s.daily.reset();s.taThu.reset();
+            interruptQuests(s,"ERROR_"+error);s.daily.reset();s.taThu.reset();s.mainQuest.reset();
             s.desired=false;
             s.state=State.ERROR;
             event(s,"ERROR",Map.of("error",s.error));
@@ -729,6 +837,7 @@ public final class SlotManager implements AutoCloseable {
             row.put("reconnects",s.reconnects);
             row.put("rates",s.rates.summary(clock.getAsLong()));
             row.put("resumable",s.wasRunning&&!s.desired);
+            row.put("mainQuest",s.mainQuest.status());row.put("mainQuestDone",s.mainQuestDone);
             row.put("daily",dailyStatus(s));
             row.put("taThu",questStatus(s,s.taThu,s.taThuDate,s.taThuResult));
             row.put("snapshot",s.snapshot);
@@ -819,7 +928,7 @@ public final class SlotManager implements AutoCloseable {
             boolean enabled=Data.bool(request,"enabled");
             Object result=ProcessWorker.result(s.worker.request(Map.of("cmd","appControl","enabled",enabled)));
             interruptQuests(s,"APP_CONTROL");
-            s.appControl=enabled;s.applied=enabled;s.lastBuff=null;s.watchdog=false;s.daily.reset();s.taThu.reset();
+            s.progressionMap=-1;s.progression.resetObservation();s.appControl=enabled;s.applied=enabled;s.lastBuff=null;s.watchdog=false;s.daily.reset();s.taThu.reset();s.mainQuest.reset();
             s.reason=enabled?"APP_CONTROL":"WAITING_ACTIVATION";
             return result;
         }

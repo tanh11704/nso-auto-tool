@@ -26,6 +26,7 @@ import java.util.*;
 public final class DailyQuestController {
     /** prefix: reason/status code prefix. section: the snapshot key the worker reports the task in. */
     public record Spec(String prefix,String section,String countKey,boolean repeat) {
+        public static final Spec MAIN_QUEST=new Spec("MAIN_QUEST","mainQuest","questIndex",false);
         public static final Spec DAILY=new Spec("DAILY","daily","count",false);
         public static final Spec TA_THU=new Spec("TA_THU","taThu","remaining",true);
     }
@@ -66,6 +67,7 @@ public final class DailyQuestController {
         phase=Phase.STARTING;startedAt=progressAt=phaseAt=now;lastCommandAt=zoneCommandAt=0;zoneTries=0;count=-1;
         progressKey=List.of();sawRunning=false;result="";reason=code("STARTING");rounds=0;roundStartCount=-1;noQuestSince=0;
     }
+    public void returnTo(int map,int zone){if(active()){returnMap=map;returnZone=zone;}}
     /** User stop: end the quest task and go back to grinding at once (still travelling home first). */
     public void stop(long now) {
         if(!active())return;
