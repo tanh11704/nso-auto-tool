@@ -25,6 +25,7 @@ public final class SlotManager implements AutoCloseable {
         boolean desired,applied,watchdog,loginFinished,appControl;
         long loginDeadline,observedAt;
         Integer lastHp,lastLevel;
+        boolean bagFull,safetyPaused;
         Map<String,Object> homeAnchor=Map.of();
         int retries;
         long maintenanceSince=-1;
@@ -213,7 +214,7 @@ public final class SlotManager implements AutoCloseable {
         s.catalogRetryAt=0;
         s.wasRunning=false;
         s.reconnects=0;
-        s.connectedSince=0;s.lastHp=null;s.lastLevel=null;
+        s.connectedSince=0;s.lastHp=null;s.lastLevel=null;s.bagFull=false;s.safetyPaused=false;
         s.rates.reset();
         s.state=State.STARTING;
         saveRunning();
@@ -339,7 +340,8 @@ public final class SlotManager implements AutoCloseable {
             if(!s.applied){s.worker.request(Map.of("cmd","appControl","enabled",true));s.applied=true;}
             s.state=State.RUNNING;s.reason="APP_CONTROL";return;
         }
-        if("GRINDER".equals(s.profile.get("role"))&&s.applied&&activeQuest(s)==null) {
+        observeBag(s);
+        if("GRINDER".equals(s.profile.get("role"))&&!s.bagFull&&s.applied&&activeQuest(s)==null) {
             var local=java.time.LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(clock.getAsLong()),zone);
             // Both due at once: the daily quests first; Tà Thú on a later tick, once grinding was re-activated.
             if(DailyQuestController.due(s.profile,"daily",s.dailyDate,local))beginQuest(s,s.daily,"SCHEDULE");
@@ -347,6 +349,7 @@ public final class SlotManager implements AutoCloseable {
         }
         var quest=activeQuest(s);
         if(quest!=null){runQuest(s,quest);s.state=State.RUNNING;return;}
+        if(pauseForSafety(s)){s.state=State.RUNNING;return;}
         if(Boolean.TRUE.equals(s.lastBuff)&&!Boolean.TRUE.equals(s.snapshot.get("buffActive")))s.watchdog=true;
         Map<String,Object> leaderSnap=leader==null?null:leader.snapshot;
         var decision=BuffPolicy.decide(s.profile,s.snapshot,leaderSnap,s.watchdog);
@@ -362,7 +365,24 @@ public final class SlotManager implements AutoCloseable {
             }
         }
         if(!coordinated&&"BUFFER".equals(s.profile.get("role")))coordinate(s);
+        if(s.bagFull)s.reason="BAG_FULL";
         s.state=State.RUNNING;
+    }
+    private void observeBag(Slot s)throws Exception {
+        var support=Data.section(s.profile,"support");
+        boolean full=s.snapshot.get("bagFree") instanceof Number n&&n.intValue()<=Data.integer(support,"bagFullBelow",0,10);
+        if(full&&!s.bagFull)event(s,"BAG_FULL",Map.of("bagFree",number(s.snapshot,"bagFree",0),"bagSize",number(s.snapshot,"bagSize",0)));
+        s.bagFull=full;
+        var quest=activeQuest(s);
+        if(full&&quest!=null&&(quest.phase()==DailyQuestController.Phase.STARTING||quest.phase()==DailyQuestController.Phase.QUESTING)) {
+            s.worker.request(Map.of("cmd",quest.spec().section(),"action","stop"));quest.abort("BAG_FULL",clock.getAsLong());
+        }
+    }
+    private boolean pauseForSafety(Slot s)throws Exception {
+        boolean pause="GRINDER".equals(s.profile.get("role"))&&s.bagFull&&"STOP_GRIND".equals(Data.section(s.profile,"support").get("onBagFull"));
+        if(pause){if(!s.safetyPaused){s.worker.request(Map.of("cmd","deactivate"));s.safetyPaused=true;s.applied=false;s.lastBuff=null;}s.reason="BAG_FULL";return true;}
+        if(s.safetyPaused){s.safetyPaused=false;s.applied=false;s.lastBuff=null;}
+        return false;
     }
     private static DailyQuestController activeQuest(Slot s){return s.daily.active()?s.daily:s.taThu.active()?s.taThu:null;}
     /** Remember where the slot grinds (profile daily/taThu.returnMap, else its current map/zone) and start the quest run. */
@@ -421,6 +441,7 @@ public final class SlotManager implements AutoCloseable {
             case "start"->{
                 if(!"GRINDER".equals(s.profile.get("role")))throw new IllegalStateException("DAILY_GRINDER_ONLY");
                 if(s.appControl)throw new IllegalStateException("APP_CONTROL_ACTIVE");
+                if(s.bagFull)throw new IllegalStateException("BAG_FULL");
                 if(!s.desired||s.worker==null||s.state!=State.RUNNING||!Boolean.TRUE.equals(s.snapshot.get("inGame")))throw new IllegalStateException("DAILY_REQUIRES_RUNNING_SLOT");
                 if(s.taThu.active())throw new IllegalStateException("QUEST_ALREADY_RUNNING");
                 beginQuest(s,s.daily,"MANUAL");
@@ -437,6 +458,7 @@ public final class SlotManager implements AutoCloseable {
             case "start"->{
                 if(!"GRINDER".equals(s.profile.get("role")))throw new IllegalStateException("TA_THU_GRINDER_ONLY");
                 if(s.appControl)throw new IllegalStateException("APP_CONTROL_ACTIVE");
+                if(s.bagFull)throw new IllegalStateException("BAG_FULL");
                 if(!s.desired||s.worker==null||s.state!=State.RUNNING||!Boolean.TRUE.equals(s.snapshot.get("inGame")))throw new IllegalStateException("TA_THU_REQUIRES_RUNNING_SLOT");
                 if(s.daily.active())throw new IllegalStateException("QUEST_ALREADY_RUNNING");
                 beginQuest(s,s.taThu,"MANUAL");
@@ -553,7 +575,7 @@ public final class SlotManager implements AutoCloseable {
             return;
         }
         s.worker=null;
-        s.lastHp=null;s.lastLevel=null;
+        s.lastHp=null;s.lastLevel=null;s.safetyPaused=false;
         s.snapshot=Map.of();
         s.applied=false;
         s.lastBuff=null;
@@ -604,6 +626,7 @@ public final class SlotManager implements AutoCloseable {
             row.put("reason",s.reason);
             row.put("error",s.error);if(!s.loginMessage.isEmpty())row.put("loginMessage",s.loginMessage);
             row.put("retries",s.retries);
+            row.put("bagFull",s.bagFull);
             row.put("nextRetry",s.state==State.RECONNECTING?s.nextRetry:0);
             row.put("uptimeSeconds",s.desired?(clock.getAsLong()-s.started)/1000:0);
             row.put("connectedSeconds",s.desired&&s.connectedSince>0?(clock.getAsLong()-s.connectedSince)/1000:0);
@@ -676,6 +699,7 @@ public final class SlotManager implements AutoCloseable {
             row.put("server",Data.section(s.profile,"account").get("server"));row.put("pid",s.worker==null?-1L:s.worker.pid());
             row.put("uptimeSeconds",(now-s.started)/1000);row.put("connectedSeconds",s.connectedSince>0?(now-s.connectedSince)/1000:0);
             row.put("reconnects",s.reconnects);row.put("retries",s.retries);
+            row.put("bagFull",s.bagFull);
             row.put("nextRetry",s.state==State.RECONNECTING?s.nextRetry:0);row.put("error",s.error);
             for(String k:List.of("inGame","level","exp","yen","map","zone","hp","mp","effects","buffTiming","buffCastsSent"))if(s.snapshot.containsKey(k))row.put(k,s.snapshot.get(k));
             row.put("rates",s.rates.summary(now));

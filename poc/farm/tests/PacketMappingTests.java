@@ -235,6 +235,8 @@ public final class PacketMappingTests {
                 Object wrong=construct("aT"),other=dishType.newInstance((short)25,(byte)0,(byte)2,"Katsudon","",(byte)0,(short)0,(short)0,false);put("aW","y",byte.class,other,(byte)18);put("aW","A",byte.class,other,(byte)20);put("aT","a",type("aW"),wrong,other);
                 Object bag=java.lang.reflect.Array.newInstance(type("aT"),6);java.lang.reflect.Array.set(bag,1,wrong);java.lang.reflect.Array.set(bag,4,meal);
                 Object oldBag=r.get("aM","b",bag.getClass(),self);put("aM","b",bag.getClass(),self,bag);
+                var bagSnap=bridge.snapshot();check(((Number)bagSnap.get("bagSize")).intValue()==6&&((Number)bagSnap.get("bagFree")).intValue()==4,"bag count "+bagSnap);
+                ok("bag telemetry counts null slots in the real aM.b inventory");
                 Object oldEffects=r.get("aM","A",type("cu"),self);put("aM","A",type("cu"),self,construct("cu"));
                 put("a","f",int.class,null,0);put("bP","dw",boolean.class,null,false);put("aM","r",boolean.class,self,true);put("aM","co",int.class,self,0);
                 try {

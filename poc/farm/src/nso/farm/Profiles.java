@@ -12,7 +12,7 @@ public final class Profiles {
         {"schemaVersion":1,"slot":"%s","role":"GRINDER",
         "account":{"server":"Bokken","username":"","characterName":"","passwordRef":"keychain:nso/slot-%s"},
         "network":{"group":"shared"},
-        "support":{"autoHp":{"enabled":true,"belowPercent":50},"autoMp":{"enabled":true,"belowPercent":20},"autoFood":{"enabled":false,"foodLevel":50},"useSupportSkill":false,"autoReconnect":true,"changeMapWhenNoBoss":false,"remap":false,"suicideWhenOutOfMp":false,"autoBuyFood":false,"antiPkAtMapEntry":false},
+        "support":{"autoHp":{"enabled":true,"belowPercent":50},"autoMp":{"enabled":true,"belowPercent":20},"autoFood":{"enabled":false,"foodLevel":50},"useSupportSkill":false,"autoReconnect":true,"onBagFull":"NOTIFY","bagFullBelow":1,"changeMapWhenNoBoss":false,"remap":false,"suicideWhenOutOfMp":false,"autoBuyFood":false,"antiPkAtMapEntry":false},
         "combat":{"normal":true,"elite":true,"leader":true,"huntTatl":false,"followParty":false,"dodgePk":false,"usePill":false,"useClone":false,"autoHsl":false,"attackRange":0},
         "loot":{"range":150,"filter":[]},
         "party":{"autoParty":false,"role":"REQUEST","leaderName":"","leaderSlot":"","members":[]},
@@ -32,6 +32,8 @@ public final class Profiles {
         id(id);
         Map<String,Object> p=Data.copy(input);
         Data.section(p,"account").putIfAbsent("characterName","");
+        var incomingSupport=Data.section(p,"support");
+        incomingSupport.putIfAbsent("onBagFull","NOTIFY");incomingSupport.putIfAbsent("bagFullBelow",1);
         var incomingBuff=Data.section(p,"buff");
         incomingBuff.putIfAbsent("targetSlot","");
         // An explicit list (including []) wins over the obsolete single selector.
@@ -56,6 +58,7 @@ public final class Profiles {
         if(!Data.str(account,"passwordRef").equals("keychain:nso/slot-"+id))throw new IllegalArgumentException("INVALID_PASSWORD_REF");
         if(Data.str(account,"username").isBlank())throw new IllegalArgumentException("USERNAME_REQUIRED");
         Map<String,Object> support=Data.section(p,"support");
+        choice(support,"onBagFull","NOTIFY","STOP_GRIND","CONTINUE");Data.integer(support,"bagFullBelow",0,10);
         for(String k:List.of("autoHp","autoMp"))Data.integer(Data.section(support,k),"belowPercent",1,100);
         Data.integer(Data.section(support,"autoFood"),"foodLevel",1,130);
         Data.integer(Data.section(p,"combat"),"attackRange",0,2000);

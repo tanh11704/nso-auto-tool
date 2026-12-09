@@ -203,6 +203,23 @@ public final class FarmTests {
                 m.save("01",profile("01"));rejects(()->m.start("01"),"NETWORK_GATE_P5");check(first(m).get("state").equals("CONFIGURED"),"false state");
             }
         });
+        test("bag safety: migration, ranges, three actions, one event per full episode, early quest result",()->{
+            var old=profile("01");Data.section(old,"support").remove("onBagFull");Data.section(old,"support").remove("bagFullBelow");
+            check("NOTIFY".equals(Data.section(valid("01",old,Map.of(),Map.of()),"support").get("onBagFull")),"migration");
+            for(Object bad:List.of(-1,11)){var p=profile("01");Data.section(p,"support").put("bagFullBelow",bad);rejects(()->valid("01",p,Map.of(),Map.of()),"bagFullBelow");}
+            for(String mode:List.of("NOTIFY","STOP_GRIND","CONTINUE")) {
+                AtomicLong clock=new AtomicLong(1_000_000);Map<String,Object> snap=new HashMap<>(Map.of("inGame",true,"map",14,"zone",0,"hp",100,"bagSize",24,"bagFree",24));
+                var worker=new SnapshotWorker(()->new HashMap<>(snap));
+                try(var m=new SlotManager(Files.createTempDirectory("nso-bag"),id->worker,new Secrets.Memory(),true,clock::get)) {
+                    var p=profile("01");Data.section(p,"support").put("onBagFull",mode);m.save("01",p);m.start("01");m.tick();
+                    m.daily("01","start");m.tick();snap.put("bagFree",1);m.tick();
+                    check("BAG_FULL".equals(Data.map(first(m).get("daily")).get("lastResult")),"quest did not end early "+first(m));m.tick();m.tick();
+                    check(worker.commands.stream().anyMatch(c->"deactivate".equals(c.get("cmd")))==mode.equals("STOP_GRIND"),"wrong action "+mode);
+                    check(m.events("01",-1).stream().filter(e->"BAG_FULL".equals(e.get("code"))).count()==1,"repeated full event");
+                    snap.put("bagFree",24);m.tick();snap.put("bagFree",0);m.tick();check(m.events("01",-1).stream().filter(e->"BAG_FULL".equals(e.get("code"))).count()==2,"not rearmed");
+                }
+            }
+        });
         test("slot events: bounded ring, private rotated files, safe details, death and disconnect transitions",()->{
             Path root=Files.createTempDirectory("nso-events");var events=new SlotEvents(root);
             for(int i=0;i<205;i++)events.add("01",i,"LEVEL_UP",Map.of("level",i));

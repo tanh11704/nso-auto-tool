@@ -71,6 +71,8 @@ public final class DailyQuestController {
         if(!active())return;
         if(phase==Phase.STARTING||phase==Phase.QUESTING){finishQuests("STOPPED",now);lastCommandAt=0;}
     }
+    /** Safety stop: the caller removes the worker task, then this controller returns home with the explicit result. */
+    public void abort(String outcome,long now){if(phase==Phase.STARTING||phase==Phase.QUESTING)finishQuests(outcome,now);}
     /** The slot was stopped or failed for good: forget the run (the next start begins clean). */
     public void reset(){phase=Phase.IDLE;reason="";lastCommandAt=0;}
     /** The worker process was replaced (reconnect): its task stack is empty, so a quest phase is started again. */

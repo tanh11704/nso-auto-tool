@@ -157,6 +157,8 @@ public final class LegacyBridge {
         m.put("zone",get("cF","Y",byte.class,null));
         if(inGame){
             for(var e:Map.of("hp","cz","maxHp","cB","mp","cx","maxMp","cy","level","cw","yen","de").entrySet())m.put(e.getKey(),get("aM",e.getValue(),int.class,ch));
+            Object[] bag=(Object[])get("aM","b",cls("[LaT;"),ch);
+            if(bag!=null){m.put("bagSize",bag.length);m.put("bagFree",Arrays.stream(bag).filter(Objects::isNull).count());}
             m.put("exp",get("aM","ar",long.class,ch));
             m.put("effects",port.effects(ch));
             m.put("daily",port.dailyStatus());
