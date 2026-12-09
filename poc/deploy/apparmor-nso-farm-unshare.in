@@ -1,0 +1,10 @@
+# Ubuntu 24.04+ restricts unprivileged user namespaces (kernel.apparmor_restrict_unprivileged_userns=1).
+# This allows them for the farm's own unshare copy only, instead of lifting the restriction system-wide.
+abi <abi/4.0>,
+include <tunables/global>
+
+profile nso-farm-unshare @PREFIX@/bin/unshare flags=(unconfined) {
+  userns,
+
+  include if exists <local/nso-farm-unshare>
+}

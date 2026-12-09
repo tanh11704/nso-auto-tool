@@ -14,7 +14,7 @@ import nso.poc.launcher.NsoPoc;
 public final class SoakOffline {
     public static void main(String[] args)throws Exception {
         int minutes=Integer.parseInt(args[0]),count=Integer.parseInt(args[1]);Path state=Path.of(args[2]);
-        if(!state.toString().startsWith(nso.poc.common.Platform.runtimeRoot()+"/"))throw new IllegalArgumentException("STATE_MUST_BE_UNDER_/private/tmp/nso-poc");
+        if(!state.toString().startsWith(nso.poc.common.Platform.runtimeRoot()+"/"))throw new IllegalArgumentException("STATE_MUST_BE_UNDER_RUNTIME_ROOT "+nso.poc.common.Platform.runtimeRoot());
         if(minutes<1||minutes>24*60||count<1||count>4)throw new IllegalArgumentException("1-1440 minutes, 1-4 workers");
         List<NsoPoc.Runtime> runtimes=new ArrayList<>();var recorder=new SoakRecorder(state);
         long warmup=Math.min(5,Math.max(1,minutes/6))*60_000L,end=System.currentTimeMillis()+minutes*60_000L,started=System.currentTimeMillis();

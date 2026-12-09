@@ -91,6 +91,28 @@ public final class Platform {
     }
 
     static String unshareBinary() {
+        return unshareBinary(System.getenv("NSO_POC_UNSHARE"));
+    }
+
+    /**
+     * {@code NSO_POC_UNSHARE} names a dedicated copy (the deploy installs /opt/nso/bin/unshare and an AppArmor profile
+     * that allows user namespaces for that path only, Ubuntu 24.04+). It must be an absolute, root-owned regular file
+     * that group/others cannot write; anything else is refused (null: no deny layer, workers do not start).
+     */
+    public static String unshareBinary(String override) {
+        if (override != null && !override.isEmpty()) {
+            try {
+                Path p = Path.of(override);
+                if (!p.isAbsolute() || !java.nio.file.Files.isRegularFile(p, java.nio.file.LinkOption.NOFOLLOW_LINKS) || !java.nio.file.Files.isExecutable(p)) return null;
+                Object uid = java.nio.file.Files.getAttribute(p, "unix:uid", java.nio.file.LinkOption.NOFOLLOW_LINKS);
+                Set<java.nio.file.attribute.PosixFilePermission> perms = java.nio.file.Files.getPosixFilePermissions(p, java.nio.file.LinkOption.NOFOLLOW_LINKS);
+                if (!Integer.valueOf(0).equals(uid) || perms.contains(java.nio.file.attribute.PosixFilePermission.GROUP_WRITE)
+                    || perms.contains(java.nio.file.attribute.PosixFilePermission.OTHERS_WRITE)) return null;
+                return p.toString();
+            } catch (Exception e) {
+                return null;
+            }
+        }
         for (String c : new String[] {"/usr/bin/unshare", "/bin/unshare"}) if (new File(c).canExecute()) return c;
         return null;
     }

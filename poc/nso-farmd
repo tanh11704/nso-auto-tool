@@ -2,4 +2,6 @@
 set -eu
 here=$(CDPATH= cd "$(dirname "$0")" && pwd -P)
 if [ ! -f "$here/build/nso-poc.jar" ]; then "$here/build.sh" >&2; fi
-exec java -Dnso.poc.home="$here" -cp "$here/build/nso-poc.jar:$here/../NSO-CLI/lib/MICRO_NST.jar" nso.farm.FarmDaemon "$@"
+# NSO_FARM_JAVA_OPTS: extra JVM options for the daemon (e.g. -Xmx512m), split on spaces.
+# shellcheck disable=SC2086
+exec java ${NSO_FARM_JAVA_OPTS:-} -Dnso.poc.home="$here" -cp "$here/build/nso-poc.jar:$here/../NSO-CLI/lib/MICRO_NST.jar" nso.farm.FarmDaemon "$@"

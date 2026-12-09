@@ -92,6 +92,10 @@ public final class FarmTests {
             check(nso.poc.common.Platform.nonLoopbackInterfaces(List.of(hdr1,hdr2,"    lo: 0 0","  eth0: 1 2","dummy0: 0 0")).equals(List.of("eth0","dummy0")),"down or up, any non-lo counts");
             rejects(()->nso.poc.common.Platform.nonLoopbackInterfaces(List.of()),"PROC_NET_DEV_UNREADABLE");
             rejects(()->nso.poc.common.Platform.nonLoopbackInterfaces(List.of(hdr1,hdr2,"garbage")),"PROC_NET_DEV_UNREADABLE");
+            Path mine=Files.createTempFile("nso-unshare",".bin");Files.setPosixFilePermissions(mine,java.nio.file.attribute.PosixFilePermissions.fromString("rwxr-xr-x"));
+            check(nso.poc.common.Platform.unshareBinary("relative/unshare")==null&&nso.poc.common.Platform.unshareBinary("/nonexistent/unshare")==null,"NSO_POC_UNSHARE must be an existing absolute file");
+            check(nso.poc.common.Platform.unshareBinary(mine.toString())==null,"NSO_POC_UNSHARE not owned by root must be refused");
+            check(nso.poc.common.Platform.unshareBinary(null)==null||nso.poc.common.Platform.unshareBinary(null).endsWith("/unshare"),"default unshare lookup");
             check(nso.poc.common.Platform.networkDenyAvailable(),"this host must offer an OS network-deny layer for the real-worker suites");
             var prefix=nso.poc.common.Platform.networkDenyPrefix(Path.of("/x.sb"));
             check(prefix.get(0).endsWith("sandbox-exec")||prefix.get(0).endsWith("unshare"),"deny prefix "+prefix);

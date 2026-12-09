@@ -1,0 +1,50 @@
+# NSO farm daemon (dashboard + workers). Installed by poc/deploy/install.sh; @PREFIX@ is replaced there.
+# Options: /etc/nso-farm/nso-farmd.env. Runtime and state stay under /var/lib/nso-farm (persistent, 0700, user nso).
+[Unit]
+Description=NSO farm daemon (dashboard + workers)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=nso
+Group=nso
+EnvironmentFile=/etc/nso-farm/nso-farmd.env
+# Worker sockets, worker RMS (game caches, the client's own saved settings) and the daemon state survive restarts.
+Environment=NSO_POC_ROOT=/var/lib/nso-farm/runtime
+# Dedicated unshare copy; on Ubuntu 24.04+ an AppArmor profile allows user namespaces for this path only.
+Environment=NSO_POC_UNSHARE=@PREFIX@/bin/unshare
+StateDirectory=nso-farm
+StateDirectoryMode=0700
+ExecStart=@PREFIX@/poc/nso-farmd --mode ${NSO_FARM_MODE} --port ${NSO_FARM_PORT} --state /var/lib/nso-farm/state $NSO_FARM_ARGS
+# Secrets key (systemd 254+): /etc/credstore.encrypted/nso-farm.key, made by install.sh with systemd-creds.
+# Missing or older systemd: the farm keeps an owner-only key in /var/lib/nso-farm/state/secret.key.
+ImportCredential=nso-farm.key
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=20
+# Workers are children of the daemon: stopping the unit stops them all (control-group kill).
+KillMode=control-group
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+# Each worker runs in its own user+network namespace (unshare -r -n): both kinds must stay allowed.
+RestrictNamespaces=user net
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+# No MemoryDenyWriteExecute: the JVM JIT needs writable+executable memory.
+
+[Install]
+WantedBy=multi-user.target

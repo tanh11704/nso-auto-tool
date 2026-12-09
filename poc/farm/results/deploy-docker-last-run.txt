@@ -1,0 +1,40 @@
+image=apache/kafka:4.1.2 bundle=nso-farm-31fc354-dirty.tar.gz 2026-12-09T12:06:49Z
+PASS install.sh --no-systemd
+     Đã tạo user hệ thống nso
+     Đã cài vào /opt/nso
+     Đã tạo /etc/nso-farm/nso-farmd.env (mặc định offline)
+     Bỏ qua systemd (--no-systemd).
+PASS user nso created
+PASS unshare copy is root-owned 0755
+PASS state dirs 0700 owned by nso
+PASS env file installed (offline by default)
+PASS installed files writable by root only
+PASS check-host.sh with a 1-minute soak as nso
+     OK   user nso tồn tại
+     OK   Java 21
+          AppArmor không chặn user namespace (không cần profile)
+     OK   user nso tạo được network namespace riêng (chỉ có lo)
+     OK   doctor: jar đã ghim, lớp chặn mạng có sẵn, runtime root /var/lib/nso-farm/runtime
+          soak offline 1 phút, 1 worker: /var/lib/nso-farm/runtime/soak-20261209-120651 (worker thật, không đăng nhập, không mạng)
+     soak minutes=1 workers=1 calls=87 errors=0 warmupSeconds=60
+     INCONCLUSIVE slot 1: fewer than 2 samples after warm-up
+     VERDICT PASS (offline worker only; in-game/network soak is P6)
+     OK   soak offline đạt
+     TỔNG: đạt
+PASS daemon starts as nso with the unit environment
+PASS admin API
+PASS viewer API
+PASS tokens exist (64 hex)
+PASS no token in daemon log
+PASS daemon JVM runs as nso
+PASS daemon restarts
+PASS --keep-token keeps sessions across restart
+PASS linux secrets key is owner-only in state (no systemd-creds)
+PASS re-install (update)
+PASS update keeps the operator's env file
+PASS update keeps the previous install
+PASS world-writable unshare copy refused
+PASS tampered bundle refused
+TOTAL deploy pass=21 fail=0
+PASS active poc/build/nso-poc.jar unchanged
+overall status=0

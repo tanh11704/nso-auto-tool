@@ -407,3 +407,7 @@ Kiểm thử:
 - `poc/scripts/test-remote-caddy.sh`: chạy end-to-end daemon Linux sau Caddy (TLS nội bộ) với image có sẵn trên máy, `--network none`. Kết quả ở `poc/farm/results/remote-caddy-last-run.txt` (13/13 PASS, log không chứa token).
 
 Trạng thái: VERIFIED trên macOS và trong container Linux sau Caddy. Tailscale Serve chưa được thử, nên chưa rõ nó có giữ Host gốc hay không: UNKNOWN. Nếu Tailscale đổi Host thành `127.0.0.1:8787` thì vẫn được chấp nhận, vì Origin vẫn khớp `--public-origin`.
+
+## Treo trên VPS bằng systemd (P3, 09/12/2026)
+
+Hướng dẫn đầy đủ nằm ở [../deploy/README.md](../deploy/README.md): `bundle.sh` → `deploy.sh user@vps` → sửa `/etc/nso-farm/nso-farmd.env` → `systemctl restart nso-farmd`. Unit chạy bằng user `nso` và có hardening. Runtime và state nằm trong `/var/lib/nso-farm`, được giữ lại qua restart. Trên Ubuntu 24.04+, `NSO_POC_UNSHARE=/opt/nso/bin/unshare` cùng profile AppArmor riêng thay cho việc nới lỏng giới hạn user namespace của cả hệ thống. Nếu file này không thuộc root, hoặc nhóm/người khác ghi được, thì worker không chạy.

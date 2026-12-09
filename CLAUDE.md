@@ -43,6 +43,7 @@ node poc/farm/tests/UIAppTests.js   # (also UIViewerTests, UIAuthTests, UISettin
 poc/farm/soak-offline.sh 5 2  # real guarded workers offline (minutes, workers), isolated build, RSS/thread/FD verdict
 poc/scripts/test-linux-docker.sh   # all offline suites on Linux in a LOCAL docker image (--pull never, --network none), netns + fail-closed runs
 poc/scripts/test-remote-caddy.sh   # P2 e2e: Linux daemon behind Caddy TLS (local images, --network none): Host/Origin, viewer, SSE, no token in log
+poc/scripts/test-deploy-docker.sh  # P3: bundle -> install.sh --no-systemd -> check-host.sh (+soak as nso) -> daemon with the unit env, update, refusals
 python3 tooling/check_legacy_descriptors.py   # every legacy member reference vs javap of pinned game.jar (--self-test)
 python3 tooling/check_docs.py --matrix   # docs links / required paths
 ```
@@ -65,6 +66,7 @@ python3 tooling/check_docs.py --matrix   # docs links / required paths
   - Game data: `GameCatalog` parses the client's own RMS caches (`vjmap`, `vjitem`) into per-server map/item/mob/NPC names (`catalog/<server>.json`, `/api/catalog/<server>`); `BuffEffects` learns skill → effect-template bindings from targets' own `aM.A` effect lists; `FarmRates` and `SoakRecorder` (`metrics/slot-XX.jsonl`) give rates and soak evidence.
   - `resources/farm/servers.json` + `.sha256` is the pinned server catalog; edit both together.
 - **`poc/apple/*`** — separate iOS/macOS investigations (energy harness in Python/Swift, iOS lifecycle Xcode project, j2objc/Swift portability spike), each with its own README and scripts.
+- **`poc/deploy`** — Linux VPS deploy (P3): `bundle.sh` (dev machine, isolated build + pinned jars + SHA256SUMS), `deploy.sh USER@HOST`, `install.sh` (root: user `nso`, `/opt/nso`, unit `nso-farmd` enabled but never started, AppArmor profile for the dedicated `/opt/nso/bin/unshare`, systemd-creds key), `check-host.sh [--soak M W]`. Runtime root `/var/lib/nso-farm/runtime`, state `/var/lib/nso-farm/state`. Guide: `poc/deploy/README.md` (Vietnamese).
 - **`tooling/`** — offline Python checks (hash audit, docs links, class completeness).
 - **`docs/`** — research, architecture (most items still "Proposed"), ADRs, PoC reports. Start from `docs/README.md`; the farm plan is `docs/roadmap/auto-grind-buff-plan.md`, current farm behaviour and live-run status are in `poc/farm/README.md`. Evidence labels: VERIFIED / INFERRED / UNKNOWN — don't upgrade a claim without evidence.
 
