@@ -415,3 +415,5 @@ Hướng dẫn đầy đủ nằm ở [../deploy/README.md](../deploy/README.md)
 ## Vận hành 24/7 (Plan A)
 
 - A1 — VERIFIED offline: sau 5 phút liên tục trong game, xoá bộ đếm lỗi liên tiếp; tổng reconnect vẫn giữ cho dashboard. Lỗi liên tiếp giữ backoff 2–32 giây và budget cũ, LOGIN_REJECTED chờ ít nhất 30 giây, lỗi terminal vẫn dừng ngay.
+
+- A2 — Bảo trì chờ 5 phút mỗi lần, không trừ retry; quá 8 giờ báo `MAINTENANCE_TOO_LONG`. Tắt autoReconnect vẫn dừng ngay. Thẻ ô hiện giờ thử lại. VERIFIED offline; bảo trì thật UNKNOWN.

@@ -203,6 +203,18 @@ public final class FarmTests {
                 m.save("01",profile("01"));rejects(()->m.start("01"),"NETWORK_GATE_P5");check(first(m).get("state").equals("CONFIGURED"),"false state");
             }
         });
+        test("maintenance waits five minutes without spending retries, recovers or expires after eight hours",()->{
+            AtomicLong clock=new AtomicLong(0);AtomicBoolean maintenance=new AtomicBoolean(true);AtomicInteger spawns=new AtomicInteger();
+            try(var m=new SlotManager(Files.createTempDirectory("nso-maintenance"),id->{spawns.incrementAndGet();return new SnapshotWorker(()->maintenance.get()?Map.of("inGame",false,"fatalError","MAINTENANCE"):Map.of("inGame",true));},new Secrets.Memory(),true,clock::get)) {
+                m.save("01",profile("01"));m.start("01");m.tick();
+                check("WAITING_MAINTENANCE".equals(first(m).get("reason")),"maintenance branch");
+                clock.set(SlotManager.MAINTENANCE_RETRY_MS-1);m.tick();check(spawns.get()==1,"early retry");
+                clock.incrementAndGet();m.tick();check(spawns.get()==2&&((Number)first(m).get("retries")).intValue()==0,"retry spent budget");
+                clock.set(SlotManager.MAINTENANCE_MAX_MS+1);m.tick();check("MAINTENANCE_TOO_LONG".equals(first(m).get("error"))&&"ERROR".equals(first(m).get("state")),"expiry");
+                m.start("01");m.tick();maintenance.set(false);clock.addAndGet(SlotManager.MAINTENANCE_RETRY_MS);m.tick();check("RUNNING".equals(first(m).get("state")),"did not recover");
+                m.stop("01");var p=profile("01");Data.section(p,"support").put("autoReconnect",false);m.save("01",p);maintenance.set(true);m.start("01");m.tick();check("ERROR".equals(first(m).get("state")),"autoReconnect false");
+            }
+        });
         test("stable sessions reset consecutive retries but retain cumulative reconnects",()->{
             AtomicLong clock=new AtomicLong(1000);AtomicBoolean online=new AtomicBoolean(true);
             try(var m=new SlotManager(Files.createTempDirectory("nso-stable"),id->new SnapshotWorker(()->Map.of("inGame",online.get())),new Secrets.Memory(),true,clock::get)) {

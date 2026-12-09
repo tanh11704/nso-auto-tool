@@ -15,7 +15,8 @@ public final class SlotManager implements AutoCloseable {
     private final StartPolicy startPolicy;
     static final long LOGIN_REJECTED_RETRY_MS=30_000;
     static final long STABLE_SESSION_MS=5*60_000L;
-    private static final Set<String> TERMINAL=Set.of("BAD_PASSWORD","ACCOUNT_LOCKED","MAINTENANCE","PROXY_DOWN","PROXY_AUTH_FAILED","PROXY_CREDENTIALS_REQUIRED","PROXY_DNS_FAILED","PROXY_NOT_FOUND","ARTIFACT_PIN_MISMATCH","NETWORK_GATE_P5","CHARACTER_SELECTION_REQUIRED","CHARACTER_NOT_FOUND","NO_CHARACTER","MANUAL_VERIFICATION_REQUIRED","FAN_CLASS_REQUIRED","SKILL_NOT_LEARNED","RECONFIGURE_REQUIRED","CREDENTIALS_REQUIRED","PINNED_SERVER_CHANGED","LEGACY_FETCH_GUARD_REQUIRED","UNSUPPORTED_SETTING","UNSUPPORTED_COMBAT_SETTING","UNSUPPORTED_FOOD_SETTING","UNSUPPORTED_FOOD_LEVEL","FOOD_LEVEL_NOT_BUYABLE","SUPPORT_SKILL_GRINDER_ONLY","HUD_PATCH_FAILED","INVALID_SCREEN_SIZE","UNSUPPORTED_LOOT_FILTER","UNSUPPORTED_FAR_BUFF","UNSUPPORTED_MOB_FILTER","UNSUPPORTED_POINTS_SETTING","LEGACY_RECOVERY_CANNOT_BE_DISABLED","P5_WINDOW_EXPIRED","P5_PROFILE_CHANGED","P5_SINGLE_SLOT_ONLY","P5_DIRECT_ONLY","SECONDARY_ACCOUNT_CONFIRMATION_REQUIRED","SERVER_OWNERSHIP_UNVERIFIED");
+    static final long MAINTENANCE_RETRY_MS=5*60_000L,MAINTENANCE_MAX_MS=8*60*60_000L;
+    private static final Set<String> TERMINAL=Set.of("BAD_PASSWORD","ACCOUNT_LOCKED","PROXY_DOWN","PROXY_AUTH_FAILED","PROXY_CREDENTIALS_REQUIRED","PROXY_DNS_FAILED","PROXY_NOT_FOUND","ARTIFACT_PIN_MISMATCH","NETWORK_GATE_P5","CHARACTER_SELECTION_REQUIRED","CHARACTER_NOT_FOUND","NO_CHARACTER","MANUAL_VERIFICATION_REQUIRED","FAN_CLASS_REQUIRED","SKILL_NOT_LEARNED","RECONFIGURE_REQUIRED","CREDENTIALS_REQUIRED","PINNED_SERVER_CHANGED","LEGACY_FETCH_GUARD_REQUIRED","UNSUPPORTED_SETTING","UNSUPPORTED_COMBAT_SETTING","UNSUPPORTED_FOOD_SETTING","UNSUPPORTED_FOOD_LEVEL","FOOD_LEVEL_NOT_BUYABLE","SUPPORT_SKILL_GRINDER_ONLY","HUD_PATCH_FAILED","INVALID_SCREEN_SIZE","UNSUPPORTED_LOOT_FILTER","UNSUPPORTED_FAR_BUFF","UNSUPPORTED_MOB_FILTER","UNSUPPORTED_POINTS_SETTING","LEGACY_RECOVERY_CANNOT_BE_DISABLED","P5_WINDOW_EXPIRED","P5_PROFILE_CHANGED","P5_SINGLE_SLOT_ONLY","P5_DIRECT_ONLY","SECONDARY_ACCOUNT_CONFIRMATION_REQUIRED","SERVER_OWNERSHIP_UNVERIFIED");
     public static final class Slot {
         final String id;
         Map<String,Object> profile,snapshot=Map.of();
@@ -25,6 +26,7 @@ public final class SlotManager implements AutoCloseable {
         long loginDeadline,observedAt;
         Map<String,Object> homeAnchor=Map.of();
         int retries;
+        long maintenanceSince=-1;
         long nextRetry,started,catalogRetryAt,connectedSince;
         boolean catalogDone,wasRunning;
         int reconnects;
@@ -192,7 +194,7 @@ public final class SlotManager implements AutoCloseable {
         if(!leader.isEmpty())start(leader,seen);
         s.desired=true;
         s.appControl=false;
-        s.retries=0;s.loginMessage="";
+        s.retries=0;s.loginMessage="";s.maintenanceSince=-1;
         s.nextRetry=0;
         s.error="";
         s.reason="";
@@ -295,7 +297,7 @@ public final class SlotManager implements AutoCloseable {
         s.observedAt=clock.getAsLong();
         if(s.snapshot.get("homeAnchor") instanceof Map<?,?> anchor&&!anchor.isEmpty())s.homeAnchor=Data.copy(Data.map(anchor));
         learnBuffEffects(s);
-        if(s.snapshot.get("fatalError") instanceof String fatal&&TERMINAL.contains(fatal)){
+        if(s.snapshot.get("fatalError") instanceof String fatal&&(TERMINAL.contains(fatal)||"MAINTENANCE".equals(fatal))){
             fail(s,fatal);
             return;
         }
@@ -316,6 +318,7 @@ public final class SlotManager implements AutoCloseable {
             throw new IllegalStateException("HUD_PATCH_FAILED");
         if(!s.loginFinished)s.connectedSince=clock.getAsLong();
         s.loginFinished=true;s.loginMessage="";
+        s.maintenanceSince=-1;
         s.state=State.IN_GAME;
         if(s.retries>0&&clock.getAsLong()-s.connectedSince>=STABLE_SESSION_MS)s.retries=0;
         s.error="";
@@ -526,7 +529,15 @@ public final class SlotManager implements AutoCloseable {
         s.connectedSince=0;
         s.rates.add(clock.getAsLong(),Map.of());
         s.error=error;
-        if(TERMINAL.contains(error)||!Data.bool(Data.section(s.profile,"support"),"autoReconnect")||s.retries>=5){
+        if("MAINTENANCE".equals(error)&&Data.bool(Data.section(s.profile,"support"),"autoReconnect")) {
+            long now=clock.getAsLong();
+            if(s.maintenanceSince<0)s.maintenanceSince=now;
+            if(now-s.maintenanceSince<=MAINTENANCE_MAX_MS) {
+                s.reason="WAITING_MAINTENANCE";s.state=State.RECONNECTING;s.nextRetry=now+MAINTENANCE_RETRY_MS;s.reconnects++;return;
+            }
+            error="MAINTENANCE_TOO_LONG";s.error=error;
+        }
+        if("MAINTENANCE_TOO_LONG".equals(error)||TERMINAL.contains(error)||!Data.bool(Data.section(s.profile,"support"),"autoReconnect")||s.retries>=5){
             s.appControl=false;
             s.daily.reset();s.taThu.reset();
             s.desired=false;
@@ -560,6 +571,7 @@ public final class SlotManager implements AutoCloseable {
             row.put("reason",s.reason);
             row.put("error",s.error);if(!s.loginMessage.isEmpty())row.put("loginMessage",s.loginMessage);
             row.put("retries",s.retries);
+            row.put("nextRetry",s.state==State.RECONNECTING?s.nextRetry:0);
             row.put("uptimeSeconds",s.desired?(clock.getAsLong()-s.started)/1000:0);
             row.put("connectedSeconds",s.desired&&s.connectedSince>0?(clock.getAsLong()-s.connectedSince)/1000:0);
             row.put("reconnects",s.reconnects);
@@ -630,7 +642,8 @@ public final class SlotManager implements AutoCloseable {
             row.put("slot",s.id);row.put("state",s.state.name());row.put("role",s.profile.get("role"));
             row.put("server",Data.section(s.profile,"account").get("server"));row.put("pid",s.worker==null?-1L:s.worker.pid());
             row.put("uptimeSeconds",(now-s.started)/1000);row.put("connectedSeconds",s.connectedSince>0?(now-s.connectedSince)/1000:0);
-            row.put("reconnects",s.reconnects);row.put("retries",s.retries);row.put("error",s.error);
+            row.put("reconnects",s.reconnects);row.put("retries",s.retries);
+            row.put("nextRetry",s.state==State.RECONNECTING?s.nextRetry:0);row.put("error",s.error);
             for(String k:List.of("inGame","level","exp","yen","map","zone","hp","mp","effects","buffTiming","buffCastsSent"))if(s.snapshot.containsKey(k))row.put(k,s.snapshot.get(k));
             row.put("rates",s.rates.summary(now));
             out.add(row);
