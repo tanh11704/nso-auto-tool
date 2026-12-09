@@ -350,3 +350,27 @@ Cách nối vào hệ thống:
 - Ẩn thông tin phụ: `LegacyGuardAgent` thay thân `bP.x(LaL;)V` (cột chữ bên trái: biểu tượng hiệu ứng, trạng thái auto, Quái/TA/TL, gợi ý nhiệm vụ, thông báo) bằng `return`, chỉ trong bộ nhớ, ghim theo tên + descriptor + non-static; không khớp thì worker dừng (exit 78). Snapshot báo `hudHidden`; ô bật tuỳ chọn mà game không có bản vá thì dừng với `HUD_PATCH_FAILED`.
 - Frame lớn: chỉ lệnh `frame` được nhận phản hồi tới 8 MiB (các lệnh khác vẫn giới hạn JSON 64 KiB).
 - **Đã kiểm:** `PacketMappingTests` vá `bP` thật và JVM xác minh được class; offline (sandbox chặn mạng) worker có agent chạy 800×480 và báo `hudHidden=true`. **Live 08/12/2026:** ô 01 chạy 800×480 + ẩn thông tin phụ, vào game, làm xong NV hằng ngày, về Núi Ontake khu 0 và đánh quái; frame 800×480 khoảng 90 KB.
+
+## Chạy trên Linux (P1: nền tảng, 09/12/2026)
+
+Mở lại phạm vi Linux để treo farm trên VPS. P1 chỉ lo phần lõi chạy được và an toàn. Truy cập UI từ xa là P2, systemd và deploy là P3.
+
+- **Cách ly mạng worker:** macOS dùng `sandbox-exec`. Linux chạy mỗi worker trong một network namespace mới (`unshare -r -n`), trong đó chỉ có `lo` và `lo` đang tắt. Socket điều khiển và relay là UDS dạng đường dẫn nên vẫn dùng được. Lệnh exec tại chỗ nên PID của worker giữ nguyên. Nếu host không cho dùng user namespace (sysctl, AppArmor trên Ubuntu 24.04+, seccomp của Docker) thì worker **không chạy** (`LINUX_NETNS_UNAVAILABLE` / `OS_NETWORK_DENY_REQUIRED`), không bao giờ chạy mà không có lớp chặn mạng.
+- **Lớp thứ hai trong worker:** trên Linux, `WorkerMain` tự kiểm tra lúc khởi động. Nếu còn interface nào khác loopback đang bật thì thoát (exit 4).
+- **Thư mục runtime:** macOS cố định là `/private/tmp/nso-poc`. Linux mặc định là `/tmp/nso-poc`, đổi được bằng `NSO_POC_ROOT` (đường dẫn tuyệt đối, đã chuẩn hoá, tối đa 48 ký tự vì giới hạn độ dài UDS).
+- **State của farm:** Linux mặc định là `$XDG_STATE_HOME/nso-farm`, nếu không có thì `~/.local/state/nso-farm` (macOS giữ `~/Library/Application Support/NSO/farm`).
+- **Mật khẩu:** Linux không có Keychain. Mật khẩu được lưu thành file `<state>/secrets/<ref>.sec` (quyền 0600), mã hoá AES-256-GCM, gắn với tên ref. Khoá 32 byte lấy từ credential systemd `$CREDENTIALS_DIRECTORY/nso-farm.key` nếu có, nếu không thì dùng `<state>/secret.key`, được tạo với quyền 0600 ở lần dùng đầu. Khoá hoặc thư mục mà nhóm/người khác đọc được sẽ bị từ chối. Lưu ý: khoá nằm cạnh dữ liệu thì chỉ ngang mức file 0600. Muốn chặt hơn thì dùng credential systemd (P3).
+- **Script test:** `poc/scripts/platform.sh` cung cấp `deny_network` (sandbox-exec hoặc `unshare -rn`), `NSO_POC_ROOT` và `sha256_of`. Các suite `test-packets/follow/visit/app-mapping/soak-offline` dùng chung file này.
+
+- **Kiểm thử Linux trên Mac:** `poc/scripts/test-linux-docker.sh` dùng image Docker **có sẵn trên máy** (`--pull never`, mặc định `apache/kafka:4.1.2` = Alpine + JRE 21 + `unshare` của busybox). Code được build vào `$NSO_POC_ROOT/build-linux-*`, jar đang dùng không bị đụng tới. Mỗi lần chạy có hai lượt, đều `--network none`, chạy bằng user thường:
+  1. Có `seccomp=unconfined` (để `unshare -rn` hoạt động): chạy mọi suite offline, worker thật nằm trong netns riêng, và kiểm tra worker tự thoát khi netns có interface `d0`.
+  2. Seccomp mặc định của Docker (user namespace bị chặn): farm phải từ chối chạy worker thật.
+
+  Kết quả ghi vào `poc/farm/results/linux-docker-last-run.txt`.
+- **Khác biệt đã gặp trên Linux:** trong netns mới, `NetworkInterface.getNetworkInterfaces()` của JDK ném lỗi vì không có interface nào có địa chỉ. Vì vậy lớp tự kiểm tra đọc `/proc/self/net/dev`. Ngoài ra, khi relay đóng một UDS còn dữ liệu chưa đọc, Linux trả `ECONNRESET` thay vì EOF; test chấp nhận cả hai. Số đo soak trên Linux lấy từ `/proc/<pid>/status` và `/proc/<pid>/fd`.
+
+Trạng thái (09/12/2026):
+- macOS: VERIFIED, mọi suite đều PASS.
+- Linux: VERIFIED **trong container** (OrbStack arm64, Alpine, busybox `unshare`). PocTests 34, Mapping 10, Follow 14, Visit 19, Farm 43, P5Network 23, Packet 30, cùng NativeControl, NativeApp và Bridge đều PASS. Cả hai kiểm tra fail closed đều PASS.
+- PacketMappingTests từng FAIL một lần (`station failed to cast selected burst: DISABLED`), sau đó PASS 5/5 lần chạy lại. Nghi là test phụ thuộc thời gian; test này không bị sửa trong P1.
+- Chưa chạy trên VPS thật: Ubuntu 24.04+ chặn user namespace không đặc quyền qua AppArmor, nên khả năng phải thêm profile AppArmor hoặc đặt sysctl. UNKNOWN cho tới khi thử trên VPS.

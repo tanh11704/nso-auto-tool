@@ -1,0 +1,29 @@
+image=apache/kafka:4.1.2 2026-12-09T11:29:27Z
+--- run 1: netns available (seccomp=unconfined, --network none)
+host: Linux 7.2.12-orbstack-00394-gbecdd6130068 aarch64 user=appuser root=/tmp/nso-poc interfaces=lo 
+== PocTests exit=0
+TOTAL pass=34 fail=0
+== MappingTests exit=0
+TOTAL pass=10 fail=0
+== FollowTests exit=0
+TOTAL pass=14 fail=0
+== VisitTests exit=0
+TOTAL pass=19 fail=0
+== NativeControlTests exit=0
+== FarmTests exit=0
+TOTAL pass=43 fail=0
+== P5NetworkTests exit=0
+TOTAL child pass=7 fail=0
+TOTAL proxy-child pass=2 fail=0
+TOTAL parent pass=14 fail=0
+== PacketMappingTests exit=0
+TOTAL pass=30 fail=0
+== NativeAppTests exit=0
+== BridgeTests exit=0
+PASS worker refuses a netns with interface d0 (exit 4)
+--- run 2: user namespaces blocked (default seccomp, --network none)
+PASS deny_network refuses (exit 3) without user namespaces
+== LinuxFailClosedProbe exit=0
+PASS farm refuses real workers without a network namespace
+PASS active poc/build/nso-poc.jar unchanged; isolated build: /private/tmp/nso-poc/build-linux-da3lRG
+overall status=0

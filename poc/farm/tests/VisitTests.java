@@ -188,7 +188,7 @@ public final class VisitTests {
         ok("effect duration recognizes explicit server option labels and seconds, without guessing cooldown or unsupported units");
     }
     static void assignmentIntegration()throws Exception {
-        Path root=Files.createTempDirectory("nso-multi");Path work=Files.createTempDirectory(Path.of("/private/tmp/nso-poc"),"multi-");
+        Path root=Files.createTempDirectory("nso-multi");Path work=Files.createTempDirectory(nso.poc.common.Platform.runtimeRoot(),"multi-");
         var clock=new AtomicLong(1000);Map<String,ProcessWorker> workers=new HashMap<>();
         try(var m=new SlotManager(root,id->{var w=new ProcessWorker(work.resolve(id),true);workers.put(id,w);return w;},new Secrets.Memory(),true,clock::get)) {
             m.save("03",profile("03","third",false));m.save("04",profile("04","fourth",false));
@@ -217,7 +217,7 @@ public final class VisitTests {
         ok("four offline JVMs exchange per-target positions, split ownership, reassign after stop and wait on changed routes; checked slots cannot be deleted");
     }
     static void integration()throws Exception {
-        Path root=Files.createTempDirectory("nso-coordination");Path work=Files.createTempDirectory(Path.of("/private/tmp/nso-poc"),"coord-");
+        Path root=Files.createTempDirectory("nso-coordination");Path work=Files.createTempDirectory(nso.poc.common.Platform.runtimeRoot(),"coord-");
         var clock=new AtomicLong(1000);Map<String,ProcessWorker> workers=new HashMap<>();
         try(var m=new SlotManager(root,id->{var w=new ProcessWorker(work.resolve(id),true);workers.put(id,w);return w;},new Secrets.Memory(),true,clock::get)) {
             m.save("02",profile("02","fighter",false));m.save("01",profile("01","fan",true));m.start("02");m.start("01");m.tick();clock.addAndGet(1000);m.tick();

@@ -18,6 +18,7 @@ import java.util.Optional;
 import java.util.jar.JarFile;
 import nso.poc.common.ControlClient;
 import nso.poc.common.Json;
+import nso.poc.common.Platform;
 import nso.poc.rms.RmsStoreInspector;
 
 /**
@@ -83,12 +84,12 @@ public final class NsoPoc {
     // ------------------------------------------------------------------ configuration
 
     public static final class Config {
-        public Path state = Paths.get("/private/tmp/nso-poc/default");
+        public Path state = Platform.runtimeRoot().resolve("default");
         public Path game;
         public Path micro;
         public Path pocJar;
         public String rms = "file";
-        public boolean sandbox = new File("/usr/bin/sandbox-exec").exists();
+        public boolean sandbox = Platform.networkDenyAvailable();
         public Path sandboxProfile;
         public long startupTimeoutMs = 30000;
         public long graceMs = 2000;
@@ -217,26 +218,23 @@ public final class NsoPoc {
         public Map<String, Object> doctor() throws Exception {
             Map<String, Object> m = probe();
             @SuppressWarnings("unchecked") List<String> problems = (List<String>) m.get("problems");
+            m.put("platform", Platform.os().name());
+            m.put("runtime_root", Platform.runtimeRoot().toString());
             m.put("sandbox_exec", new File("/usr/bin/sandbox-exec").exists());
+            m.put("network_deny_available", Platform.networkDenyAvailable());
             m.put("sandbox_enabled", c.sandbox);
-            boolean linux = System.getProperty("os.name").toLowerCase().contains("linux");
-            if (linux) {
-                // Inside `docker --network none` only 'lo' exists.
-                List<String> ifaces = new ArrayList<>();
-                for (java.net.NetworkInterface ni : java.util.Collections.list(java.net.NetworkInterface.getNetworkInterfaces())) {
-                    if (ni.isUp()) ifaces.add(ni.getName());
-                }
-                m.put("up_interfaces", ifaces);
-                boolean onlyLo = ifaces.stream().allMatch(n -> n.equals("lo"));
-                m.put("os_network_isolated", onlyLo);
-                if (!onlyLo) problems.add("Linux host has non-loopback interfaces; run inside `docker run --network none`");
+            if (Platform.os() == Platform.Os.LINUX) {
+                List<String> up = Platform.nonLoopbackInterfaces();
+                m.put("host_interfaces", up);
+                // Without the netns layer, only a host that is itself isolated (e.g. `docker --network none`) is acceptable.
+                if (!c.sandbox && !up.isEmpty()) problems.add("no network namespace (unshare -rn unavailable or --no-sandbox) and host has interfaces " + up);
             } else if (!c.sandbox) {
                 problems.add("no OS network deny layer (sandbox disabled)");
             }
             m.put("socket_path_length", c.socket().toString().length());
             if (c.socket().toString().length() > 100) problems.add("UDS path too long (>100)");
-            if (c.sandbox && !c.state.toString().startsWith("/private/tmp/nso-poc/") && !c.state.toString().startsWith("/tmp/nso-poc/")) {
-                problems.add("sandbox profile only allows UDS under /private/tmp/nso-poc/");
+            if (c.sandbox && !Platform.underRuntimeRoot(c.state)) {
+                problems.add("state must be under " + Platform.runtimeRoot() + "/ (sandbox profile / UDS length)");
             }
             Optional<ProcessHandle> live = livePid();
             m.put("worker_running", live.isPresent());
@@ -248,11 +246,7 @@ public final class NsoPoc {
 
         public List<String> command() {
             List<String> cmd = new ArrayList<>();
-            if (c.sandbox) {
-                cmd.add("/usr/bin/sandbox-exec");
-                cmd.add("-f");
-                cmd.add(c.sandboxProfile.toString());
-            }
+            if (c.sandbox) cmd.addAll(Platform.networkDenyPrefix(c.sandboxProfile));
             cmd.add(c.java);
             cmd.add("-Djava.awt.headless=true");
             if (c.farmGuard) cmd.add("-javaagent:" + c.pocJar + "=" + c.game);

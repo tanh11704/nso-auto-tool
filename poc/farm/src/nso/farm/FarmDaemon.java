@@ -26,7 +26,7 @@ public final class FarmDaemon implements AutoCloseable {
     private final FileLock lock;
     private volatile boolean closed;
     public FarmDaemon(Path root,int port,boolean fake)throws Exception {
-        this(root,port,fake,new Secrets.Keychain());
+        this(root,port,fake,Secrets.forPlatform(root));
     }
     FarmDaemon(Path root,int port,boolean fake,Secrets secrets)throws Exception {
         this(root,port,fake,secrets,null);
@@ -87,7 +87,7 @@ public final class FarmDaemon implements AutoCloseable {
         Data.save(root.resolve("token"),token+"\n");
         // Short, private UDS paths, with a distinct namespace per persistent state directory.
         String namespace=HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(root.toAbsolutePath().toString().getBytes(StandardCharsets.UTF_8))).substring(0,10);
-        Path work=Path.of("/private/tmp/nso-poc/farm-"+namespace);
+        Path work=nso.poc.common.Platform.runtimeRoot().resolve("farm-"+namespace);
         Data.privateDir(work);
         Path livePolicies=root.resolve("live-policy");
         SlotManager.StartPolicy liveCheck=liveStartPolicy(livePolicies,secrets,resolver);
@@ -123,7 +123,7 @@ public final class FarmDaemon implements AutoCloseable {
         return http.getAddress().getPort();
     }
     public static void main(String[] args)throws Exception {
-        Path root=Path.of(System.getProperty("user.home"),"Library/Application Support/NSO/farm");
+        Path root=nso.poc.common.Platform.defaultFarmState();
         int port=8787;
         String mode="offline",prepareP5=null,approveP5=null,catalogServer=null;Path policyFile=null,catalogSuite=null;boolean openBrowser=false;
         for(int i=0;i<args.length;i++){
@@ -160,7 +160,7 @@ public final class FarmDaemon implements AutoCloseable {
             return;
         }
         if(approveP5!=null) {
-            try(var manager=new SlotManager(root,id->{throw new IllegalStateException("P5_REVIEW_CANNOT_START_WORKER");},new Secrets.Keychain(),false,System::currentTimeMillis)) {
+            try(var manager=new SlotManager(root,id->{throw new IllegalStateException("P5_REVIEW_CANNOT_START_WORKER");},Secrets.forPlatform(root),false,System::currentTimeMillis)) {
                 Map<String,Object> review=manager.prepareP5(approveP5);
                 List<?> blocking=(List<?>)review.get("blocking");
                 if(blocking.stream().anyMatch(b->!b.equals("P5_NETWORK_APPROVAL_REQUIRED")))throw new IllegalStateException("P5_PREFLIGHT_BLOCKED");
@@ -170,14 +170,14 @@ public final class FarmDaemon implements AutoCloseable {
             return;
         }
         if(prepareP5!=null) {
-            try(var manager=new SlotManager(root,id->{throw new IllegalStateException("P5_REVIEW_CANNOT_START_WORKER");},new Secrets.Keychain(),false,System::currentTimeMillis)) {
+            try(var manager=new SlotManager(root,id->{throw new IllegalStateException("P5_REVIEW_CANNOT_START_WORKER");},Secrets.forPlatform(root),false,System::currentTimeMillis)) {
                 System.out.println(Json.write(manager.prepareP5(prepareP5)));
             }
             return;
         }
         if(mode.equals("p5")&&policyFile==null)throw new IllegalArgumentException("P5_POLICY_REQUIRED");
         if(!mode.equals("p5")&&policyFile!=null)throw new IllegalArgumentException("POLICY_REQUIRES_P5_MODE");
-        FarmDaemon daemon=new FarmDaemon(root,port,mode.equals("fake"),new Secrets.Keychain(),policyFile,mode.equals("live"),LIVE_DNS);
+        FarmDaemon daemon=new FarmDaemon(root,port,mode.equals("fake"),Secrets.forPlatform(root),policyFile,mode.equals("live"),LIVE_DNS);
         Runtime.getRuntime().addShutdownHook(new Thread(()->{
             try{
                 daemon.close();

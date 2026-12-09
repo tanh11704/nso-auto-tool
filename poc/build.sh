@@ -6,7 +6,7 @@ lib="$here/../NSO-CLI/lib"
 out="${NSO_POC_BUILD_OUT:-$here/build}"
 if [ "$out" != "$here/build" ]; then
   case "$out" in
-    /private/tmp/nso-poc/build-*|"$here"/build-*) ;;
+    /private/tmp/nso-poc/build-*|/tmp/nso-poc/build-*|"${NSO_POC_ROOT:-/private/tmp/nso-poc}"/build-*|"$here"/build-*) ;;
     *) echo "Build override must use a dedicated nso-poc/build-* directory" >&2; exit 2 ;;
   esac
 fi

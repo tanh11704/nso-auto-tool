@@ -55,6 +55,66 @@ public final class FarmTests {
         return Data.map(m.statuses().get(0));
     }
     public static void main(String[] args)throws Exception {
+        test("platform: runtime root is fixed on macOS, configurable but validated on Linux, refused elsewhere",()->{
+            var P=nso.poc.common.Platform.class;
+            check(nso.poc.common.Platform.os("Mac OS X")==nso.poc.common.Platform.Os.MACOS&&nso.poc.common.Platform.os("Linux")==nso.poc.common.Platform.Os.LINUX
+                &&nso.poc.common.Platform.os("Windows 11")==nso.poc.common.Platform.Os.OTHER,"os detection");
+            var mac=nso.poc.common.Platform.Os.MACOS;var linux=nso.poc.common.Platform.Os.LINUX;
+            check(nso.poc.common.Platform.runtimeRoot(mac,null).equals(Path.of("/private/tmp/nso-poc")),"mac default");
+            check(nso.poc.common.Platform.runtimeRoot(mac,"/private/tmp/nso-poc/").equals(Path.of("/private/tmp/nso-poc")),"mac same root accepted");
+            rejects(()->nso.poc.common.Platform.runtimeRoot(mac,"/var/lib/nso"),"NSO_POC_ROOT_UNSUPPORTED_ON_MACOS");
+            check(nso.poc.common.Platform.runtimeRoot(linux,null).equals(Path.of("/tmp/nso-poc")),"linux default");
+            check(nso.poc.common.Platform.runtimeRoot(linux,"/run/nso-farm").equals(Path.of("/run/nso-farm")),"linux override");
+            for(String bad:List.of("relative/dir","/","/tmp","/tmp/../etc/nso","/tmp/nso/./x"))rejects(()->nso.poc.common.Platform.runtimeRoot(linux,bad),"INVALID_NSO_POC_ROOT");
+            rejects(()->nso.poc.common.Platform.runtimeRoot(linux,"/tmp/"+"x".repeat(60)),"NSO_POC_ROOT_TOO_LONG");
+            rejects(()->nso.poc.common.Platform.runtimeRoot(nso.poc.common.Platform.Os.OTHER,null),"UNSUPPORTED_PLATFORM");
+            check(P!=null&&nso.poc.common.Platform.underRuntimeRoot(nso.poc.common.Platform.runtimeRoot().resolve("x/control.sock"))
+                &&!nso.poc.common.Platform.underRuntimeRoot(nso.poc.common.Platform.runtimeRoot())&&!nso.poc.common.Platform.underRuntimeRoot(Path.of("/etc/x.sock")),"under root");
+            String hdr1="Inter-|   Receive                                                |  Transmit",hdr2=" face |bytes    packets errs drop fifo frame compressed multicast|bytes";
+            check(nso.poc.common.Platform.nonLoopbackInterfaces(List.of(hdr1,hdr2,"    lo:       0       0    0    0")).isEmpty(),"fresh netns: only lo");
+            check(nso.poc.common.Platform.nonLoopbackInterfaces(List.of(hdr1,hdr2,"    lo: 0 0","  eth0: 1 2","dummy0: 0 0")).equals(List.of("eth0","dummy0")),"down or up, any non-lo counts");
+            rejects(()->nso.poc.common.Platform.nonLoopbackInterfaces(List.of()),"PROC_NET_DEV_UNREADABLE");
+            rejects(()->nso.poc.common.Platform.nonLoopbackInterfaces(List.of(hdr1,hdr2,"garbage")),"PROC_NET_DEV_UNREADABLE");
+            check(nso.poc.common.Platform.networkDenyAvailable(),"this host must offer an OS network-deny layer for the real-worker suites");
+            var prefix=nso.poc.common.Platform.networkDenyPrefix(Path.of("/x.sb"));
+            check(prefix.get(0).endsWith("sandbox-exec")||prefix.get(0).endsWith("unshare"),"deny prefix "+prefix);
+        });
+        test("file secret store: AES-GCM round trip, owner-only files, tamper and swap detection, ref validation",()->{
+            Path root=Files.createTempDirectory("nso-filestore");
+            var store=new Secrets.FileStore(root.resolve("secrets"),root.resolve("secret.key"),true);
+            check(!store.has("slot-01"),"empty store");
+            char[] value="mật-khẩu \"x\"\n".toCharArray();store.put("slot-01",value);
+            check(new String(value).chars().allMatch(c->c==0),"input cleared");
+            check(new String(store.read("slot-01")).equals("mật-khẩu \"x\"\n"),"round trip");
+            var perms=java.nio.file.attribute.PosixFilePermissions.toString(Files.getPosixFilePermissions(root.resolve("secrets/slot-01.sec")));
+            check(perms.equals("rw-------"),"file perms "+perms);
+            check(java.nio.file.attribute.PosixFilePermissions.toString(Files.getPosixFilePermissions(root.resolve("secret.key"))).equals("rw-------"),"key perms");
+            check(java.nio.file.attribute.PosixFilePermissions.toString(Files.getPosixFilePermissions(root.resolve("secrets"))).equals("rwx------"),"dir perms");
+            check(!new String(Files.readAllBytes(root.resolve("secrets/slot-01.sec")),java.nio.charset.StandardCharsets.ISO_8859_1).contains("khẩu")
+                &&!Files.readString(root.resolve("secrets/slot-01.sec"),java.nio.charset.StandardCharsets.ISO_8859_1).contains("x\"\n"),"no plaintext on disk");
+            store.put("proxy-p1","other".toCharArray());
+            // A file moved to another ref fails authentication (AAD binds the ref).
+            Files.copy(root.resolve("secrets/proxy-p1.sec"),root.resolve("secrets/slot-02.sec"));
+            try{store.read("slot-02");throw new AssertionError("swapped secret accepted");}catch(java.io.IOException e){check(e.getMessage().equals("SECRET_FILE_INVALID"),e.getMessage());}
+            byte[] bytes=Files.readAllBytes(root.resolve("secrets/slot-01.sec"));bytes[bytes.length-1]^=1;Files.write(root.resolve("secrets/slot-01.sec"),bytes);
+            try{store.read("slot-01");throw new AssertionError("tampered secret accepted");}catch(java.io.IOException e){check(e.getMessage().equals("SECRET_FILE_INVALID"),e.getMessage());}
+            // A new store instance (daemon restart) reads with the persisted key.
+            check(new String(new Secrets.FileStore(root.resolve("secrets"),root.resolve("secret.key"),true).read("proxy-p1")).equals("other"),"key persisted");
+            store.delete("proxy-p1");check(!store.has("proxy-p1"),"deleted");
+            try{store.read("proxy-p1");throw new AssertionError("deleted read");}catch(java.io.IOException e){check(e.getMessage().equals("CREDENTIALS_REQUIRED"),e.getMessage());}
+            for(String bad:List.of("../slot-01","slot-1","proxy-a/b","slot-01.sec"))rejects(()->store.has(bad),"INVALID_SECRET_REF");
+            rejects(()->store.put("slot-03",new char[0]),"INVALID_SECRET_LENGTH");
+            Files.setPosixFilePermissions(root.resolve("secret.key"),java.nio.file.attribute.PosixFilePermissions.fromString("rw-r--r--"));
+            try{store.put("slot-03","x".toCharArray());throw new AssertionError("world-readable key used");}catch(java.io.IOException e){check(e.getMessage().equals("SECRET_KEY_PERMISSIONS"),e.getMessage());}
+            Files.setPosixFilePermissions(root.resolve("secret.key"),java.nio.file.attribute.PosixFilePermissions.fromString("rw-------"));
+            Files.setPosixFilePermissions(root.resolve("secrets"),java.nio.file.attribute.PosixFilePermissions.fromString("rwxr-xr-x"));
+            try{store.has("slot-01");throw new AssertionError("open dir used");}catch(java.io.IOException e){check(e.getMessage().equals("SECRET_DIR_PERMISSIONS"),e.getMessage());}
+            Files.setPosixFilePermissions(root.resolve("secrets"),java.nio.file.attribute.PosixFilePermissions.fromString("rwx------"));
+            var noCreate=new Secrets.FileStore(root.resolve("s2"),root.resolve("missing.key"),false);
+            try{noCreate.put("slot-01","x".toCharArray());throw new AssertionError("missing systemd key created");}catch(java.io.IOException e){check(e.getMessage().equals("SECRET_KEY_MISSING"),e.getMessage());}
+            Files.write(root.resolve("short.key"),new byte[5]);Files.setPosixFilePermissions(root.resolve("short.key"),java.nio.file.attribute.PosixFilePermissions.fromString("r--------"));
+            try{new Secrets.FileStore(root.resolve("s3"),root.resolve("short.key"),false).put("slot-01","x".toCharArray());throw new AssertionError("short key used");}catch(java.io.IOException e){check(e.getMessage().equals("SECRET_KEY_INVALID"),e.getMessage());}
+        });
         test("frame pixels reflect subsequent repaints instead of cached first capture",()->{
             var image=new org.microemu.device.j2se.J2SEMutableImage(2,2);
             var graphics=((java.awt.image.BufferedImage)image.getImage()).createGraphics();
@@ -138,7 +198,7 @@ public final class FarmTests {
             }
         });
         test("separate JVM workers / leader first / watchdog / stop",()->{
-            Path root=Files.createTempDirectory("nso-process-test");String prefix="/private/tmp/nso-poc/farmtest-"+UUID.randomUUID().toString().substring(0,6);Map<String,ProcessWorker> workers=new HashMap<>();try(var m=new SlotManager(root,id->{
+            Path root=Files.createTempDirectory("nso-process-test");String prefix=nso.poc.common.Platform.runtimeRoot()+"/farmtest-"+UUID.randomUUID().toString().substring(0,6);Map<String,ProcessWorker> workers=new HashMap<>();try(var m=new SlotManager(root,id->{
                 var w=new ProcessWorker(Path.of(prefix,id),true);workers.put(id,w);return w;
             },new Secrets.Memory(),true,System::currentTimeMillis)){
                 m.save("01",profile("01"));var p=buffer();Data.section(p,"party").put("leaderSlot","01");Data.section(p,"buff").put("target","LEADER");m.save("02",p);m.start("02");m.tick();m.tick();check(m.statuses().size()==2,"slots");check(Data.map(m.statuses().get(1)).get("reason").equals("BUFFING"),"pair not running: "+Json.write(m.statuses()));check(m.frame("01")[0]==(byte)137,"PNG");workers.get("02").request(Map.of("cmd","simulate","watchdogOff",true));m.tick();check(Data.map(m.statuses().get(1)).get("reason").equals("BUFF_WATCHDOG_DISABLED"),"watchdog");workers.get("01").request(Map.of("cmd","simulate","inGame",false));m.tick();check(!Boolean.TRUE.equals(Data.map(Data.map(m.statuses().get(1)).get("snapshot")).get("buffActive"))||Data.map(m.statuses().get(1)).get("reason").equals("BUFF_WATCHDOG_DISABLED"),"buff after disconnect");m.stop("02");check(!workers.get("02").alive(),"orphan worker");rejects(()->m.delete("01"),"LEADER_SLOT_IN_USE");
@@ -165,7 +225,7 @@ public final class FarmTests {
         });
         test("fake worker crash reconnects and delete purges private state",()->{
             AtomicLong clock=new AtomicLong();Path root=Files.createTempDirectory("nso-kill-test");
-            Path work=Path.of("/private/tmp/nso-poc/killtest-"+UUID.randomUUID().toString().substring(0,6));
+            Path work=Path.of(nso.poc.common.Platform.runtimeRoot()+"/killtest-"+UUID.randomUUID().toString().substring(0,6));
             Map<String,ProcessWorker> workers=new HashMap<>();
             try(var m=new SlotManager(root,id->{var w=new ProcessWorker(work.resolve(id),true);workers.put(id,w);return w;},new Secrets.Memory(),true,clock::get)) {
                 m.save("01",profile("01"));m.start("01");m.tick();check(first(m).get("state").equals("RUNNING"),"initial worker");
@@ -468,8 +528,13 @@ public final class FarmTests {
             String big="x".repeat(1<<16);
             for(int i=0;i<90;i++)rec.record(List.of(Map.of("slot","01","pad",big)));
             check(Files.exists(root.resolve("metrics/slot-01.jsonl.1"))&&Files.size(file)<=SoakRecorder.MAX_BYTES,"not rotated");
-            var mac=SoakRecorder.macStats(ProcessHandle.current().pid());
-            check(((Number)mac.get("rssKb")).longValue()>1000&&((Number)mac.get("threads")).longValue()>3&&((Number)mac.get("openFiles")).longValue()>3,"macOS ps/lsof sampling "+mac);
+            var mac=SoakRecorder.hostStats(ProcessHandle.current().pid());
+            check(((Number)mac.get("rssKb")).longValue()>1000&&((Number)mac.get("threads")).longValue()>3&&((Number)mac.get("openFiles")).longValue()>3,"host ps/lsof or /proc sampling "+mac);
+            Path proc=Files.createTempDirectory("nso-proc");Files.createDirectories(proc.resolve("77/fd"));for(int i=0;i<3;i++)Files.createFile(proc.resolve("77/fd/"+i));
+            Files.writeString(proc.resolve("77/status"),"Name:\tjava\nVmRSS:\t  204800 kB\nThreads:\t31\n");
+            var lin=SoakRecorder.linuxStats(proc,77);
+            check(lin.equals(Map.of("rssKb",204800L,"threads",31L,"openFiles",3L)),"linux /proc parsing "+lin);
+            check(SoakRecorder.linuxStats(proc,78).isEmpty(),"missing process yields no metrics");
             try(var manager=new SlotManager(root.resolve("m"),id->new Worker(){boolean up;public void start(){up=true;}public boolean alive(){return up;}public void close(){up=false;}public long pid(){return 99;}
                 public Map<String,Object> request(Map<String,Object> c){return Map.of("result","snapshot".equals(c.get("cmd"))?Map.of("inGame",true,"level",3,"exp",5L,"yen",7):Map.of("buffActive",false));}},new Secrets.Memory(),true,System::currentTimeMillis)) {
                 var p=profile("01");Data.section(p,"account").put("username","secret-user");manager.save("01",p);manager.start("01");manager.tick();
@@ -544,7 +609,7 @@ public final class FarmTests {
         test("large frame replies: only the frame path accepts more than 64 KiB / 1 MiB",()->{
             String big="{\"ok\":true,\"result\":\""+"A".repeat(3_000_000)+"\"}";
             rejects(()->Data.object(big),"JSON_TOO_LARGE");check(Data.object(big,ProcessWorker.FRAME_REPLY_LIMIT).get("result") instanceof String,"frame limit");
-            Path sock=Path.of("/private/tmp/nso-poc/bigreply-"+UUID.randomUUID().toString().substring(0,6)+".sock");
+            Path sock=Path.of(nso.poc.common.Platform.runtimeRoot()+"/bigreply-"+UUID.randomUUID().toString().substring(0,6)+".sock");
             try(var server=java.nio.channels.ServerSocketChannel.open(java.net.StandardProtocolFamily.UNIX)) {
                 server.bind(java.net.UnixDomainSocketAddress.of(sock));
                 Thread t=new Thread(()->{for(int i=0;i<2;i++)try(var c=server.accept()){c.read(java.nio.ByteBuffer.allocate(256));var b=java.nio.ByteBuffer.wrap((big+"\n").getBytes());while(b.hasRemaining())c.write(b);}catch(Exception e){return;}});
@@ -560,7 +625,7 @@ public final class FarmTests {
             for(String size:Profiles.SCREENS){var ok=profile("01");Data.section(ok,"display").put("screen",size);Data.section(ok,"display").put("hideHud",true);Profiles.validate("01",ok,Map.of(),Map.of(),servers);}
             var bad=profile("01");Data.section(bad,"display").put("screen","999x999");rejects(()->Profiles.validate("01",bad,Map.of(),Map.of(),servers),"INVALID_SCREEN_SIZE");
             var typo=profile("01");Data.section(typo,"display").put("zoom",2);rejects(()->Profiles.validate("01",typo,Map.of(),Map.of(),servers),"");
-            rejects(()->new ProcessWorker(Path.of("/private/tmp/nso-poc/unused"),false,false).display(Map.of("screen","100x100","hideHud",false)),"INVALID_SCREEN_SIZE");
+            rejects(()->new ProcessWorker(Path.of(nso.poc.common.Platform.runtimeRoot()+"/unused"),false,false).display(Map.of("screen","100x100","hideHud",false)),"INVALID_SCREEN_SIZE");
             check(Arrays.equals(nso.poc.worker.WorkerMain.screenSize("480x640"),new int[]{480,640}),"screen parse");
             rejects(()->nso.poc.worker.WorkerMain.screenSize("4800x640"),"INVALID_SCREEN_SIZE");
         });
@@ -580,7 +645,7 @@ public final class FarmTests {
         });
         test("daily schedule with a fake worker: due at 06:00, quests, back to the grind map, once a day, survives restart",()->{
             AtomicLong clock=new AtomicLong(java.time.Instant.parse("2026-12-08T05:59:00Z").toEpochMilli());Path root=Files.createTempDirectory("nso-daily");
-            Path work=Path.of("/private/tmp/nso-poc/dailytest-"+UUID.randomUUID().toString().substring(0,6));Map<String,ProcessWorker> workers=new HashMap<>();
+            Path work=Path.of(nso.poc.common.Platform.runtimeRoot()+"/dailytest-"+UUID.randomUUID().toString().substring(0,6));Map<String,ProcessWorker> workers=new HashMap<>();
             Map<String,Object> daily;
             try(var m=new SlotManager(root,id->{var w=new ProcessWorker(work.resolve(id),true);workers.put(id,w);return w;},new Secrets.Memory(),true,clock::get)) {
                 m.zone(java.time.ZoneOffset.UTC);
@@ -667,7 +732,7 @@ public final class FarmTests {
         });
         test("Tà Thú with a fake worker: after the daily quests, every turn, back to the grind map, once a day, refusals",()->{
             AtomicLong clock=new AtomicLong(java.time.Instant.parse("2026-12-08T06:59:00Z").toEpochMilli());Path root=Files.createTempDirectory("nso-tathu");
-            Path work=Path.of("/private/tmp/nso-poc/tathutest-"+UUID.randomUUID().toString().substring(0,6));Map<String,ProcessWorker> workers=new HashMap<>();
+            Path work=Path.of(nso.poc.common.Platform.runtimeRoot()+"/tathutest-"+UUID.randomUUID().toString().substring(0,6));Map<String,ProcessWorker> workers=new HashMap<>();
             try(var m=new SlotManager(root,id->{var w=new ProcessWorker(work.resolve(id),true);workers.put(id,w);return w;},new Secrets.Memory(),true,clock::get)) {
                 m.zone(java.time.ZoneOffset.UTC);
                 var p=profile("01");
@@ -723,7 +788,7 @@ public final class FarmTests {
             }
         });
         test("a failed login reports the controller's own reason and the game's message, not LOGIN_TIMEOUT",()->{
-            Path root=Files.createTempDirectory("nso-loginerr");Path work=Path.of("/private/tmp/nso-poc/loginerr-"+UUID.randomUUID().toString().substring(0,6));Map<String,ProcessWorker> workers=new HashMap<>();
+            Path root=Files.createTempDirectory("nso-loginerr");Path work=Path.of(nso.poc.common.Platform.runtimeRoot()+"/loginerr-"+UUID.randomUUID().toString().substring(0,6));Map<String,ProcessWorker> workers=new HashMap<>();
             try(var m=new SlotManager(root,id->{var w=new ProcessWorker(work.resolve(id),true);workers.put(id,w);return w;},new Secrets.Memory(),true,System::currentTimeMillis)) {
                 m.save("01",profile("01"));m.start("01");m.tick();check("RUNNING".equals(first(m).get("state")),"not running: "+first(m));
                 workers.get("01").request(Map.of("cmd","simulate","loginError","DISCONNECTED","loginMessage","Tài khoản đang được sử dụng"));

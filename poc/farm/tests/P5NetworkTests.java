@@ -16,6 +16,12 @@ public final class P5NetworkTests {
     static int pass;static void check(boolean v,String why){if(!v)throw new AssertionError(why);}static void ok(String s){pass++;System.out.println("PASS "+s);}
     interface Test{void run()throws Exception;}
     static void denied(Test t)throws Exception {try{t.run();throw new AssertionError("operation was not denied");}catch(IOException|IllegalStateException|IllegalArgumentException expected){}}
+    /** OS network-deny wrapper of the host (sandbox-exec profile on macOS, network namespace on Linux). */
+    static List<String> sandboxed(Path macProfile,String... argv){List<String> cmd=new ArrayList<>(nso.poc.common.Platform.networkDenyPrefix(macProfile));cmd.addAll(Arrays.asList(argv));return cmd;}
+    /** The relay dropped the connection: EOF (macOS) or ECONNRESET (Linux AF_UNIX closed with unread input). */
+    static boolean closedByPeer(SocketChannel client)throws IOException{
+        try{return ChannelStreams.input(client).read()==-1;}catch(SocketException reset){return "Connection reset".equals(reset.getMessage());}
+    }
     static Map<String,Object> profile(){var p=Profiles.defaults("01");Data.section(p,"account").put("username","fixture");Data.section(p,"account").put("server","Bisento");return p;}
     public static void main(String[] args)throws Exception {
         if(args.length>0&&args[0].equals("child")){child(Path.of(args[1]),Integer.parseInt(args[2]),Path.of(args[3]));return;}
@@ -40,7 +46,7 @@ public final class P5NetworkTests {
         ok("explicit two-slot scope shares one endpoint/window, refuses third slot and cannot broaden an approved scope");
         for(String ip:List.of("127.1","127.0.0.01","localhost","127.0.0.1\"))","256.0.0.1"))try{P5Policy.ipv4(ip);throw new AssertionError("invalid IP accepted");}catch(IllegalArgumentException expected){}
         ok("sandbox address is a validated literal IPv4, no DNS or injected policy text");
-        Data.privateDir(Path.of("/private/tmp/nso-poc"));Path root=Files.createTempDirectory(Path.of("/private/tmp/nso-poc"),"p5-local-");
+        Data.privateDir(nso.poc.common.Platform.runtimeRoot());Path root=Files.createTempDirectory(nso.poc.common.Platform.runtimeRoot(),"p5-local-");
         var legacy=approved.data();legacy.remove("profileApprovalRequired");Path legacyFile=root.resolve("legacy-policy.json");Data.save(legacyFile,Json.write(legacy));
         P5Policy.read(legacyFile).checkProfile(p);denied(()->P5Policy.read(legacyFile).checkProfile(changed));
         for(var mutation:Map.<String,Object>of("slot","02","port",14445,"serverIndex",1,"gameSha256","0".repeat(64),"server","Bokken").entrySet()) {
@@ -63,7 +69,7 @@ public final class P5NetworkTests {
             try(var relay=new GameEgressRelay(local,root.resolve("egress.sock"))) {
             relay.start();
             String cp=System.getProperty("java.class.path");
-            Process child=new ProcessBuilder("/usr/bin/sandbox-exec","-f",sandbox.toString(),Path.of(System.getProperty("java.home"),"bin/java").toString(),"-cp",cp,P5NetworkTests.class.getName(),"child",policy.toString(),Integer.toString(forbidden.getLocalPort()),relay.socket().toString()).redirectErrorStream(true).redirectOutput(root.resolve("child.log").toFile()).start();
+            Process child=new ProcessBuilder(sandboxed(sandbox,Path.of(System.getProperty("java.home"),"bin/java").toString(),"-cp",cp,P5NetworkTests.class.getName(),"child",policy.toString(),Integer.toString(forbidden.getLocalPort()),relay.socket().toString())).redirectErrorStream(true).redirectOutput(root.resolve("child.log").toFile()).start();
             if(!child.waitFor(15,java.util.concurrent.TimeUnit.SECONDS)){child.destroyForcibly();throw new AssertionError("child timeout");}
             String output=Files.readString(root.resolve("child.log"));System.out.print(output);check(child.exitValue()==0,"sandbox child failed");
             check(accepted.get()>=2,"fake server did not receive allowed connections");forbidden.setSoTimeout(300);
@@ -90,7 +96,7 @@ public final class P5NetworkTests {
                 relay.start();
                 try(SocketChannel client=SocketChannel.open(StandardProtocolFamily.UNIX)) {
                     client.connect(UnixDomainSocketAddress.of(shortSocket));
-                    long start=System.nanoTime();check(ChannelStreams.input(client).read()==-1,"relay did not close established connection");
+                    long start=System.nanoTime();check(closedByPeer(client),"relay did not close established connection");
                     check(System.nanoTime()-start<4_000_000_000L,"relay expiry exceeded bound");
                     check(!Files.exists(shortSocket),"expired relay socket remains");
                 }
@@ -147,7 +153,7 @@ public final class P5NetworkTests {
             try(var relay=new GameEgressRelay(P5Policy.read(file),root.resolve("proxy-egress.sock"),secrets)) {
                 relay.start();
                 String cp=System.getProperty("java.class.path");
-                Process child=new ProcessBuilder("/usr/bin/sandbox-exec","-f",sandbox.toString(),Path.of(System.getProperty("java.home"),"bin/java").toString(),"-cp",cp,P5NetworkTests.class.getName(),"proxy-child",file.toString(),relay.socket().toString()).redirectErrorStream(true).redirectOutput(root.resolve("proxy-child.log").toFile()).start();
+                Process child=new ProcessBuilder(sandboxed(sandbox,Path.of(System.getProperty("java.home"),"bin/java").toString(),"-cp",cp,P5NetworkTests.class.getName(),"proxy-child",file.toString(),relay.socket().toString())).redirectErrorStream(true).redirectOutput(root.resolve("proxy-child.log").toFile()).start();
                 if(!child.waitFor(15,java.util.concurrent.TimeUnit.SECONDS)){child.destroyForcibly();throw new AssertionError("proxy child timeout");}
                 System.out.print(Files.readString(root.resolve("proxy-child.log")));check(child.exitValue()==0,"sandboxed proxy child failed");
                 check(socks.tunnels.get()>=1&&accepted.get()==socks.tunnels.get(),"game server saw a connection not tunnelled by the proxy: accepted="+accepted.get()+" tunnels="+socks.tunnels.get());
@@ -157,7 +163,7 @@ public final class P5NetworkTests {
                 int before=accepted.get();socks.close();
                 try(SocketChannel client=SocketChannel.open(StandardProtocolFamily.UNIX)) {
                     client.connect(UnixDomainSocketAddress.of(relay.socket()));ChannelStreams.output(client).write(1);
-                    check(ChannelStreams.input(client).read()==-1,"relay kept a connection with a dead proxy");
+                    check(closedByPeer(client),"relay kept a connection with a dead proxy");
                 }
                 for(int i=0;i<50&&relay.failure()==null;i++)Thread.sleep(20);
                 check("PROXY_DOWN".equals(relay.failure()),"dead proxy not latched as PROXY_DOWN: "+relay.failure());
@@ -170,7 +176,7 @@ public final class P5NetworkTests {
                 var relay=new GameEgressRelay(P5Policy.liveProxy("01",profile,server,"proxy-fixture",Map.of("port",wrong.port(),"username","fixture-user"),"127.0.0.1"),root.resolve("proxy-auth.sock"),secrets)) {
                 relay.start();int before=accepted.get();
                 try(SocketChannel client=SocketChannel.open(StandardProtocolFamily.UNIX)) {
-                    client.connect(UnixDomainSocketAddress.of(relay.socket()));ChannelStreams.output(client).write(1);check(ChannelStreams.input(client).read()==-1,"relay tunnelled with rejected credentials");
+                    client.connect(UnixDomainSocketAddress.of(relay.socket()));ChannelStreams.output(client).write(1);check(closedByPeer(client),"relay tunnelled with rejected credentials");
                 }
                 for(int i=0;i<50&&relay.failure()==null;i++)Thread.sleep(20);
                 check("PROXY_AUTH_FAILED".equals(relay.failure())&&accepted.get()==before&&wrong.tunnels.get()==0,"auth failure not latched: "+relay.failure());
@@ -180,7 +186,7 @@ public final class P5NetworkTests {
             try(var relay=new GameEgressRelay(policy,root.resolve("proxy-nosecret.sock"),noSecret)) {
                 relay.start();
                 try(SocketChannel client=SocketChannel.open(StandardProtocolFamily.UNIX)) {
-                    client.connect(UnixDomainSocketAddress.of(relay.socket()));check(ChannelStreams.input(client).read()==-1,"relay connected without a proxy password");
+                    client.connect(UnixDomainSocketAddress.of(relay.socket()));check(closedByPeer(client),"relay connected without a proxy password");
                 }
                 for(int i=0;i<50&&relay.failure()==null;i++)Thread.sleep(20);
                 check("PROXY_CREDENTIALS_REQUIRED".equals(relay.failure()),"missing proxy password not latched: "+relay.failure());

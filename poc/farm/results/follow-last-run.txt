@@ -1,4 +1,4 @@
-build OK: /private/tmp/nso-poc/build-follow-2OgWTp/nso-poc.jar /private/tmp/nso-poc/build-follow-2OgWTp/fake-midlet.jar
+build OK: /private/tmp/nso-poc/build-follow-CITYtI/nso-poc.jar /private/tmp/nso-poc/build-follow-CITYtI/fake-midlet.jar
 PASS visible target already in skill range causes no movement
 PASS approach uses bounded 300px steps and 1.5s throttle
 PASS lost target waits for visibility, searches sequentially and waits for zone ack
@@ -25,6 +25,8 @@ PASS terminal login failure does not send more credentials or select
 PASS login timeout / disconnect
 PASS server error classification returns only codes
 TOTAL pass=10 fail=0
+PASS platform: runtime root is fixed on macOS, configurable but validated on Linux, refused elsewhere
+PASS file secret store: AES-GCM round trip, owner-only files, tamper and swap detection, ref validation
 PASS frame pixels reflect subsequent repaints instead of cached first capture
 PASS json strict nested roundtrip / duplicates / trailing garbage
 PASS profile types, ranges and unknown fields
@@ -66,7 +68,7 @@ PASS Tà Thú profile: schedule only for GRINDER, HH:MM required, legacy profile
 PASS Tà Thú with a fake worker: after the daily quests, every turn, back to the grind map, once a day, refusals
 PASS a failed login reports the controller's own reason and the game's message, not LOGIN_TIMEOUT
 PASS a rejected login is retried after at least 30 s, not stopped
-TOTAL pass=41 fail=0
+TOTAL pass=43 fail=0
 PASS hide HUD: bP.x(aL) patched to a bare return, verified by the JVM; a mismatching class is refused
 PASS bv.s patched in memory before HTTP/DNS, original JAR unchanged
 PASS login/select/buff/revive/activate descriptors resolve against real PC classes
@@ -107,4 +109,4 @@ PASS real bridge PNG capture
 PASS deny-all canaries and audit hooks retained
 PASS worker stopped, no orphan
 PASS guarded worker logs exclude credential canary
-PASS active daemon/worker JAR unchanged; isolated build: /private/tmp/nso-poc/build-follow-2OgWTp
+PASS active daemon/worker JAR unchanged; isolated build: /private/tmp/nso-poc/build-follow-CITYtI

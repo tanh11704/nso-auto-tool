@@ -19,7 +19,7 @@ public final class DirectGameConnector implements ConnectorDelegate,AutoCloseabl
     private volatile boolean closed;
     public DirectGameConnector(P5Policy policy,Path relaySocket) {
         policy.requireApproved();this.policy=policy;relay=relaySocket.toAbsolutePath();
-        if(!relay.toString().startsWith("/private/tmp/nso-poc/"))throw new IllegalArgumentException("INVALID_RELAY_SOCKET");
+        if(!nso.poc.common.Platform.underRuntimeRoot(relay))throw new IllegalArgumentException("INVALID_RELAY_SOCKET");
         timer.schedule(this::close,Math.max(1,Duration.between(Instant.now(),policy.deadline()).toMillis()),TimeUnit.MILLISECONDS);
     }
     private void guard()throws IOException {if(closed||!Instant.now().isBefore(policy.deadline()))throw new IOException("P5_WINDOW_EXPIRED");}

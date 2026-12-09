@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this repo is
 
-A research + PoC effort to run a legacy J2ME game client (NSO / Ninja School) **headless on macOS** with an automation layer ("auto farm" grinding and "Quạt" buffing) driven from a local web dashboard. The target platform is **macOS CLI, later iOS**. Linux is out of scope: do not run or extend `poc/scripts/linux-container.sh` or the Linux tests.
+A research + PoC effort to run a legacy J2ME game client (NSO / Ninja School) **headless on macOS** with an automation layer ("auto farm" grinding and "Quạt" buffing) driven from a local web dashboard. Targets: **macOS CLI (later iOS)** and, since 2026-12-09, a **Linux VPS** running the farm daemon 24/7 with a remote dashboard (plan: P1 platform/sandbox, P2 remote UI access, P3 systemd/deploy). macOS behaviour must stay unchanged; Linux claims are NOT TESTED until run on Linux.
 
 Project docs, READMEs and UI strings are written in **Vietnamese**; keep new docs and UI text in Vietnamese to match.
 
@@ -14,7 +14,7 @@ Project docs, READMEs and UI strings are written in **Vietnamese**; keep new doc
 - No external dependencies, no Maven/Gradle/JUnit, no downloads. Plain JDK 21 `javac`/`jar`, hand-written test runners, Node only for `node --check` and the DOM-less UI tests.
 - Network is **denied by default**. Do not start/login/restart live slots, approve P5 windows, or extend policies to "test" a change; those are explicit user decisions. Offline tests use fake worlds/sockets plus `sandbox-exec` deny-all.
 - Never put passwords in args, logs, profile JSON or RMS. Credentials live in macOS Keychain (`Secrets`) and cross to the worker only over the UDS/stdin.
-- State dirs for the runtime PoC must be under `/private/tmp/nso-poc/` (sandbox profile and UDS path-length limit).
+- State dirs for the runtime PoC must be under the runtime root `nso.poc.common.Platform.runtimeRoot()`: `/private/tmp/nso-poc/` on macOS (sandbox profile, UDS path-length limit), `/tmp/nso-poc` or `NSO_POC_ROOT` on Linux. Real workers always run behind the OS network-deny layer (`Platform.networkDenyPrefix`: sandbox-exec on macOS, `unshare -r -n` netns on Linux); no layer → refuse to start.
 
 ## Build & run
 
@@ -41,6 +41,7 @@ poc/farm/test-p5-network.sh   # relay + sandbox + GCF, loopback TCP only
 poc/farm/test-follow.sh | test-visit.sh | test-app-mapping.sh   # aggregate suites in an ISOLATED build
 node poc/farm/tests/UIAppTests.js   # (also UIAuthTests, UISettingsTests, UIVisitTests, UICatalogTests, UIDailyTests, UITaThuTests, UILoginTests, UIGameViewTests)
 poc/farm/soak-offline.sh 5 2  # real guarded workers offline (minutes, workers), isolated build, RSS/thread/FD verdict
+poc/scripts/test-linux-docker.sh   # all offline suites on Linux in a LOCAL docker image (--pull never, --network none), netns + fail-closed runs
 python3 tooling/check_legacy_descriptors.py   # every legacy member reference vs javap of pinned game.jar (--self-test)
 python3 tooling/check_docs.py --matrix   # docs links / required paths
 ```

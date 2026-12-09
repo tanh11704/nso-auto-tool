@@ -1,9 +1,9 @@
 #!/bin/sh
 set -eu
 here=$(CDPATH= cd "$(dirname "$0")/.." && pwd -P)
-mkdir -p /private/tmp/nso-poc
-out=$(mktemp -d /private/tmp/nso-poc/build-follow-XXXXXX)
-before=$(shasum -a 256 "$here/build/nso-poc.jar")
+. "$here/scripts/platform.sh"
+out=$(mktemp -d "$NSO_POC_ROOT/build-follow-XXXXXX")
+before=$(sha256_of "$here/build/nso-poc.jar")
 mkdir -p "$here/farm/results"
 run() {
   NSO_POC_BUILD_OUT="$out" "$here/build.sh" || return
@@ -11,9 +11,9 @@ run() {
   for test in FollowTests MappingTests FarmTests; do
     java -Djava.awt.headless=true -Dnso.poc.home="$here" -cp "$out/test-classes:$out/nso-poc.jar:$here/../NSO-CLI/lib/MICRO_NST.jar" "nso.farm.$test" || return
   done
-  /usr/bin/sandbox-exec -f "$here/scripts/deny-network.sb" java -Djava.awt.headless=true -Duser.home=/private/tmp/nso-poc/follow-packet-fixture -javaagent:"$out/nso-poc.jar=$here/../NSO-CLI/lib/game.jar" -cp "$out/test-classes:$out/nso-poc.jar:$here/../NSO-CLI/lib/MICRO_NST.jar" nso.farm.PacketMappingTests "$here/../NSO-CLI/lib/game.jar" || return
+  deny_network java -Djava.awt.headless=true -Duser.home="$NSO_POC_ROOT/follow-packet-fixture" -javaagent:"$out/nso-poc.jar=$here/../NSO-CLI/lib/game.jar" -cp "$out/test-classes:$out/nso-poc.jar:$here/../NSO-CLI/lib/MICRO_NST.jar" nso.farm.PacketMappingTests "$here/../NSO-CLI/lib/game.jar" || return
   java -Djava.awt.headless=true -Dnso.poc.home="$here" -cp "$out/test-classes:$out/nso-poc.jar:$here/../NSO-CLI/lib/MICRO_NST.jar" nso.farm.BridgeTests "$out/nso-poc.jar" || return
-  after=$(shasum -a 256 "$here/build/nso-poc.jar")
+  after=$(sha256_of "$here/build/nso-poc.jar")
   test "$before" = "$after" || return
   echo "PASS active daemon/worker JAR unchanged; isolated build: $out"
 }

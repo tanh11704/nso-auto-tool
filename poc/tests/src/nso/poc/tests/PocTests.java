@@ -23,7 +23,7 @@ public final class PocTests {
 
     private static final List<String> results = new ArrayList<>();
     private static int pass, fail;
-    static final Path ROOT = Paths.get("/private/tmp/nso-poc/tests");
+    static final Path ROOT = Paths.get(nso.poc.common.Platform.runtimeRoot()+"/tests");
     static Path pocHome;
 
     public static void main(String[] a) throws Exception {
@@ -34,7 +34,7 @@ public final class PocTests {
         System.out.println();
         for (String r : results) System.out.println(r);
         System.out.println("TOTAL pass=" + pass + " fail=" + fail);
-        Path report = pocHome.resolve("tests/results/last-run.txt");
+        Path report = Paths.get(System.getProperty("nso.poc.results", pocHome.resolve("tests/results").toString())).resolve("last-run.txt");
         Files.createDirectories(report.getParent());
         Files.write(report, results);
         Files.writeString(report, "TOTAL pass=" + pass + " fail=" + fail + "\n", java.nio.file.StandardOpenOption.APPEND);
@@ -68,7 +68,7 @@ public final class PocTests {
         });
         test("unit.json.nan-is-null", () -> check(Json.write(Double.NaN).equals("null"), "NaN"));
         test("unit.config.defaults-and-options", () -> {
-            NsoPoc.Config c = NsoPoc.Config.parse(new String[] {"runtime", "start", "--state", "/private/tmp/nso-poc/x", "--rms", "memory", "--grace-ms", "500"}, 2);
+            NsoPoc.Config c = NsoPoc.Config.parse(new String[] {"runtime", "start", "--state", nso.poc.common.Platform.runtimeRoot()+"/x", "--rms", "memory", "--grace-ms", "500"}, 2);
             check(c.rms.equals("memory") && c.graceMs == 500 && c.state.toString().endsWith("x"), "parsed");
         });
         test("unit.config.rejects-bad-rms", () -> {

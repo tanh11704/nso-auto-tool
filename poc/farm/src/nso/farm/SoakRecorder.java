@@ -12,7 +12,7 @@ import nso.poc.common.Json;
 /**
  * Soak evidence written by the daemon itself: one JSON line per running slot per interval in
  * {@code metrics/slot-XX.jsonl} (0600, rotated at {@link #MAX_BYTES} with one previous file kept). Process metrics come
- * from macOS {@code ps}/{@code lsof} for the worker PID and are sampled outside the slot manager's lock. Lines hold
+ * from macOS {@code ps}/{@code lsof} or Linux {@code /proc} for the worker PID and are sampled outside the slot manager's lock. Lines hold
  * state, counters, game progress and rates only: no account name, password, token or network address.
  */
 public final class SoakRecorder {
@@ -21,7 +21,24 @@ public final class SoakRecorder {
     private final ProcessStats stats;
     /** Reads RSS (KiB), thread count and open FDs of one process; any value may be absent. */
     public interface ProcessStats { Map<String,Object> sample(long pid); }
-    public SoakRecorder(Path root){this(root,SoakRecorder::macStats);}
+    public SoakRecorder(Path root){this(root,SoakRecorder::hostStats);}
+    static Map<String,Object> hostStats(long pid){
+        return nso.poc.common.Platform.os()==nso.poc.common.Platform.Os.LINUX?linuxStats(Path.of("/proc"),pid):macStats(pid);
+    }
+    /** Linux: VmRSS and Threads from /proc/PID/status, open descriptors from /proc/PID/fd (same owner only). */
+    static Map<String,Object> linuxStats(Path proc,long pid){
+        Map<String,Object> out=new LinkedHashMap<>();
+        Path base=proc.resolve(Long.toString(pid));
+        try{
+            for(String line:Files.readAllLines(base.resolve("status"),StandardCharsets.UTF_8)){
+                String[] kv=line.split(":\\s+",2);if(kv.length!=2)continue;
+                if(kv[0].equals("VmRSS")&&kv[1].matches("[0-9]+ kB"))out.put("rssKb",Long.parseLong(kv[1].split(" ")[0]));
+                if(kv[0].equals("Threads")&&kv[1].matches("[0-9]+"))out.put("threads",Long.parseLong(kv[1]));
+            }
+        }catch(IOException|RuntimeException unreadable){/* process gone: metrics are evidence only */}
+        try(var fds=Files.list(base.resolve("fd"))){out.put("openFiles",fds.count());}catch(IOException|RuntimeException unreadable){/* evidence only */}
+        return out;
+    }
     SoakRecorder(Path root,ProcessStats stats){dir=root.resolve("metrics");this.stats=stats;}
     /** Appends one line per target; returns the lines written, for tests. */
     public List<Map<String,Object>> record(List<Map<String,Object>> targets)throws IOException {

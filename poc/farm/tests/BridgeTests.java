@@ -18,7 +18,7 @@ public final class BridgeTests {
         },0);
         c.farmGuard=true;c.extraProps.add("nso.farm.guard=true");
         if(args.length>0)c.pocJar=Path.of(args[0]); // exercise a prepared build without replacing the active JAR
-        c.state=Path.of("/private/tmp/nso-poc/bridge-test-"+ProcessHandle.current().pid());
+        c.state=Path.of(nso.poc.common.Platform.runtimeRoot()+"/bridge-test-"+ProcessHandle.current().pid());
         check(c.sandbox,"OS sandbox required");
         var runtime=new NsoPoc.Runtime(c);
         check(Boolean.TRUE.equals(runtime.probe().get("ok")),"hash pin");

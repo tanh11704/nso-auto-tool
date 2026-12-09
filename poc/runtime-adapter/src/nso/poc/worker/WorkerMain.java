@@ -88,6 +88,12 @@ public final class WorkerMain {
             .put("user_home", System.getProperty("user.home")).put("rms", rmsMode)
             .put("jvm_start_to_main_ms", System.currentTimeMillis() - ManagementFactory.getRuntimeMXBean().getStartTime()));
 
+        try {
+            nso.poc.common.Platform.requireIsolatedNetwork();
+        } catch (Exception notIsolated) {
+            fail("network isolation required: " + notIsolated.getMessage());
+            System.exit(4);
+        }
         if (!new File(game).isFile()) {
             fail("game jar not found: " + game);
             System.exit(3);
