@@ -63,7 +63,7 @@ Scheduler chọn type **2** (hỗ trợ/buff) và **4** (hồi sinh); không b�
 5. Chờ watermark map `bB.t(1)` mới, socket/stream sống, current screen là `bP` và tên nhân vật khớp. Daemon giữ LOGGING_IN trong các bước này; không restart chỉ vì chưa vào game.
 6. Activate sau IN_GAME: grinder dùng `B.e(-1,map)` và `B.J()` vào mode `w`; buffer dùng scheduler riêng. Deactivate xoá task/mode. Lỗi terminal không retry.
 
-Deadline connect 15 s, char-list 25 s, map 15 s. Tài khoản bị khoá, sai mật khẩu và xác minh thủ công dừng ô; không giải CAPTCHA. Bảo trì chờ thử lại mỗi 5 phút, tối đa 8 giờ khi bật autoReconnect; từ chối login thử lại sau ít nhất 30 giây. Unknown/no response timeout được supervisor xử lý theo retry budget.
+Deadline connect 15 s, char-list 25 s, map 15 s. Tài khoản bị khoá, sai mật khẩu và xác minh thủ công dừng ô; không giải CAPTCHA. Bảo trì (hoặc lỗi kết nối không rõ sau 5 lần thử nhanh) chờ thử lại mỗi 5 phút, tối đa 8 giờ khi bật autoReconnect; từ chối login thử lại sau ít nhất 30 giây. Unknown/no response timeout được supervisor xử lý theo retry budget.
 
 Worker farm tắt stdout/stderr thô của binary và giữ logger lifecycle/audit riêng; không ghi password vào args/log/profile JSON. Keychain backend có read/write/delete; test dùng kho Memory. Đã kiểm metadata credential của ô thử tồn tại trong Keychain thật; Sau quyết định P5, credential đã được đọc nội bộ để login đúng Bisento thành công; không xuất secret. Worker farm theo dõi PID + start instant của daemon để tự kết thúc khi chủ sở hữu thoát. Mỗi worker là một JVM, UDS private, RMS riêng.
 
@@ -416,7 +416,11 @@ Hướng dẫn đầy đủ nằm ở [../deploy/README.md](../deploy/README.md)
 
 - A1 — VERIFIED offline: sau 5 phút liên tục trong game, xoá bộ đếm lỗi liên tiếp; tổng reconnect vẫn giữ cho dashboard. Lỗi liên tiếp giữ backoff 2–32 giây và budget cũ, LOGIN_REJECTED chờ ít nhất 30 giây, lỗi terminal vẫn dừng ngay.
 
-- A2 — Bảo trì chờ 5 phút mỗi lần, không trừ retry; quá 8 giờ báo `MAINTENANCE_TOO_LONG`. Tắt autoReconnect vẫn dừng ngay. Thẻ ô hiện giờ thử lại. VERIFIED offline; bảo trì thật UNKNOWN.
+- A2 — Bảo trì chờ 5 phút mỗi lần, không trừ retry; quá 8 giờ báo `MAINTENANCE_TOO_LONG`. Tắt autoReconnect vẫn dừng ngay. VERIFIED offline; bảo trì thật UNKNOWN.
+  - **Server không báo "bảo trì":** lúc bảo trì server có thể chỉ từ chối kết nối hoặc im lặng. Các lỗi kết nối client không giải thích được (`CONNECT_FAILED`, `LOGIN_TIMEOUT`, `DISCONNECTED`, `LOGIN_REJECTED`) vẫn thử nhanh 5 lần như cũ (2→32 s). Hết 5 lần thì chuyển sang chờ chậm `WAITING_SERVER`: 5 phút mỗi lần, không dừng ô, quá 8 giờ thì báo `SERVER_UNREACHABLE_TOO_LONG`. Đang chờ bảo trì mà gặp lỗi kết nối thì vẫn chờ tiếp trong cùng cửa sổ 8 giờ; ngược lại, thấy chữ "bảo trì" thì đổi nhãn sang bảo trì và giữ mốc bắt đầu. Sự kiện `SERVER_UNREACHABLE_STARTED` / `SERVER_REACHABLE`. Lỗi của chính worker (`WORKER_EXITED`…) và lỗi terminal không đi đường này.
+  - **Game yêu cầu chờ:** nếu lời game báo lúc đăng nhập có dạng "chờ/đợi/sau N giây|phút|s" thì lượt thử kế tiếp đợi đúng N + 2 giây (tối đa 30 phút), thay vì vào sớm rồi bị từ chối lại.
+  - **Đếm ngược:** daemon gửi `retryInMs` (thời gian còn lại, không lệch đồng hồ giữa trình duyệt và VPS); thẻ ô hiện "Thử lại sau m:ss (lúc HH:MM:SS)", cập nhật theo mỗi nhịp SSE 1 giây.
+  - **Log chẩn đoán kết nối:** mỗi lỗi kết nối không giải thích được ghi một dòng JSON vào `<state>/diagnostics/connect-slot-XX.log` (0600, xoay 256 KiB, giữ một bản `.1`, xoá khi xoá ô): giờ theo múi giờ lịch, mã lỗi, pha login, số lần thử, và lời game báo (tối đa 200 ký tự; tên đăng nhập và tên nhân vật bị thay bằng `***`, ký tự điều khiển bị bỏ). File này không qua HTTP, không vào sự kiện hay thông báo. Sau một lần bảo trì thật, đọc file này để biết server báo gì và bổ sung mẫu cho `classifyError`.
 
 - A3 — `--time-zone <IANA>` thắng `NSO_FARM_TZ`; không cấu hình thì giữ múi giờ máy. `/api/info` có `timeZone`, `utcOffset`, `serverTime`; UI hiển thị múi giờ và giờ daemon. ID sai: `INVALID_TIME_ZONE`. VERIFIED offline lịch 06:00 Việt Nam tại 23:00 UTC hôm trước.
 

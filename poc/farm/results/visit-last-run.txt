@@ -1,4 +1,4 @@
-build OK: /private/tmp/nso-poc/build-visit-aU6GLL/nso-poc.jar /private/tmp/nso-poc/build-visit-aU6GLL/fake-midlet.jar
+build OK: /private/tmp/nso-poc/build-visit-ZyFTMy/nso-poc.jar /private/tmp/nso-poc/build-visit-ZyFTMy/fake-midlet.jar
 PASS Fan self recovery waits, requests once, reports failure, returns home and releases buff scheduling
 PASS station waits for an anchor, fresh target and a ready affordable skill
 PASS one cast per skill per trip, then return; no cast on the way home
@@ -64,6 +64,7 @@ PASS real mode never enters simulated RUNNING
 PASS notifier: opt-in, loopback transport, coalescing, hourly cap, redaction and host rejection
 PASS notifier queue is bounded and a blocked transport never blocks the supervisor producer
 PASS notification API is admin only, event history is viewer-readable and secrets stay redacted
+PASS Fan reconnect restores home before the first snapshot can recapture a village position
 PASS Fan self-revive profile migration and fake worker returns to its home anchor
 PASS revive timeout: remap only, one village request per death, failure after sixty seconds
 PASS death safety: sliding hour, no repeated zero-HP deaths, sticky stop and explicit continue
@@ -73,6 +74,10 @@ PASS schedule time zone: flag overrides env, invalid IDs fail, 06:00 Vietnam is 
 PASS a terminal failure after maintenance clears the maintenance reason
 PASS maintenance waits five minutes without spending retries, recovers or expires after eight hours
 PASS stable sessions reset consecutive retries but retain cumulative reconnects
+PASS unexplained connection failures fall back to the slow maintenance wait, recover or expire
+PASS a maintenance message during the slow wait keeps the same eight-hour window
+PASS login text asking to wait N seconds/minutes sets the next retry
+PASS unexplained connection failures are logged privately with the account masked
 PASS supervisor retry budget / backoff / terminal login errors
 PASS separate JVM workers / leader first / watchdog / stop
 PASS HTTP auth, origin, loopback host, profile, secrets redaction, SSE, frame
@@ -102,15 +107,15 @@ PASS Tà Thú profile: schedule only for GRINDER, HH:MM required, legacy profile
 PASS Tà Thú with a fake worker: after the daily quests, every turn, back to the grind map, once a day, refusals
 PASS a failed login reports the controller's own reason and the game's message, not LOGIN_TIMEOUT
 PASS a rejected login is retried after at least 30 s, not stopped
-TOTAL pass=56 fail=0
+TOTAL pass=61 fail=0
 PASS prepared policy cannot enable network without approval
 PASS account/role edits reuse the window; other server, proxy and extra slot remain denied
 PASS explicit two-slot scope shares one endpoint/window, refuses third slot and cannot broaden an approved scope
 PASS sandbox address is a validated literal IPv4, no DNS or injected policy text
 PASS wrong slot, endpoint, server index, game hash and expired window fail closed
 PASS one-hour run permits at most five minutes setup; missing or excessive grace is rejected
-{"event":"net.attempt","seq":1,"layer":"relay","kind":"tcp:allowed","target_sha256_12":"1a8283c29597","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
-{"event":"net.attempt","seq":2,"layer":"relay","kind":"tcp:allowed","target_sha256_12":"1a8283c29597","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
+{"event":"net.attempt","seq":1,"layer":"relay","kind":"tcp:allowed","target_sha256_12":"9f68a91c71a7","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
+{"event":"net.attempt","seq":2,"layer":"relay","kind":"tcp:allowed","target_sha256_12":"9f68a91c71a7","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
 PASS GCF exact allowlisted URI reaches fake server through private fixed-target relay
 PASS GCF denies other port, host alias, path, HTTP and datagram
 PASS OS sandbox blocks raw NIO bypass to a listening forbidden port
@@ -121,26 +126,26 @@ PASS allow/deny attempts remain in redacted network audit
 TOTAL child pass=7 fail=0
 PASS forbidden local server received zero connections
 PASS real guarded worker boots with P5 relay/hooks, stays offline and cleans up on stop
-{"event":"net.attempt","seq":3,"layer":"relay","kind":"tcp:allowed","target_sha256_12":"1a8283c29597","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
+{"event":"net.attempt","seq":3,"layer":"relay","kind":"tcp:allowed","target_sha256_12":"9f68a91c71a7","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
 PASS relay independently expires existing TCP/UDS sessions and removes its listener
-{"event":"net.attempt","seq":4,"layer":"relay","kind":"tcp:closed-or-failed","target_sha256_12":"1a8283c29597","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
+{"event":"net.attempt","seq":4,"layer":"relay","kind":"tcp:closed-or-failed","target_sha256_12":"9f68a91c71a7","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
 PASS worker and relay do not renew the approved window
-{"event":"net.attempt","seq":5,"layer":"relay","kind":"tcp:allowed","target_sha256_12":"746e82f4575a","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
+{"event":"net.attempt","seq":5,"layer":"relay","kind":"tcp:allowed","target_sha256_12":"52f904f9f29b","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
 PASS child: GCF game URI by host name goes to the relay with no DNS in the worker
 PASS child: OS sandbox denies DNS and direct TCP to the proxy itself
 TOTAL proxy-child pass=2 fail=0
 PASS sandboxed GCF reaches the game only via SOCKS5; target is sent as a name and resolved on the proxy side
-{"event":"net.attempt","seq":6,"layer":"relay","kind":"tcp:allowed","target_sha256_12":"746e82f4575a","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
-{"event":"net.attempt","seq":7,"layer":"relay","kind":"proxy:latched-proxy_down","target_sha256_12":"746e82f4575a","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.latch"}
-{"event":"net.attempt","seq":8,"layer":"relay","kind":"tcp:closed-or-failed","target_sha256_12":"746e82f4575a","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
+{"event":"net.attempt","seq":6,"layer":"relay","kind":"tcp:allowed","target_sha256_12":"52f904f9f29b","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
+{"event":"net.attempt","seq":7,"layer":"relay","kind":"proxy:latched-proxy_down","target_sha256_12":"52f904f9f29b","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.latch"}
+{"event":"net.attempt","seq":8,"layer":"relay","kind":"tcp:closed-or-failed","target_sha256_12":"52f904f9f29b","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
 PASS dead proxy latches PROXY_DOWN, closes the relay for good and never falls back to a direct connection
-{"event":"net.attempt","seq":9,"layer":"relay","kind":"tcp:allowed","target_sha256_12":"790434675da8","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
-{"event":"net.attempt","seq":10,"layer":"relay","kind":"proxy:latched-proxy_auth_failed","target_sha256_12":"790434675da8","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.latch"}
+{"event":"net.attempt","seq":9,"layer":"relay","kind":"tcp:allowed","target_sha256_12":"ceeb6f63cf42","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
+{"event":"net.attempt","seq":10,"layer":"relay","kind":"proxy:latched-proxy_auth_failed","target_sha256_12":"ceeb6f63cf42","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.latch"}
 PASS rejected proxy credentials latch PROXY_AUTH_FAILED with zero game connections
-{"event":"net.attempt","seq":11,"layer":"relay","kind":"tcp:closed-or-failed","target_sha256_12":"790434675da8","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
-{"event":"net.attempt","seq":12,"layer":"relay","kind":"tcp:allowed","target_sha256_12":"746e82f4575a","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
-{"event":"net.attempt","seq":13,"layer":"relay","kind":"proxy:latched-proxy_credentials_required","target_sha256_12":"746e82f4575a","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.latch"}
-{"event":"net.attempt","seq":14,"layer":"relay","kind":"tcp:closed-or-failed","target_sha256_12":"746e82f4575a","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
+{"event":"net.attempt","seq":11,"layer":"relay","kind":"tcp:closed-or-failed","target_sha256_12":"ceeb6f63cf42","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
+{"event":"net.attempt","seq":12,"layer":"relay","kind":"tcp:allowed","target_sha256_12":"52f904f9f29b","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
+{"event":"net.attempt","seq":13,"layer":"relay","kind":"proxy:latched-proxy_credentials_required","target_sha256_12":"52f904f9f29b","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.latch"}
+{"event":"net.attempt","seq":14,"layer":"relay","kind":"tcp:closed-or-failed","target_sha256_12":"52f904f9f29b","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
 PASS missing proxy password is refused; relay is never built without a credential source
 TOTAL parent pass=14 fail=0
 PASS hide HUD: bP.x(aL) patched to a bare return, verified by the JVM; a mismatching class is refused
@@ -201,6 +206,7 @@ PASS absent server data is fetched once and retried only while a slot is in game
 PASS daily tab edits schedule/time/return map for a grinder and explains why a Fan cannot use it
 PASS card shows schedule, last result and live quest count; start/stop only on a running grinder
 PASS “Làm NV ngày” posts {action:start} to the slot
+PASS death-limit restart explicitly stops then starts the slot
 PASS Tà Thú tab edits schedule/time/return map for a grinder and explains why a Fan cannot use it
 PASS card shows schedule, turns left, last result and rounds; start/stop only on a running grinder, not beside daily quests
 PASS “Làm Tà Thú” posts {action:start} to the slot
@@ -225,4 +231,4 @@ PASS 346 references (163 distinct members) match the pinned binary by descriptor
 PASS loader bH.c(DataInputStream) read order pinned (GameCatalog)
 PASS loader bH.a(DataInputStream) read order pinned (GameCatalog)
 TOTAL checked=346 mismatch=0 unchecked=0
-PASS active daemon/worker JAR unchanged; isolated build: /private/tmp/nso-poc/build-visit-aU6GLL
+PASS active daemon/worker JAR unchanged; isolated build: /private/tmp/nso-poc/build-visit-ZyFTMy

@@ -389,6 +389,77 @@ public final class FarmTests {
                 check(((Number)first(m).get("reconnects")).intValue()==5,"lost reconnect total");
             }
         });
+        test("unexplained connection failures fall back to the slow maintenance wait, recover or expire",()->{
+            AtomicLong clock=new AtomicLong(0);AtomicBoolean down=new AtomicBoolean(true);AtomicInteger spawns=new AtomicInteger();
+            try(var m=new SlotManager(Files.createTempDirectory("nso-outage"),id->{spawns.incrementAndGet();return new SnapshotWorker(()->down.get()?Map.of("inGame",false,"loginPhase","ERROR","fatalError","CONNECT_FAILED"):Map.of("inGame",true));},new Secrets.Memory(),true,clock::get)) {
+                m.save("01",profile("01"));m.start("01");m.tick();
+                for(int i=0;i<5;i++){clock.set(((Number)first(m).get("nextRetry")).longValue());m.tick();}
+                check(spawns.get()==6&&"RECONNECTING".equals(first(m).get("state"))&&"WAITING_SERVER".equals(first(m).get("reason")),"budget not converted: "+first(m));
+                long start=clock.get();
+                check(((Number)first(m).get("nextRetry")).longValue()==start+SlotManager.MAINTENANCE_RETRY_MS,"slow interval");
+                check(((Number)first(m).get("retryInMs")).longValue()==SlotManager.MAINTENANCE_RETRY_MS,"countdown");
+                clock.set(start+SlotManager.MAINTENANCE_RETRY_MS);m.tick();
+                check(spawns.get()==7&&"WAITING_SERVER".equals(first(m).get("reason")),"slow retry");
+                var codes=m.events("01",-1).stream().map(e->e.get("code")).toList();
+                check(codes.contains("SERVER_UNREACHABLE_STARTED"),"start event "+codes);
+                clock.set(start+SlotManager.MAINTENANCE_MAX_MS+1);m.tick();
+                check("ERROR".equals(first(m).get("state"))&&"SERVER_UNREACHABLE_TOO_LONG".equals(first(m).get("error")),"expiry "+first(m));
+                m.start("01");m.tick();for(int i=0;i<5;i++){clock.set(((Number)first(m).get("nextRetry")).longValue());m.tick();}
+                down.set(false);clock.set(((Number)first(m).get("nextRetry")).longValue());m.tick();
+                check("RUNNING".equals(first(m).get("state"))&&"".equals(first(m).get("error")),"did not recover "+first(m));
+                check(m.events("01",-1).stream().anyMatch(e->"SERVER_REACHABLE".equals(e.get("code"))),"recovery event");
+                // Back in game, the next unexplained failure that finds the budget spent waits slowly again.
+                down.set(true);m.tick();check("WAITING_SERVER".equals(first(m).get("reason")),"outage state not reset");
+            }
+            try(var m=new SlotManager(Files.createTempDirectory("nso-outage-off"),id->new SnapshotWorker(()->Map.of("inGame",false,"loginPhase","ERROR","fatalError","CONNECT_FAILED")),new Secrets.Memory(),true,clock::get)) {
+                var p=profile("01");Data.section(p,"support").put("autoReconnect",false);m.save("01",p);m.start("01");m.tick();
+                check("ERROR".equals(first(m).get("state"))&&"CONNECT_FAILED".equals(first(m).get("error")),"autoReconnect false must stop");
+            }
+        });
+        test("a maintenance message during the slow wait keeps the same eight-hour window",()->{
+            AtomicLong clock=new AtomicLong(0);AtomicReference<String> fatal=new AtomicReference<>("CONNECT_FAILED");
+            try(var m=new SlotManager(Files.createTempDirectory("nso-outage-maint"),id->new SnapshotWorker(()->Map.of("inGame",false,"loginPhase","ERROR","fatalError",fatal.get())),new Secrets.Memory(),true,clock::get)) {
+                m.save("01",profile("01"));m.start("01");m.tick();
+                for(int i=0;i<5;i++){clock.set(((Number)first(m).get("nextRetry")).longValue());m.tick();}
+                long start=clock.get();fatal.set("MAINTENANCE");clock.addAndGet(SlotManager.MAINTENANCE_RETRY_MS);m.tick();
+                check("WAITING_MAINTENANCE".equals(first(m).get("reason")),"label not switched");
+                fatal.set("CONNECT_FAILED");clock.addAndGet(SlotManager.MAINTENANCE_RETRY_MS);m.tick();
+                check("WAITING_MAINTENANCE".equals(first(m).get("reason")),"refused TCP during maintenance");
+                clock.set(start+SlotManager.MAINTENANCE_MAX_MS+1);m.tick();
+                check("MAINTENANCE_TOO_LONG".equals(first(m).get("error")),"window restarted: "+first(m));
+            }
+        });
+        test("login text asking to wait N seconds/minutes sets the next retry",()->{
+            check(SlotManager.loginWaitMs("Vui lòng chờ 30 giây rồi đăng nhập lại")==32_000,"giây");
+            check(SlotManager.loginWaitMs("Hãy đợi 2 phút")==122_000,"phút");
+            check(SlotManager.loginWaitMs("Thử lại sau 15s")==17_000,"s");
+            check(SlotManager.loginWaitMs("Tài khoản đang đăng nhập nơi khác")==0,"no wait");
+            check(SlotManager.loginWaitMs("Chờ 5 server")==0,"unit required");
+            check(SlotManager.loginWaitMs("Vui lòng chờ 999 phút")==SlotManager.LOGIN_WAIT_MAX_MS,"cap");
+            check(SlotManager.loginWaitMs(null)==0&&SlotManager.loginWaitMs("")==0,"empty");
+            AtomicLong clock=new AtomicLong(1000);
+            try(var m=new SlotManager(Files.createTempDirectory("nso-login-wait"),id->new SnapshotWorker(()->Map.of("inGame",false,"loginPhase","ERROR","fatalError","LOGIN_REJECTED","loginMessage","Vui lòng chờ 90 giây")),new Secrets.Memory(),true,clock::get)) {
+                m.save("01",profile("01"));m.start("01");m.tick();
+                check(((Number)first(m).get("nextRetry")).longValue()==1000+92_000,"wait ignored: "+first(m));
+                clock.addAndGet(30_000);check(((Number)first(m).get("retryInMs")).longValue()==62_000,"countdown");
+            }
+        });
+        test("unexplained connection failures are logged privately with the account masked",()->{
+            Path root=Files.createTempDirectory("nso-connect-diag");AtomicLong clock=new AtomicLong(1000);
+            try(var m=new SlotManager(root,id->new SnapshotWorker(()->Map.of("inGame",false,"loginPhase","ERROR","fatalError","LOGIN_REJECTED","loginMessage","Tài khoản UNIT01 đang online\nvui lòng chờ 10 giây")),new Secrets.Memory(),true,clock::get)) {
+                var p=profile("01");Data.section(p,"account").put("characterName","phanh");m.save("01",p);m.start("01");m.tick();
+                Path log=root.resolve("diagnostics/connect-slot-01.log");
+                check(Files.isRegularFile(log),"no diagnostic log");
+                check(Files.getPosixFilePermissions(log).equals(java.nio.file.attribute.PosixFilePermissions.fromString("rw-------")),"log permissions");
+                String text=Files.readString(log);
+                check(text.contains("LOGIN_REJECTED")&&text.contains("ERROR")&&text.contains("***")&&text.contains("10 gi"),"content: "+text);
+                check(!text.toLowerCase().contains("unit01")&&!text.contains("\\n"),"account or control char leaked: "+text);
+                check(m.events("01",-1).stream().noneMatch(e->Json.write(e).contains("online")),"alert text must stay out of events");
+                m.stop("01");m.delete("01");check(!Files.exists(log),"log kept after delete");
+            }
+            check(ConnectDiagnostics.sanitize("Nhân vật Phanh bị kick",List.of("phanh"))
+                .equals("Nhân vật *** bị kick"),"case-insensitive mask");
+        });
         test("supervisor retry budget / backoff / terminal login errors",()->{
             AtomicLong clock=new AtomicLong();AtomicInteger spawns=new AtomicInteger();try(var m=new SlotManager(Files.createTempDirectory("nso-retry"),id->new Stub(spawns),new Secrets.Memory(),true,clock::get)){
                 m.save("01",profile("01"));m.start("01");m.tick();check(first(m).get("state").equals("RECONNECTING"),"retry");m.tick();check(spawns.get()==1,"backoff ignored");for(int i=0;i<5;i++){

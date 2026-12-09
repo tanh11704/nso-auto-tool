@@ -14,6 +14,13 @@ vm.runInContext(fs.readFileSync(require('node:path').join(__dirname,'../resource
 assert.match(vm.runInContext("activity({reason:'WAITING_MAINTENANCE',error:'MAINTENANCE'})",context),/Server bảo trì.*5 phút/);
 assert.match(vm.runInContext("errorMessages.MAINTENANCE_TOO_LONG",context),/8 giờ/);
 assert.match(vm.runInContext("retryLine({state:'RECONNECTING',nextRetry:300000})",context),/Thử lại lúc/);
+// The daemon sends the remaining time (no browser/VPS clock skew); every SSE tick redraws it as a countdown.
+assert.match(vm.runInContext("retryLine({state:'RECONNECTING',nextRetry:300000,retryInMs:272400})",context),/^Thử lại sau 4:33 \(lúc /);
+assert.match(vm.runInContext("retryLine({state:'RECONNECTING',nextRetry:300000,retryInMs:3723000})",context),/Thử lại sau 1:02:03/);
+assert.match(vm.runInContext("retryLine({state:'RECONNECTING',nextRetry:300000,retryInMs:0})",context),/Thử lại sau 0:00/);
+assert.equal(vm.runInContext("retryLine({state:'RUNNING',nextRetry:0,retryInMs:0})",context),'');
+assert.match(vm.runInContext("activity({reason:'WAITING_SERVER',error:'CONNECT_FAILED',loginMessage:'Máy chủ đang quá tải',snapshot:{}})",context),/Không kết nối được server.*8 giờ.*lỗi gần nhất.*Game báo: “Máy chủ đang quá tải”/);
+assert.match(vm.runInContext("errorMessages.SERVER_UNREACHABLE_TOO_LONG",context),/8 giờ/);
 assert.match(vm.runInContext("activity({state:'ERROR',reason:'',error:'BAD_PASSWORD',snapshot:{}})",context),/BAD_PASSWORD|mật khẩu/);
 const good='ab'.repeat(32),other='cd'.repeat(32);
 (async()=>{
