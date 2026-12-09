@@ -42,7 +42,7 @@ assert.match(text($('featureFields')),/Chỉ dành cho ô Đánh quái/);
 console.log('PASS daily tab edits schedule/time/return map for a grinder and explains why a Fan cannot use it');
 const base={id:'01',role:'GRINDER',server:'Bokken',network:'shared',state:'RUNNING',desired:true,reason:'GRINDING',rates:{},snapshot:{characterName:'a',map:1,zone:0},
  daily:{phase:'IDLE',schedule:true,time:'06:30',lastDate:'2026-12-08',lastResult:'DONE'}};
-let card=slotCard(base);assert.match(text(slotCard({...base,bagFull:true,snapshot:{...base.snapshot,bagFree:1,bagSize:24}})),/Hành trang: 1\\/24 ô trống/);
+let card=slotCard(base);assert.ok(all(slotCard({...base,grindStopped:true}),n=>n.tag==='button').some(b=>b.textContent==='Bắt đầu lại'),'manual restart after death limit');assert.match(text(slotCard({...base,bagFull:true,snapshot:{...base.snapshot,bagFree:1,bagSize:24}})),/Hành trang: 1\\/24 ô trống/);
 assert.match(text(card),/NV hằng ngày: tự chạy lúc 06:30 · lần cuối 08\\/12: Hoàn thành/);
 let button=all(card,n=>n.tag==='button').find(b=>b.textContent==='Làm NV ngày');assert.ok(button,'start button on a running grinder');
 globalThis.startButton=button;
@@ -62,4 +62,6 @@ console.log('PASS card shows schedule, last result and live quest count; start/s
  await new Promise(r=>setTimeout(r,20));
  assert.equal(JSON.stringify(posts),JSON.stringify([['/api/slots/01/daily',{action:'start'}]]),'button posts the start action');
  console.log('PASS “Làm NV ngày” posts {action:start} to the slot');
+ await vm.runInContext("restartStoppedGrind('01')",context);assert.equal(JSON.stringify(posts.slice(-2)),JSON.stringify([['/api/slots/01/stop',{}],['/api/slots/01/start',{}]]),'manual restart stops before starting');
+ console.log('PASS death-limit restart explicitly stops then starts the slot');
 })().catch(e=>{console.error(e);process.exit(1);});

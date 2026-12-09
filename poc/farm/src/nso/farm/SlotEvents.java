@@ -31,6 +31,8 @@ public final class SlotEvents {
         try {
             Data.privateDir(dir);Path file=dir.resolve("slot-"+id+".jsonl");
             String line=Json.write(event)+"\n";
+            if(Files.isSymbolicLink(file))throw new IOException("INVALID_EVENT_FILE");
+            if(Files.exists(file))Files.setPosixFilePermissions(file,PosixFilePermissions.fromString("rw-------"));
             if(Files.exists(file)&&Files.size(file)+line.length()>MAX_BYTES)Files.move(file,file.resolveSibling(file.getFileName()+".1"),StandardCopyOption.REPLACE_EXISTING);
             if(!Files.exists(file))Files.createFile(file,PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
             Files.setPosixFilePermissions(file,PosixFilePermissions.fromString("rw-------"));

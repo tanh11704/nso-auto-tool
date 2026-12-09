@@ -14,6 +14,7 @@ vm.runInContext(fs.readFileSync(require('node:path').join(__dirname,'../resource
 assert.match(vm.runInContext("activity({reason:'WAITING_MAINTENANCE',error:'MAINTENANCE'})",context),/Server bảo trì.*5 phút/);
 assert.match(vm.runInContext("errorMessages.MAINTENANCE_TOO_LONG",context),/8 giờ/);
 assert.match(vm.runInContext("retryLine({state:'RECONNECTING',nextRetry:300000})",context),/Thử lại lúc/);
+assert.match(vm.runInContext("activity({state:'ERROR',reason:'',error:'BAD_PASSWORD',snapshot:{}})",context),/BAD_PASSWORD|mật khẩu/);
 const good='ab'.repeat(32),other='cd'.repeat(32);
 (async()=>{
  // The page loaded with no link and nothing remembered: the form stays, nothing is sent.

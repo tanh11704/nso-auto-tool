@@ -261,7 +261,7 @@ public final class LegacyGamePort implements LoginController.Port {
         if("BUFFER".equals(profile.get("role"))) {
             var cfg=Data.section(profile,"buff");
             var settings=List.of(cfg.getOrDefault("returnAfterBuff",false),cfg.getOrDefault("anchorMode","ZONE_POLE"),cfg.getOrDefault("followMap",-1),Profiles.targetSlots(profile),cfg.get("skills"));
-            if(stationSettings!=null&&!stationSettings.equals(settings)){visit.reset();follower.reset();returnNavigator.reset();}
+            if(stationSettings!=null&&!stationSettings.equals(settings)){var home=visit.home();visit.reset();if(recovery.recovering()&&home!=null)visit.home(home);follower.reset();returnNavigator.reset();}
             stationSettings=settings;
             Object job=r.get("aM","a",type("be"),character());
             if(job==null||number("be","E",int.class,job)!=6)throw new IllegalStateException("FAN_CLASS_REQUIRED");
@@ -531,7 +531,7 @@ public final class LegacyGamePort implements LoginController.Port {
             if(anchor==null){buffReason=followReason="WAITING_ZONE_POLE";return true;}
             visit.home(anchor);anchorSource=Data.str(cfg,"anchorMode");
         }
-        var home=visit.home();boolean atHome=home!=null&&map==home.map()&&zone==home.zone()&&Math.abs((long)x-home.x())<=12&&Math.abs((long)y-home.y())<=12;
+        var home=visit.home();boolean atHome=home!=null&&(travelThread==null||!travelThread.isAlive())&&map==home.map()&&zone==home.zone()&&Math.abs((long)x-home.x())<=12&&Math.abs((long)y-home.y())<=12;
         var action=recovery.tick(alive,enabled,atHome,((Number)cfg.getOrDefault("reviveSelfWaitSeconds",30)).intValue(),now);
         switch(action) {
             case READY: return false;
@@ -540,7 +540,7 @@ public final class LegacyGamePort implements LoginController.Port {
                 catch(IllegalStateException busy){if(!Set.of("NOT_DEAD","TRAVEL_IN_PROGRESS","NOT_IN_GAME").contains(busy.getMessage()))throw busy;}
                 break;
             case HOME:
-                if(home==null){buffReason=followReason="WAITING_ZONE_POLE";return true;}
+                if(home==null)throw new IllegalStateException("SELF_HOME_UNKNOWN");
                 var ctx=new FollowController.Context(true,true,travelThread!=null&&travelThread.isAlive(),map,zone,home.map(),x,y,"home",null,12,12,128);
                 executeMovement(returnNavigator.known(ctx,home,now),now);break;
             case WAIT: break;

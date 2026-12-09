@@ -16,7 +16,7 @@ sed 's/^/     /' /tmp/check.txt | grep -v '^     *{' | tail -14
 t "env selects Vietnam time zone" "$(grep -c '^NSO_FARM_TZ=Asia/Ho_Chi_Minh$' /etc/nso-farm/nso-farmd.env)" 1
 # Daemon as nso, with the unit's environment and ExecStart arguments.
 q() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
-as_nso() { cmd="exec env NSO_POC_ROOT=/var/lib/nso-farm/runtime NSO_POC_UNSHARE=/opt/nso/bin/unshare NSO_FARM_JAVA_OPTS=-Xmx256m"
+as_nso() { cmd="exec env NSO_POC_ROOT=/var/lib/nso-farm/runtime NSO_POC_UNSHARE=/opt/nso/bin/unshare NSO_FARM_JAVA_OPTS=-Xmx256m NSO_FARM_TZ=Asia/Ho_Chi_Minh"
   for a in "$@"; do cmd="$cmd $(q "$a")"; done; su -s /bin/sh -c "$cmd" nso; }
 start() { as_nso /opt/nso/poc/nso-farmd --mode fake --port 8787 --state /var/lib/nso-farm/state --public-origin https://farm.test --keep-token --viewer > /tmp/daemon.log 2>&1 & echo $! > /tmp/daemon.pid
   for _ in $(seq 1 100); do wget -q -O /dev/null http://127.0.0.1:8787/ 2>/dev/null && return 0; sleep 0.2; done; return 1; }
@@ -24,6 +24,7 @@ stop() { kill "$(cat /tmp/daemon.pid)" 2>/dev/null; for _ in $(seq 1 50); do wge
 start; t "daemon starts as nso with the unit environment" "$?" 0
 token=$(cat /var/lib/nso-farm/state/token); viewer=$(cat /var/lib/nso-farm/state/viewer-token)
 t "admin API" "$(wget -q -O- --header "Authorization: Bearer $token" http://127.0.0.1:8787/api/info | grep -o '"role":"admin"')" '"role":"admin"'
+t "daemon schedules use Vietnam time" "$(wget -q -O- --header "Authorization: Bearer $token" http://127.0.0.1:8787/api/info | grep -o '"timeZone":"Asia/Ho_Chi_Minh"')" '"timeZone":"Asia/Ho_Chi_Minh"'
 t "viewer API" "$(wget -q -O- --header "Authorization: Bearer $viewer" http://127.0.0.1:8787/api/info | grep -o '"role":"viewer"')" '"role":"viewer"'
 t "tokens exist (64 hex)" "$(printf '%s%s' "$token" "$viewer" | grep -c '^[0-9a-f]\{128\}$')" 1
 t "no token in daemon log" "$(grep -c -e "$token" -e "$viewer" /tmp/daemon.log)" 0

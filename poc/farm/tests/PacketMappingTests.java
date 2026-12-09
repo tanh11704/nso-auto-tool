@@ -367,6 +367,8 @@ public final class PacketMappingTests {
                 check(capture(()->port.tickSelfRecovery(fanRecovery,13_000)).isEmpty(),"Fan repeated -9");
                 put("aM","cz",int.class,self,100);check(!port.tickSelfRecovery(fanRecovery,14_000),"Fan did not release scheduling at home");
                 check(r.get("B","c",type("c"),null)==null&&port.buffActive(),"Fan started a grind task");port.deactivate();
+                put("aM","cz",int.class,self,0);port.activate(fanRecovery,true);port.tickSelfRecovery(fanRecovery,20_000);put("aM","cz",int.class,self,100);
+                try{port.tickSelfRecovery(fanRecovery,21_000);throw new AssertionError("invented a home after starting dead");}catch(IllegalStateException expected){check("SELF_HOME_UNKNOWN".equals(expected.getMessage()),"missing-home code");}port.deactivate();
                 ok("Fan self revive: no cast when dead, one -9 after wait, scheduler restored at home without grinding");
                 ok("remap: the real grind task leaves a dead character alone when off, returns to the village when on, and keeps its map/zone");
             }

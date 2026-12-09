@@ -42,7 +42,7 @@ public final class Notifier implements AutoCloseable {
     }
     public static Map<String,Object> defaults(){return new LinkedHashMap<>(Map.of("enabled",false,"kind","telegram","chatId","","events",DEFAULT_EVENTS,"includeCharacterName",false));}
     static Map<String,Object> validate(Map<String,Object> input) {
-        var out=Data.copy(input);
+        var out=Data.copy(input);out.putIfAbsent("chatId","");
         if(!out.keySet().equals(defaults().keySet()))throw new IllegalArgumentException("INVALID_NOTIFY_CONFIG");
         Data.bool(out,"enabled");Data.bool(out,"includeCharacterName");
         if(!Set.of("telegram","discord").contains(Data.str(out,"kind")))throw new IllegalArgumentException("INVALID_NOTIFY_KIND");

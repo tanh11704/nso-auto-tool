@@ -113,6 +113,7 @@ public final class FarmTests {
             check(java.nio.file.attribute.PosixFilePermissions.toString(Files.getPosixFilePermissions(root.resolve("secrets"))).equals("rwx------"),"dir perms");
             check(!new String(Files.readAllBytes(root.resolve("secrets/slot-01.sec")),java.nio.charset.StandardCharsets.ISO_8859_1).contains("khẩu")
                 &&!Files.readString(root.resolve("secrets/slot-01.sec"),java.nio.charset.StandardCharsets.ISO_8859_1).contains("x\"\n"),"no plaintext on disk");
+            store.put("notify","notify-file-canary".toCharArray());check(new String(store.read("notify")).equals("notify-file-canary"),"notification secret ref");
             store.put("proxy-p1","other".toCharArray());
             // A file moved to another ref fails authentication (AAD binds the ref).
             Files.copy(root.resolve("secrets/proxy-p1.sec"),root.resolve("secrets/slot-02.sec"));
@@ -229,6 +230,7 @@ public final class FarmTests {
                 check(Files.getPosixFilePermissions(root.resolve("notify.json")).equals(java.nio.file.attribute.PosixFilePermissions.fromString("rw-------")),"notify file perms");
             }finally{server.stop(0);}
             for(String bad:List.of("http://discord.com/api/webhooks/123/abcdefghijk","https://evil.invalid/api/webhooks/123/abcdefghijk","https://discord.com.evil.invalid/api/webhooks/123/abcdefghijk","https://discord.com@evil.invalid/api/webhooks/123/abcdefghijk","https://discord.com/api/webhooks/123/abcdefghijk?x=1","https://discord.com:444/api/webhooks/123/abcdefghijk"))rejects(()->Notifier.destination("discord",bad.toCharArray()),"INVALID_NOTIFY_SECRET");
+            var discordConfig=Notifier.defaults();discordConfig.put("kind","discord");discordConfig.remove("chatId");check("".equals(Notifier.validate(discordConfig).get("chatId")),"optional Discord chatId");
             check(Notifier.destination("discord","https://discord.com/api/webhooks/123/abcdefghijk".toCharArray()).getHost().equals("discord.com"),"discord valid");
             rejects(()->Notifier.destination("telegram","1:abc/../../bad".toCharArray()),"INVALID_NOTIFY_SECRET");
         });
@@ -252,6 +254,15 @@ public final class FarmTests {
                 check(raw(daemon.port(),"GET","/api/slots/01/events?since=bad",host,null,viewer).contains("INVALID_EVENT_SINCE"),"invalid since");
                 check(raw(daemon.port(),"PUT","/api/notify/credentials",host,null,admin,Json.write(Map.of("secret","123456:api-test-canary"))).startsWith("HTTP/1.1 200"),"secret save");
                 String state=raw(daemon.port(),"GET","/api/notify",host,null,admin);check(state.contains("secretStored")&&!state.contains("api-test-canary"),"response leak");
+            }
+        });
+        test("Fan reconnect restores home before the first snapshot can recapture a village position",()->{
+            AtomicLong clock=new AtomicLong(1000);AtomicBoolean online=new AtomicBoolean(true);List<SnapshotWorker> workers=new ArrayList<>();var home=Map.<String,Object>of("map",14,"zone",2,"x",100,"y",100);
+            try(var m=new SlotManager(Files.createTempDirectory("nso-fan-home"),id->{var w=new SnapshotWorker(()->Map.of("inGame",online.get(),"homeAnchor",home,"mp",100,"maxMp",100,"visibleCharacters",List.of("external")));workers.add(w);return w;},new Secrets.Memory(),true,clock::get)) {
+                var p=buffer();Data.section(p,"buff").put("reviveSelf",true);m.save("02",p);m.start("02");m.tick();online.set(false);m.tick();online.set(true);clock.addAndGet(60_000);m.tick();
+                check(workers.size()==2,"no replacement");var commands=workers.get(1).commands;int coord=-1,snapshot=-1;
+                for(int i=0;i<commands.size();i++){if("coordination".equals(commands.get(i).get("cmd"))&&coord<0){coord=i;check(Json.write(Data.section(commands.get(i),"home")).equals(Json.write(home)),"home changed");}if("snapshot".equals(commands.get(i).get("cmd"))&&snapshot<0)snapshot=i;}
+                check(coord>=0&&coord<snapshot,"home restored too late");
             }
         });
         test("Fan self-revive profile migration and fake worker returns to its home anchor",()->{
@@ -292,6 +303,10 @@ public final class FarmTests {
                     snap.put("hp",100);m.tick();snap.put("hp",0);m.tick();
                     check(w.commands.stream().anyMatch(c->"deactivate".equals(c.get("cmd")))==mode.equals("STOP_GRIND"),"wrong death action");
                     check(m.events("01",-1).stream().filter(e->"DEATH_LIMIT".equals(e.get("code"))).count()==1,"limit event");
+                    if(mode.equals("NOTIFY")) {
+                        Data.section(p,"support").put("onDeathLimit","STOP_GRIND");m.save("01",p);m.tick();check("DEATH_LIMIT".equals(first(m).get("reason")),"new stop policy not applied");
+                        Data.section(p,"support").put("onDeathLimit","NOTIFY");m.save("01",p);m.tick();
+                    }
                     clock.addAndGet(DeathTracker.WINDOW_MS+1);snap.put("hp",100);m.tick();check(((Number)first(m).get("deathsLastHour")).intValue()==0,"old deaths remain");
                     if(mode.equals("STOP_GRIND")){check("DEATH_LIMIT".equals(first(m).get("reason")),"auto-resumed");Data.section(p,"support").put("onDeathLimit","NOTIFY");m.save("01",p);m.tick();check("GRINDING".equals(first(m).get("reason")),"explicit continue failed");}
                 }
@@ -310,6 +325,7 @@ public final class FarmTests {
                     check("BAG_FULL".equals(Data.map(first(m).get("daily")).get("lastResult")),"quest did not end early "+first(m));m.tick();m.tick();
                     check(worker.commands.stream().anyMatch(c->"deactivate".equals(c.get("cmd")))==mode.equals("STOP_GRIND"),"wrong action "+mode);
                     check(m.events("01",-1).stream().filter(e->"BAG_FULL".equals(e.get("code"))).count()==1,"repeated full event");
+                    snap.remove("bagFree");m.tick();check(Boolean.TRUE.equals(first(m).get("bagFull")),"missing telemetry cleared bag latch");
                     snap.put("bagFree",24);m.tick();snap.put("bagFree",0);m.tick();check(m.events("01",-1).stream().filter(e->"BAG_FULL".equals(e.get("code"))).count()==2,"not rearmed");
                 }
             }
@@ -340,6 +356,13 @@ public final class FarmTests {
                 m.save("01",p);m.start("01");m.tick();m.tick();check("IDLE".equals(Data.map(first(m).get("daily")).get("phase")),"early");
                 clock.addAndGet(60_000);m.tick();check("QUESTING".equals(Data.map(first(m).get("daily")).get("phase")),"not due at Vietnam 06:00");
                 check("+07:00".equals(m.timeInfo().get("utcOffset")),"offset");
+            }
+        });
+        test("a terminal failure after maintenance clears the maintenance reason",()->{
+            AtomicLong clock=new AtomicLong();AtomicReference<String> fatal=new AtomicReference<>("MAINTENANCE");
+            try(var m=new SlotManager(Files.createTempDirectory("nso-maint-terminal"),id->new SnapshotWorker(()->Map.of("inGame",false,"fatalError",fatal.get())),new Secrets.Memory(),true,clock::get)) {
+                m.save("01",profile("01"));m.start("01");m.tick();fatal.set("BAD_PASSWORD");clock.set(SlotManager.MAINTENANCE_RETRY_MS);m.tick();
+                check("ERROR".equals(first(m).get("state"))&&"BAD_PASSWORD".equals(first(m).get("error"))&&"".equals(first(m).get("reason")),"stale maintenance reason");
             }
         });
         test("maintenance waits five minutes without spending retries, recovers or expires after eight hours",()->{

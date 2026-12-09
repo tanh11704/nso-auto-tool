@@ -16,7 +16,7 @@ public final class SlotManager implements AutoCloseable {
     static final long LOGIN_REJECTED_RETRY_MS=30_000;
     static final long STABLE_SESSION_MS=5*60_000L;
     static final long MAINTENANCE_RETRY_MS=5*60_000L,MAINTENANCE_MAX_MS=8*60*60_000L;
-    private static final Set<String> TERMINAL=Set.of("BAD_PASSWORD","ACCOUNT_LOCKED","PROXY_DOWN","PROXY_AUTH_FAILED","PROXY_CREDENTIALS_REQUIRED","PROXY_DNS_FAILED","PROXY_NOT_FOUND","ARTIFACT_PIN_MISMATCH","NETWORK_GATE_P5","CHARACTER_SELECTION_REQUIRED","CHARACTER_NOT_FOUND","NO_CHARACTER","MANUAL_VERIFICATION_REQUIRED","FAN_CLASS_REQUIRED","SKILL_NOT_LEARNED","RECONFIGURE_REQUIRED","CREDENTIALS_REQUIRED","PINNED_SERVER_CHANGED","LEGACY_FETCH_GUARD_REQUIRED","UNSUPPORTED_SETTING","UNSUPPORTED_COMBAT_SETTING","UNSUPPORTED_FOOD_SETTING","UNSUPPORTED_FOOD_LEVEL","FOOD_LEVEL_NOT_BUYABLE","SUPPORT_SKILL_GRINDER_ONLY","HUD_PATCH_FAILED","INVALID_SCREEN_SIZE","UNSUPPORTED_LOOT_FILTER","UNSUPPORTED_FAR_BUFF","UNSUPPORTED_MOB_FILTER","UNSUPPORTED_POINTS_SETTING","LEGACY_RECOVERY_CANNOT_BE_DISABLED","P5_WINDOW_EXPIRED","P5_PROFILE_CHANGED","P5_SINGLE_SLOT_ONLY","P5_DIRECT_ONLY","SECONDARY_ACCOUNT_CONFIRMATION_REQUIRED","SERVER_OWNERSHIP_UNVERIFIED");
+    private static final Set<String> TERMINAL=Set.of("BAD_PASSWORD","ACCOUNT_LOCKED","SELF_HOME_UNKNOWN","PROXY_DOWN","PROXY_AUTH_FAILED","PROXY_CREDENTIALS_REQUIRED","PROXY_DNS_FAILED","PROXY_NOT_FOUND","ARTIFACT_PIN_MISMATCH","NETWORK_GATE_P5","CHARACTER_SELECTION_REQUIRED","CHARACTER_NOT_FOUND","NO_CHARACTER","MANUAL_VERIFICATION_REQUIRED","FAN_CLASS_REQUIRED","SKILL_NOT_LEARNED","RECONFIGURE_REQUIRED","CREDENTIALS_REQUIRED","PINNED_SERVER_CHANGED","LEGACY_FETCH_GUARD_REQUIRED","UNSUPPORTED_SETTING","UNSUPPORTED_COMBAT_SETTING","UNSUPPORTED_FOOD_SETTING","UNSUPPORTED_FOOD_LEVEL","FOOD_LEVEL_NOT_BUYABLE","SUPPORT_SKILL_GRINDER_ONLY","HUD_PATCH_FAILED","INVALID_SCREEN_SIZE","UNSUPPORTED_LOOT_FILTER","UNSUPPORTED_FAR_BUFF","UNSUPPORTED_MOB_FILTER","UNSUPPORTED_POINTS_SETTING","LEGACY_RECOVERY_CANNOT_BE_DISABLED","P5_WINDOW_EXPIRED","P5_PROFILE_CHANGED","P5_SINGLE_SLOT_ONLY","P5_DIRECT_ONLY","SECONDARY_ACCOUNT_CONFIRMATION_REQUIRED","SERVER_OWNERSHIP_UNVERIFIED");
     public static final class Slot {
         final String id;
         Map<String,Object> profile,snapshot=Map.of();
@@ -240,6 +240,7 @@ public final class SlotManager implements AutoCloseable {
             if(s.worker.alive())throw new IllegalStateException("STOP_FAILED");
             s.worker=null;
         }
+        interruptQuests(s,"STOPPED");
         s.daily.reset();s.taThu.reset();
         s.state=State.CONFIGURED;
         s.snapshot=Map.of();
@@ -292,6 +293,8 @@ public final class SlotManager implements AutoCloseable {
             s.worker.start();
             s.state=State.LOGGING_IN;
             s.worker.request(Map.of("cmd","configure","profile",effectiveProfile(s)));
+            // Restore the Fan's home before the first worker tick can capture its reconnect location as a new home.
+            if("BUFFER".equals(s.profile.get("role"))&&Data.bool(Data.section(s.profile,"buff"),"reviveSelf")&&!s.homeAnchor.isEmpty())coordinate(s);
             s.loginFinished=false;s.loginDeadline=clock.getAsLong()+60_000;
             if(!fake) {
                 char[] password=secrets.read("slot-"+s.id);
@@ -352,8 +355,8 @@ public final class SlotManager implements AutoCloseable {
             if(!s.applied){s.worker.request(Map.of("cmd","appControl","enabled",true));s.applied=true;}
             s.state=State.RUNNING;s.reason="APP_CONTROL";return;
         }
-        reviveTimeout(s);
         observeDeathLimit(s);
+        reviveTimeout(s);
         observeBag(s);
         if("GRINDER".equals(s.profile.get("role"))&&!s.bagFull&&!s.deathStopped&&s.applied&&activeQuest(s)==null) {
             var local=java.time.LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(clock.getAsLong()),zone);
@@ -384,7 +387,8 @@ public final class SlotManager implements AutoCloseable {
     }
     private void observeBag(Slot s)throws Exception {
         var support=Data.section(s.profile,"support");
-        boolean full=s.snapshot.get("bagFree") instanceof Number n&&n.intValue()<=Data.integer(support,"bagFullBelow",0,10);
+        if(!(s.snapshot.get("bagFree") instanceof Number n))return;
+        boolean full=n.intValue()<=Data.integer(support,"bagFullBelow",0,10);
         if(full&&!s.bagFull)event(s,"BAG_FULL",Map.of("bagFree",number(s.snapshot,"bagFree",0),"bagSize",number(s.snapshot,"bagSize",0)));
         s.bagFull=full;
         var quest=activeQuest(s);
@@ -406,8 +410,8 @@ public final class SlotManager implements AutoCloseable {
         boolean reached=limit>0&&count>=limit;
         if(reached&&!s.deathLimitNotified) {
             event(s,"DEATH_LIMIT",Map.of("deaths",count));
-            if("STOP_GRIND".equals(cfg.get("onDeathLimit"))&&"GRINDER".equals(s.profile.get("role")))s.deathStopped=true;
         }
+        if(reached&&"STOP_GRIND".equals(cfg.get("onDeathLimit"))&&"GRINDER".equals(s.profile.get("role")))s.deathStopped=true;
         s.deathLimitNotified=reached;
         if(s.deathStopped) {
             var quest=activeQuest(s);
@@ -579,6 +583,9 @@ public final class SlotManager implements AutoCloseable {
         if(leader!=null&&Data.str(party,"leaderName").isBlank())party.put("leaderName",Objects.toString(leader.snapshot.get("characterName"),""));
         return profile;
     }
+    private void interruptQuests(Slot s,String result) {
+        for(var quest:List.of(s.daily,s.taThu))if(quest.active())event(s,quest.spec().prefix()+"_FINISHED",Map.of("result",quest.result().isEmpty()?result:quest.result()));
+    }
     private void event(Slot s,String code,Map<String,Object> detail){
         var event=events.add(s.id,clock.getAsLong(),code,detail);
         if("BAG_FULL".equals(code)&&"CONTINUE".equals(Data.section(s.profile,"support").get("onBagFull")))return;
@@ -602,6 +609,7 @@ public final class SlotManager implements AutoCloseable {
     private static int number(Map<String,Object> m,String k,int fallback){return m.get(k) instanceof Number n?n.intValue():fallback;}
     public synchronized List<Map<String,Object>> events(String id,long since){required(id);return events.since(id,since);}
     private void fail(Slot s,String error){
+        s.reason="";
         event(s,"DISCONNECTED",Map.of("error",error));
         if(error.startsWith("PROXY_"))event(s,error,Map.of());
         try{
@@ -610,14 +618,14 @@ public final class SlotManager implements AutoCloseable {
                 if(s.worker.alive()){
                     s.desired=false;
                     s.state=State.ERROR;
-                    s.error="STOP_FAILED";event(s,"ERROR",Map.of("error",s.error));
+                    s.error="STOP_FAILED";interruptQuests(s,"ERROR_STOP_FAILED");s.daily.reset();s.taThu.reset();event(s,"ERROR",Map.of("error",s.error));
                     return;
                 }
             }
         }catch(Exception e){
             s.desired=false;
             s.state=State.ERROR;
-            s.error="STOP_FAILED";event(s,"ERROR",Map.of("error",s.error));
+            s.error="STOP_FAILED";interruptQuests(s,"ERROR_STOP_FAILED");s.daily.reset();s.taThu.reset();event(s,"ERROR",Map.of("error",s.error));
             return;
         }
         s.worker=null;
@@ -638,7 +646,7 @@ public final class SlotManager implements AutoCloseable {
         }
         if("MAINTENANCE_TOO_LONG".equals(error)||TERMINAL.contains(error)||!Data.bool(Data.section(s.profile,"support"),"autoReconnect")||s.retries>=5){
             s.appControl=false;
-            s.daily.reset();s.taThu.reset();
+            interruptQuests(s,"ERROR_"+error);s.daily.reset();s.taThu.reset();
             s.desired=false;
             s.state=State.ERROR;
             event(s,"ERROR",Map.of("error",s.error));
@@ -768,6 +776,7 @@ public final class SlotManager implements AutoCloseable {
         if("control".equals(request.get("op"))) {
             boolean enabled=Data.bool(request,"enabled");
             Object result=ProcessWorker.result(s.worker.request(Map.of("cmd","appControl","enabled",enabled)));
+            interruptQuests(s,"APP_CONTROL");
             s.appControl=enabled;s.applied=enabled;s.lastBuff=null;s.watchdog=false;s.daily.reset();s.taThu.reset();
             s.reason=enabled?"APP_CONTROL":"WAITING_ACTIVATION";
             return result;
@@ -825,7 +834,7 @@ public final class SlotManager implements AutoCloseable {
         proxies.remove(id);
     }
     public synchronized void expireP5(String id)throws Exception {
-        Slot slot=required(id);stop(id);slot.state=State.ERROR;slot.error="P5_WINDOW_EXPIRED";
+        Slot slot=required(id);stop(id);slot.state=State.ERROR;slot.error="P5_WINDOW_EXPIRED";event(slot,"ERROR",Map.of("error",slot.error));
     }
     private void ensureOpen(){
         if(closed)throw new IllegalStateException("DAEMON_CLOSED");
