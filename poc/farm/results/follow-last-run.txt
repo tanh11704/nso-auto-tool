@@ -1,4 +1,4 @@
-build OK: /private/tmp/nso-poc/build-follow-CITYtI/nso-poc.jar /private/tmp/nso-poc/build-follow-CITYtI/fake-midlet.jar
+build OK: /private/tmp/nso-poc/build-follow-tczPFk/nso-poc.jar /private/tmp/nso-poc/build-follow-tczPFk/fake-midlet.jar
 PASS visible target already in skill range causes no movement
 PASS approach uses bounded 300px steps and 1.5s throttle
 PASS lost target waits for visibility, searches sequentially and waits for zone ack
@@ -43,6 +43,7 @@ PASS real mode never enters simulated RUNNING
 PASS supervisor retry budget / backoff / terminal login errors
 PASS separate JVM workers / leader first / watchdog / stop
 PASS HTTP auth, origin, loopback host, profile, secrets redaction, SSE, frame
+PASS remote access: public origin validation, Host/Origin allowlists, stable tokens, read-only viewer
 PASS fake worker crash reconnects and delete purges private state
 PASS real-adapter lifecycle waits for login and sends credentials once, terminal errors stop
 PASS P5 review is private, exact, redacted and never starts or enables a worker
@@ -68,7 +69,7 @@ PASS Tà Thú profile: schedule only for GRINDER, HH:MM required, legacy profile
 PASS Tà Thú with a fake worker: after the daily quests, every turn, back to the grind map, once a day, refusals
 PASS a failed login reports the controller's own reason and the game's message, not LOGIN_TIMEOUT
 PASS a rejected login is retried after at least 30 s, not stopped
-TOTAL pass=43 fail=0
+TOTAL pass=44 fail=0
 PASS hide HUD: bP.x(aL) patched to a bare return, verified by the JVM; a mismatching class is refused
 PASS bv.s patched in memory before HTTP/DNS, original JAR unchanged
 PASS login/select/buff/revive/activate descriptors resolve against real PC classes
@@ -109,4 +110,4 @@ PASS real bridge PNG capture
 PASS deny-all canaries and audit hooks retained
 PASS worker stopped, no orphan
 PASS guarded worker logs exclude credential canary
-PASS active daemon/worker JAR unchanged; isolated build: /private/tmp/nso-poc/build-follow-CITYtI
+PASS active daemon/worker JAR unchanged; isolated build: /private/tmp/nso-poc/build-follow-tczPFk

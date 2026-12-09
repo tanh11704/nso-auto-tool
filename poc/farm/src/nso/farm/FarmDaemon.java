@@ -14,14 +14,19 @@ public final class FarmDaemon implements AutoCloseable {
     private final HttpServer http;
     private final SlotManager manager;
     private final String token,origin;
+    /** Read-only token, or null when the viewer role is off. */
+    private final String viewerToken;
+    private final RemoteAccess remote;
+    private final Set<String> allowedHosts,allowedOrigins;
     private final boolean fake;
     private final P5Policy p5;
     private final boolean live;
     private final ScheduledExecutorService supervisor=Executors.newSingleThreadScheduledExecutor();
     /** Separate thread: ps/lsof must never delay the slot supervisor tick. */
     private final ScheduledExecutorService metrics=Executors.newSingleThreadScheduledExecutor(r->{Thread t=new Thread(r,"farm-soak-metrics");t.setDaemon(true);return t;});
-    private final ExecutorService executor=new ThreadPoolExecutor(12,12,30,TimeUnit.SECONDS,new ArrayBlockingQueue<>(64));
-    private final Semaphore streams=new Semaphore(4);
+    /** Each SSE stream holds a thread: 4 admin + 6 viewer streams at most leave 6 threads for the API. */
+    private final ExecutorService executor=new ThreadPoolExecutor(16,16,30,TimeUnit.SECONDS,new ArrayBlockingQueue<>(64));
+    private final Semaphore streams=new Semaphore(4),viewerStreams=new Semaphore(6);
     private final FileChannel lockChannel;
     private final FileLock lock;
     private volatile boolean closed;
@@ -72,6 +77,10 @@ public final class FarmDaemon implements AutoCloseable {
         };
     }
     FarmDaemon(Path root,int port,boolean fake,Secrets secrets,Path approvedPolicyFile,boolean live,Resolver resolver)throws Exception {
+        this(root,port,fake,secrets,approvedPolicyFile,live,resolver,RemoteAccess.LOCAL);
+    }
+    FarmDaemon(Path root,int port,boolean fake,Secrets secrets,Path approvedPolicyFile,boolean live,Resolver resolver,RemoteAccess remote)throws Exception {
+        this.remote=remote;
         this.fake=fake;
         this.live=live&&!fake;
         if(this.live&&approvedPolicyFile!=null)throw new IllegalArgumentException("LIVE_MODE_TAKES_NO_POLICY");
@@ -81,10 +90,16 @@ public final class FarmDaemon implements AutoCloseable {
         lockChannel=FileChannel.open(root.resolve("daemon.lock"),StandardOpenOption.CREATE,StandardOpenOption.WRITE);
         lock=lockChannel.tryLock();
         if(lock==null)throw new IllegalStateException("DAEMON_ALREADY_RUNNING");
-        byte[] random=new byte[32];
-        new SecureRandom().nextBytes(random);
-        token=HexFormat.of().formatHex(random);
-        Data.save(root.resolve("token"),token+"\n");
+        String adminToken,readOnlyToken=null;
+        try{
+            adminToken=RemoteAccess.token(root.resolve("token"),remote.keepToken());
+            if(remote.viewer())readOnlyToken=RemoteAccess.token(root.resolve("viewer-token"),remote.keepToken());
+            else Files.deleteIfExists(root.resolve("viewer-token"));
+        }catch(Exception refused){
+            lock.release();lockChannel.close();
+            throw refused;
+        }
+        token=adminToken;viewerToken=readOnlyToken;
         // Short, private UDS paths, with a distinct namespace per persistent state directory.
         String namespace=HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(root.toAbsolutePath().toString().getBytes(StandardCharsets.UTF_8))).substring(0,10);
         Path work=nso.poc.common.Platform.runtimeRoot().resolve("farm-"+namespace);
@@ -103,6 +118,9 @@ public final class FarmDaemon implements AutoCloseable {
         });
         http=HttpServer.create(new InetSocketAddress("127.0.0.1",port),32);
         origin="http://127.0.0.1:"+http.getAddress().getPort();
+        Set<String> hosts=new LinkedHashSet<>(List.of("127.0.0.1:"+port(),"localhost:"+port())),origins=new LinkedHashSet<>(List.of(origin,"http://localhost:"+port()));
+        for(String o:remote.publicOrigins()){origins.add(o);hosts.add(RemoteAccess.authority(o));}
+        allowedHosts=Set.copyOf(hosts);allowedOrigins=Set.copyOf(origins);
         http.setExecutor(executor);
         http.createContext("/",this::handle);
         var expired=new java.util.concurrent.atomic.AtomicBoolean();
@@ -126,6 +144,7 @@ public final class FarmDaemon implements AutoCloseable {
         Path root=nso.poc.common.Platform.defaultFarmState();
         int port=8787;
         String mode="offline",prepareP5=null,approveP5=null,catalogServer=null;Path policyFile=null,catalogSuite=null;boolean openBrowser=false;
+        List<String> publicOrigins=new ArrayList<>();boolean keepToken=false,viewer=false,printLinks=false;
         for(int i=0;i<args.length;i++){
             switch(args[i]){
                 case "--state":root=Path.of(args[++i]);
@@ -146,10 +165,24 @@ public final class FarmDaemon implements AutoCloseable {
                 break;
                 case "--open":openBrowser=true;
                 break;
-                default:throw new IllegalArgumentException("usage: nso-farmd [--mode fake|offline|live|p5] [--policy FILE] [--state DIR] [--port 8787] [--prepare-p5 SLOT|--approve-p5 SLOT] [--import-catalog RMS_SUITE_DIR --server NAME] [--open]");
+                case "--public-origin":publicOrigins.add(args[++i]);
+                break;
+                case "--keep-token":keepToken=true;
+                break;
+                case "--viewer":viewer=true;
+                break;
+                case "--print-links":printLinks=true;
+                break;
+                default:throw new IllegalArgumentException("usage: nso-farmd [--mode fake|offline|live|p5] [--policy FILE] [--state DIR] [--port 8787] [--prepare-p5 SLOT|--approve-p5 SLOT] [--import-catalog RMS_SUITE_DIR --server NAME] [--open] [--public-origin https://HOST[:PORT]]... [--keep-token] [--viewer] [--print-links]");
             }
         }
         if(!Set.of("offline","fake","live","p5").contains(mode))throw new IllegalArgumentException("MODE_MUST_BE_fake_OR_offline_OR_live_OR_p5");
+        RemoteAccess remote=new RemoteAccess(publicOrigins,keepToken,viewer);
+        if(printLinks) {
+            // Reads the current token files of a (running or stopped) daemon; prints to this terminal only, never to a log.
+            for(String link:links(root,port,remote.publicOrigins()))System.out.println(link);
+            return;
+        }
         if(catalogSuite!=null) {
             // Offline: reads an existing client RMS cache (for example a worker's home/.microemulator/suite-nsotien).
             if(catalogServer==null)throw new IllegalArgumentException("SERVER_REQUIRED");
@@ -177,7 +210,7 @@ public final class FarmDaemon implements AutoCloseable {
         }
         if(mode.equals("p5")&&policyFile==null)throw new IllegalArgumentException("P5_POLICY_REQUIRED");
         if(!mode.equals("p5")&&policyFile!=null)throw new IllegalArgumentException("POLICY_REQUIRES_P5_MODE");
-        FarmDaemon daemon=new FarmDaemon(root,port,mode.equals("fake"),Secrets.forPlatform(root),policyFile,mode.equals("live"),LIVE_DNS);
+        FarmDaemon daemon=new FarmDaemon(root,port,mode.equals("fake"),Secrets.forPlatform(root),policyFile,mode.equals("live"),LIVE_DNS,remote);
         Runtime.getRuntime().addShutdownHook(new Thread(()->{
             try{
                 daemon.close();
@@ -185,12 +218,30 @@ public final class FarmDaemon implements AutoCloseable {
             }
         }));
         daemon.start();
-        System.out.println("NSO farm: http://127.0.0.1:"+daemon.port()+" · mode="+mode+" · token file="+root.resolve("token"));
+        System.out.println("NSO farm: http://127.0.0.1:"+daemon.port()+" · mode="+mode+" · token file="+root.resolve("token")
+            +(remote.publicOrigins().isEmpty()?"":" · public origin: "+String.join(", ",remote.publicOrigins()))+(viewer?" · có token chỉ xem":""));
         // The token travels in the URL fragment: the browser keeps it client-side (never in a request line or log).
+        // Without a terminal (systemd, nohup) stdout is a log: the links are not printed there, see --print-links.
         String login=daemon.loginUrl();
-        System.out.println("Mở dashboard (tự đăng nhập): "+login);
-        if(openBrowser)try{new ProcessBuilder("/usr/bin/open",login).inheritIO().start();}
+        if(System.console()!=null) {
+            for(String link:links(root,daemon.port(),remote.publicOrigins()))System.out.println(link);
+        } else System.out.println("Không có terminal: link đăng nhập không được ghi vào log. Lấy link bằng: nso-farmd --state "+root+" --port "+daemon.port()+" [--public-origin …] --print-links");
+        if(openBrowser&&System.console()!=null)try{new ProcessBuilder(nso.poc.common.Platform.os()==nso.poc.common.Platform.Os.LINUX?"xdg-open":"/usr/bin/open",login).inheritIO().start();}
         catch(Exception failed){System.out.println("Không mở được trình duyệt; hãy mở link ở trên.");}
+    }
+    /** Sign-in links from the token files: admin and (when present) viewer, for loopback and every public origin. */
+    static List<String> links(Path root,int port,List<String> publicOrigins)throws IOException {
+        List<String> origins=new ArrayList<>(publicOrigins);origins.add("http://127.0.0.1:"+port);
+        List<String> out=new ArrayList<>();
+        for(String[] kind:new String[][]{{"token","Mở dashboard (tự đăng nhập, toàn quyền)"},{"viewer-token","Link chỉ xem (gửi cho người theo dõi)"}}) {
+            Path file=root.resolve(kind[0]);
+            if(!Files.isRegularFile(file))continue;
+            String value=Files.readString(file).trim();
+            if(!value.matches("[0-9a-f]{64}"))continue;
+            for(String o:origins)out.add(kind[1]+": "+o+"/#token="+value);
+        }
+        if(out.isEmpty())out.add("Chưa có token trong "+root+"; khởi động daemon trước.");
+        return out;
     }
     /** Dashboard link that signs in by itself (the token is in the fragment, read by app.js and removed at once). */
     public String loginUrl(){return "http://127.0.0.1:"+port()+"/#token="+token;}
@@ -201,7 +252,7 @@ public final class FarmDaemon implements AutoCloseable {
             x.getResponseHeaders().set("X-Content-Type-Options","nosniff");
             x.getResponseHeaders().set("Referrer-Policy","no-referrer");
             String host=x.getRequestHeaders().getFirst("Host");
-            if(!Set.of("127.0.0.1:"+port(),"localhost:"+port()).contains(host==null?"":host)){
+            if(!allowedHosts.contains(host==null?"":host.toLowerCase(Locale.ROOT))){
                 json(x,403,Map.of("error","INVALID_HOST"));
                 return;
             }
@@ -214,21 +265,36 @@ public final class FarmDaemon implements AutoCloseable {
                 return;
             }
             String authorization=x.getRequestHeaders().getFirst("Authorization");
-            if(authorization==null||!MessageDigest.isEqual(("Bearer "+token).getBytes(StandardCharsets.UTF_8),authorization.getBytes(StandardCharsets.UTF_8))){
+            byte[] presented=authorization==null?new byte[0]:authorization.getBytes(StandardCharsets.UTF_8);
+            boolean admin=MessageDigest.isEqual(("Bearer "+token).getBytes(StandardCharsets.UTF_8),presented);
+            boolean viewer=!admin&&viewerToken!=null&&MessageDigest.isEqual(("Bearer "+viewerToken).getBytes(StandardCharsets.UTF_8),presented);
+            if(!admin&&!viewer){
                 json(x,401,Map.of("error","UNAUTHORIZED"));
                 return;
             }
             String requestOrigin=x.getRequestHeaders().getFirst("Origin");
-            if(requestOrigin!=null&&!Set.of(origin,origin.replace("127.0.0.1","localhost")).contains(requestOrigin)){
+            if(requestOrigin!=null&&!allowedOrigins.contains(requestOrigin)){
                 json(x,403,Map.of("error","INVALID_ORIGIN"));
                 return;
             }
+            if(viewer&&!RemoteAccess.viewerAllowed(method,path)){
+                json(x,403,Map.of("error","VIEWER_READ_ONLY"));
+                return;
+            }
             if(path.equals("/api/events")&&method.equals("GET")){
-                try { events(x); } catch (IOException disconnected) { /* SSE clients may close at any time. */ }
+                try { events(x,viewer?viewerStreams:streams); } catch (IOException disconnected) { /* SSE clients may close at any time. */ }
+                return;
+            }
+            if(viewer&&path.equals("/api/proxies")){
+                json(x,200,RemoteAccess.viewerProxies(manager.proxies()));
+                return;
+            }
+            if(viewer&&path.endsWith("/profile")){
+                json(x,200,RemoteAccess.viewerProfile(manager.profile(path.split("/")[3])));
                 return;
             }
             if(path.equals("/api/info")&&method.equals("GET")){
-                json(x,200,Map.of("unsupported",LegacyBridge.unsupportedPaths(),"grinderRequired",LegacyBridge.grinderRequiredPaths(),"mode",fake?"fake":live?"live":p5==null?"offline":"p5","liveEnabled",live||p5!=null,"profileApprovalRequired",!live&&(p5==null||p5.profileApprovalRequired()),"appEntries",NativeApp.entries(),"message",fake?"Mô phỏng offline; chưa kết nối game.":live?"Chạy thật: ô Chung IP kết nối trực tiếp, ô IP riêng đi qua proxy SOCKS5 của nó; worker chỉ ra mạng qua relay đã ghim, proxy lỗi thì ô dừng.":p5==null?"P5 chưa mở; cấu hình đang offline.":"P5: ô "+p5.slot()+" → "+p5.ip()+":"+p5.port()+"; hết hạn "+p5.deadline()));
+                json(x,200,Map.of("role",viewer?"viewer":"admin","unsupported",LegacyBridge.unsupportedPaths(),"grinderRequired",LegacyBridge.grinderRequiredPaths(),"mode",fake?"fake":live?"live":p5==null?"offline":"p5","liveEnabled",live||p5!=null,"profileApprovalRequired",!live&&(p5==null||p5.profileApprovalRequired()),"appEntries",NativeApp.entries(),"message",fake?"Mô phỏng offline; chưa kết nối game.":live?"Chạy thật: ô Chung IP kết nối trực tiếp, ô IP riêng đi qua proxy SOCKS5 của nó; worker chỉ ra mạng qua relay đã ghim, proxy lỗi thì ô dừng.":p5==null?"P5 chưa mở; cấu hình đang offline.":"P5: ô "+p5.slot()+" → "+p5.ip()+":"+p5.port()+"; hết hạn "+p5.deadline()));
                 return;
             }
             if(path.equals("/api/servers")&&method.equals("GET")){
@@ -396,7 +462,7 @@ public final class FarmDaemon implements AutoCloseable {
             bytes(x,200,name.endsWith(".js")?"text/javascript; charset=utf-8":name.endsWith(".css")?"text/css; charset=utf-8":"text/html; charset=utf-8",in.readAllBytes());
         }
     }
-    private void events(HttpExchange x)throws IOException,InterruptedException {
+    private void events(HttpExchange x,Semaphore streams)throws IOException,InterruptedException {
         if(!streams.tryAcquire()){
             json(x,429,Map.of("error","SSE_LIMIT"));
             return;

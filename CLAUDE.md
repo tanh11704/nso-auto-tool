@@ -25,7 +25,7 @@ poc/nso-farmd --mode live         # real servers via the daemon's egress relay
 poc/nso-poc runtime start --state /private/tmp/nso-poc/dev                 # single headless runtime PoC
 ```
 
-Dashboard: `http://127.0.0.1:8787`, bearer token is in `<state>/token` (regenerated each daemon start). The daemon prints a sign-in link `http://127.0.0.1:8787/#token=…` (fragment only, never sent to the server; `--open` opens it); the UI removes it from the address bar and remembers the token in localStorage until a 401. Daemon modes: `fake` (FakeWorkerMain, no game), `offline` (config only; real start returns `NETWORK_GATE_P5`), `live`, `p5` (needs an approved `--policy`). Stop a running daemon (Ctrl+C) before running `poc/build.sh`: it wipes `poc/build/`, which live workers load from.
+Dashboard: `http://127.0.0.1:8787`, bearer token is in `<state>/token` (regenerated each daemon start). The daemon prints a sign-in link `http://127.0.0.1:8787/#token=…` (fragment only, never sent to the server; `--open` opens it); the UI removes it from the address bar and remembers the token in localStorage until a 401. Remote access (P2): the daemon still binds loopback only; `--public-origin https://HOST` (repeatable) adds a proxy/tunnel entry point to the Host/Origin allowlists, `--keep-token` keeps tokens across restarts, `--viewer` adds a read-only `viewer-token` (GET allowlist in `RemoteAccess.viewerAllowed`, redacted profile/proxies), `--print-links` prints sign-in links; without a terminal no token is printed to the log. Daemon modes: `fake` (FakeWorkerMain, no game), `offline` (config only; real start returns `NETWORK_GATE_P5`), `live`, `p5` (needs an approved `--policy`). Stop a running daemon (Ctrl+C) before running `poc/build.sh`: it wipes `poc/build/`, which live workers load from.
 
 ## Tests
 
@@ -39,9 +39,10 @@ poc/farm/test-packets.sh      # real game.jar, fake world/socket, sandbox deny-a
 poc/farm/test-bridge.sh       # real worker over UDS, guard agent, readback/PNG
 poc/farm/test-p5-network.sh   # relay + sandbox + GCF, loopback TCP only
 poc/farm/test-follow.sh | test-visit.sh | test-app-mapping.sh   # aggregate suites in an ISOLATED build
-node poc/farm/tests/UIAppTests.js   # (also UIAuthTests, UISettingsTests, UIVisitTests, UICatalogTests, UIDailyTests, UITaThuTests, UILoginTests, UIGameViewTests)
+node poc/farm/tests/UIAppTests.js   # (also UIViewerTests, UIAuthTests, UISettingsTests, UIVisitTests, UICatalogTests, UIDailyTests, UITaThuTests, UILoginTests, UIGameViewTests)
 poc/farm/soak-offline.sh 5 2  # real guarded workers offline (minutes, workers), isolated build, RSS/thread/FD verdict
 poc/scripts/test-linux-docker.sh   # all offline suites on Linux in a LOCAL docker image (--pull never, --network none), netns + fail-closed runs
+poc/scripts/test-remote-caddy.sh   # P2 e2e: Linux daemon behind Caddy TLS (local images, --network none): Host/Origin, viewer, SSE, no token in log
 python3 tooling/check_legacy_descriptors.py   # every legacy member reference vs javap of pinned game.jar (--self-test)
 python3 tooling/check_docs.py --matrix   # docs links / required paths
 ```

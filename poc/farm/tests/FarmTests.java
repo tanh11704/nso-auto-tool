@@ -33,6 +33,23 @@ public final class FarmTests {
             check(e.getMessage().contains(code),"expected "+code+" got "+e.getMessage());
         }
     }
+    /** Raw HTTP/1.1 request, so tests can send any Host header (HttpClient refuses to set it). */
+    static String raw(int port,String method,String path,String host,String origin,String token)throws Exception{
+        return raw(port,method,path,host,origin,token,null);
+    }
+    static String raw(int port,String method,String path,String host,String origin,String token,String body)throws Exception{
+        try(var socket=new Socket(InetAddress.getLoopbackAddress(),port)){
+            socket.setSoTimeout(5000);
+            byte[] payload=body==null?new byte[0]:body.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            StringBuilder head=new StringBuilder(method+" "+path+" HTTP/1.1\r\nHost: "+host+"\r\nConnection: close\r\n");
+            if(origin!=null)head.append("Origin: ").append(origin).append("\r\n");
+            if(token!=null)head.append("Authorization: Bearer ").append(token).append("\r\n");
+            if(body!=null)head.append("Content-Type: application/json\r\n");
+            head.append("Content-Length: ").append(payload.length).append("\r\n\r\n");
+            var out=socket.getOutputStream();out.write(head.toString().getBytes(java.nio.charset.StandardCharsets.US_ASCII));out.write(payload);out.flush();
+            return new String(socket.getInputStream().readAllBytes(),java.nio.charset.StandardCharsets.UTF_8);
+        }
+    }
     static Map<String,Object> profile(String id){
         var p=Profiles.defaults(id);
         Data.section(p,"account").put("username","unit"+id);
@@ -221,6 +238,90 @@ public final class FarmTests {
                     check(client.send(whileStreaming,HttpResponse.BodyHandlers.ofString()).statusCode()==200,"SSE starved API");
                 }
                 check(client.send(HttpRequest.newBuilder(URI.create(base+"/app.js")).build(),HttpResponse.BodyHandlers.ofString()).body().contains("MÔ PHỎNG"),"UI asset");
+            }
+        });
+        test("remote access: public origin validation, Host/Origin allowlists, stable tokens, read-only viewer",()->{
+            check(RemoteAccess.origin("https://Farm.Example.test/").equals("https://farm.example.test"),"normalize");
+            check(RemoteAccess.origin("https://farm.example.test:443").equals("https://farm.example.test"),"default port dropped");
+            check(RemoteAccess.origin("https://vps.tail1234.ts.net:8443").equals("https://vps.tail1234.ts.net:8443"),"custom port kept");
+            check(RemoteAccess.origin("http://127.0.0.1:9000").equals("http://127.0.0.1:9000")&&RemoteAccess.origin("http://localhost:9000").equals("http://localhost:9000"),"ssh tunnel on another local port");
+            rejects(()->RemoteAccess.origin("http://farm.example.test"),"PUBLIC_ORIGIN_REQUIRES_HTTPS");
+            rejects(()->RemoteAccess.origin("http://203.0.113.5:8787"),"PUBLIC_ORIGIN_REQUIRES_HTTPS");
+            for(String bad:List.of("farm.example.test","https://u:p@farm.example.test","https://farm.example.test/app","https://farm.example.test/?x=1","https://farm.example.test/#t",
+                "https://[::1]:8787","ftp://farm.example.test","https://farm_example.test","https://farm.example.test:0","","https://-bad.test"))
+                rejects(()->RemoteAccess.origin(bad),"INVALID_PUBLIC_ORIGIN");
+            rejects(()->new RemoteAccess(List.of("https://a.test","https://b.test","https://c.test","https://d.test","https://e.test"),false,false),"TOO_MANY_PUBLIC_ORIGINS");
+            check(new RemoteAccess(List.of("https://a.test","https://A.test/"),false,false).publicOrigins().equals(List.of("https://a.test")),"dedup");
+            check(RemoteAccess.viewerAllowed("GET","/api/slots")&&RemoteAccess.viewerAllowed("GET","/api/slots/01/frame")&&RemoteAccess.viewerAllowed("GET","/api/catalog/Bokken")
+                &&!RemoteAccess.viewerAllowed("POST","/api/slots/01/start")&&!RemoteAccess.viewerAllowed("GET","/api/slots/01/app")&&!RemoteAccess.viewerAllowed("GET","/api/slots/01/profile/x")
+                &&!RemoteAccess.viewerAllowed("PUT","/api/slots/01/profile")&&!RemoteAccess.viewerAllowed("POST","/api/resume"),"viewer allowlist");
+            Path root=Files.createTempDirectory("nso-remote");
+            Files.writeString(root.resolve("viewer-token"),"f".repeat(64)+"\n");
+            String oldToken;
+            try(var daemon=new FarmDaemon(root,0,true,new Secrets.Memory())){
+                oldToken=Files.readString(root.resolve("token")).trim();
+                check(!Files.exists(root.resolve("viewer-token")),"stale viewer token kept while the viewer role is off");
+            }
+            var remote=new RemoteAccess(List.of("https://farm.example.test","http://localhost:9000"),true,true);
+            String token,viewerToken;
+            try(var daemon=new FarmDaemon(root,0,true,new Secrets.Memory(),null,false,FarmDaemon.LIVE_DNS,remote)){
+                daemon.start();int port=daemon.port();
+                token=Files.readString(root.resolve("token")).trim();viewerToken=Files.readString(root.resolve("viewer-token")).trim();
+                check(token.equals(oldToken),"--keep-token must reuse the existing owner-only token");
+                check(viewerToken.matches("[0-9a-f]{64}")&&!viewerToken.equals(token)&&!viewerToken.equals("f".repeat(64)),"fresh, distinct viewer token");
+                check(java.nio.file.attribute.PosixFilePermissions.toString(Files.getPosixFilePermissions(root.resolve("viewer-token"))).equals("rw-------"),"viewer token perms");
+                // Host allowlist (DNS rebinding) now includes exactly the public authorities.
+                check(raw(port,"GET","/","farm.example.test",null,null).startsWith("HTTP/1.1 200"),"public host serves UI");
+                check(raw(port,"GET","/","FARM.example.test",null,null).startsWith("HTTP/1.1 200"),"host is case-insensitive");
+                check(raw(port,"GET","/","localhost:9000",null,null).startsWith("HTTP/1.1 200"),"tunnel host");
+                check(raw(port,"GET","/","farm.example.test:8443",null,null).startsWith("HTTP/1.1 403"),"other port of the public host");
+                check(raw(port,"GET","/","evil.test",null,null).startsWith("HTTP/1.1 403"),"unknown host");
+                // Origin allowlist (CSRF): exact public origins only.
+                check(raw(port,"GET","/api/slots","farm.example.test","https://farm.example.test",token).startsWith("HTTP/1.1 200"),"public origin");
+                check(raw(port,"GET","/api/slots","farm.example.test","http://farm.example.test",token).contains("INVALID_ORIGIN"),"http variant of public origin");
+                check(raw(port,"GET","/api/slots","farm.example.test","https://evil.test",token).contains("INVALID_ORIGIN"),"foreign origin");
+                // Admin keeps full control.
+                check(raw(port,"PUT","/api/slots/01/profile","farm.example.test","https://farm.example.test",token,Json.write(profile("01"))).startsWith("HTTP/1.1 200"),"admin save");
+                // Viewer: read-only allowlist, redacted account and proxies.
+                String info=raw(port,"GET","/api/info","farm.example.test","https://farm.example.test",viewerToken);
+                check(info.contains("\"role\":\"viewer\""),"viewer role in info "+info);
+                check(raw(port,"GET","/api/info","farm.example.test",null,token).contains("\"role\":\"admin\""),"admin role in info");
+                check(raw(port,"GET","/api/slots","farm.example.test",null,viewerToken).startsWith("HTTP/1.1 200"),"viewer reads slots");
+                String prof=raw(port,"GET","/api/slots/01/profile","farm.example.test",null,viewerToken);
+                check(prof.startsWith("HTTP/1.1 200")&&!prof.contains("unit01")&&!prof.contains("passwordRef")&&prof.contains("\"server\""),"viewer profile redacted "+prof);
+                check(raw(port,"GET","/api/slots/01/profile","farm.example.test",null,token).contains("unit01"),"admin profile intact");
+                check(raw(port,"PUT","/api/proxies/proxy-01","farm.example.test",null,token,"{\"host\":\"proxy.example.test\",\"port\":1080,\"username\":\"puser\",\"maxSlots\":2}").startsWith("HTTP/1.1 200"),"admin proxy");
+                String px=raw(port,"GET","/api/proxies","farm.example.test",null,viewerToken);
+                check(px.contains("proxy-01")&&px.contains("\"maxSlots\":2")&&!px.contains("proxy.example.test")&&!px.contains("puser"),"viewer proxies redacted "+px);
+                for(String[] call:new String[][]{{"PUT","/api/slots/01/profile"},{"POST","/api/slots/01/start"},{"POST","/api/slots/01/stop"},{"PUT","/api/slots/01/credentials"},{"DELETE","/api/slots/01"},
+                    {"POST","/api/resume"},{"GET","/api/slots/01/app"},{"POST","/api/slots/01/app-key"},{"POST","/api/slots/01/daily"},{"PUT","/api/proxies/proxy-02"}}) {
+                    String r=raw(port,call[0],call[1],"farm.example.test",null,viewerToken,"{}");
+                    check(r.startsWith("HTTP/1.1 403")&&r.contains("VIEWER_READ_ONLY"),"viewer allowed "+call[0]+" "+call[1]+": "+r);
+                }
+                check(raw(port,"GET","/api/slots","farm.example.test",null,"0".repeat(64)).contains("UNAUTHORIZED"),"unknown token");
+                // Viewer streams have their own budget: a full viewer budget does not lock the admin out.
+                HttpClient client=HttpClient.newBuilder().connectTimeout(java.time.Duration.ofSeconds(3)).build();
+                var vsse=HttpRequest.newBuilder(URI.create("http://127.0.0.1:"+port+"/api/events")).header("Authorization","Bearer "+viewerToken).build();
+                List<java.io.InputStream> open=new ArrayList<>();
+                try{
+                    for(int i=0;i<6;i++){var r=client.send(vsse,HttpResponse.BodyHandlers.ofInputStream());check(r.statusCode()==200,"viewer stream "+i);r.body().readNBytes(14);open.add(r.body());}
+                    check(client.send(vsse,HttpResponse.BodyHandlers.ofString()).statusCode()==429,"viewer stream limit");
+                    var asse=client.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:"+port+"/api/events")).header("Authorization","Bearer "+token).build(),HttpResponse.BodyHandlers.ofInputStream());
+                    check(asse.statusCode()==200,"admin stream starved by viewers");open.add(asse.body());
+                    check(raw(port,"GET","/api/slots","127.0.0.1:"+port,null,token).startsWith("HTTP/1.1 200"),"API starved by streams");
+                }finally{for(var in:open)in.close();}
+                var links=FarmDaemon.links(root,port,remote.publicOrigins());
+                check(links.stream().anyMatch(l->l.endsWith("https://farm.example.test/#token="+token))&&links.stream().anyMatch(l->l.endsWith("https://farm.example.test/#token="+viewerToken))
+                    &&links.stream().anyMatch(l->l.endsWith("http://127.0.0.1:"+port+"/#token="+viewerToken)),"links "+links);
+            }
+            try(var daemon=new FarmDaemon(root,0,true,new Secrets.Memory(),null,false,FarmDaemon.LIVE_DNS,remote)){
+                check(Files.readString(root.resolve("token")).trim().equals(token)&&Files.readString(root.resolve("viewer-token")).trim().equals(viewerToken),"tokens survive a restart with --keep-token");
+            }
+            Files.setPosixFilePermissions(root.resolve("token"),java.nio.file.attribute.PosixFilePermissions.fromString("rw-r--r--"));
+            rejects(()->new FarmDaemon(root,0,true,new Secrets.Memory(),null,false,FarmDaemon.LIVE_DNS,remote).close(),"TOKEN_FILE_PERMISSIONS");
+            Files.setPosixFilePermissions(root.resolve("token"),java.nio.file.attribute.PosixFilePermissions.fromString("rw-------"));
+            try(var daemon=new FarmDaemon(root,0,true,new Secrets.Memory())){
+                check(!Files.readString(root.resolve("token")).trim().equals(token),"without --keep-token every start rotates the token");
             }
         });
         test("fake worker crash reconnects and delete purges private state",()->{

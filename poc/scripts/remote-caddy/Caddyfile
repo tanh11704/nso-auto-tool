@@ -1,0 +1,8 @@
+{
+	skip_install_trust
+	admin off
+}
+https://farm.test:8443 {
+	tls internal
+	reverse_proxy 127.0.0.1:8787
+}

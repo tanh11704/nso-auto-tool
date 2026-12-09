@@ -173,3 +173,5 @@ dialog::backdrop{background:#0009}
 .lookup-row code{color:#8fc1ff}.lookup-row span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}.chips .chip{display:inline-flex;align-items:center;gap:6px}
 .chips .chip button{padding:0 6px;min-height:0;line-height:18px}
+/* Read-only viewer (daemon --viewer): status, progress and game view only. */
+body.viewer #add,body.viewer #proxySettings,body.viewer #resume,body.viewer #settingsTab,body.viewer #appTab,body.viewer #settings,body.viewer #app,body.viewer .panel-foot{display:none!important}

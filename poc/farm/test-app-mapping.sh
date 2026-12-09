@@ -25,7 +25,7 @@ for test in NativeAppTests PacketMappingTests; do
 done
 java -Djava.awt.headless=true -Dnso.poc.home="$here" -cp "$test_classpath" nso.farm.BridgeTests "$out/nso-poc.jar"
 node --check "$here/farm/resources/farm/app.js"
-for test in UIAppTests UIAuthTests UISettingsTests UIVisitTests; do
+for test in UIAppTests UIAuthTests UISettingsTests UIVisitTests UIViewerTests; do
   node "$here/farm/tests/$test.js"
 done
 after=$(active_hash)

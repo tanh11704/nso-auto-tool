@@ -1,0 +1,18 @@
+images: apache/kafka:4.1.2 + caddy:2.10.2-alpine 2026-12-09T11:49:22Z
+PASS UI over HTTPS via Caddy (Host farm.test:8443 forwarded)
+PASS admin API with browser Origin
+PASS admin write with Origin
+PASS foreign Origin refused (CSRF)
+PASS Caddy serves no other host (TLS refused, never reaches the daemon)
+PASS daemon refuses a foreign Host itself (DNS rebinding)
+PASS no token refused
+PASS viewer reads slots
+PASS viewer role reported
+PASS viewer cannot write
+PASS viewer sees no proxy host
+PASS SSE streams through Caddy
+PASS direct plain HTTP to the daemon port still works on loopback
+TOTAL e2e pass=13 fail=0
+PASS daemon log (no terminal) contains no token
+PASS active poc/build/nso-poc.jar unchanged; isolated build: /private/tmp/nso-poc/build-remote-Kb4fHj
+overall status=0

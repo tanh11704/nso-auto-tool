@@ -374,3 +374,36 @@ Trạng thái (09/12/2026):
 - Linux: VERIFIED **trong container** (OrbStack arm64, Alpine, busybox `unshare`). PocTests 34, Mapping 10, Follow 14, Visit 19, Farm 43, P5Network 23, Packet 30, cùng NativeControl, NativeApp và Bridge đều PASS. Cả hai kiểm tra fail closed đều PASS.
 - PacketMappingTests từng FAIL một lần (`station failed to cast selected burst: DISABLED`), sau đó PASS 5/5 lần chạy lại. Nghi là test phụ thuộc thời gian; test này không bị sửa trong P1.
 - Chưa chạy trên VPS thật: Ubuntu 24.04+ chặn user namespace không đặc quyền qua AppArmor, nên khả năng phải thêm profile AppArmor hoặc đặt sysctl. UNKNOWN cho tới khi thử trên VPS.
+
+## Xem dashboard từ xa (P2, 09/12/2026)
+
+Daemon **vẫn chỉ bind `127.0.0.1`**. Trình duyệt ở xa đi qua một lối vào an toàn (SSH tunnel, Tailscale Serve hoặc reverse proxy có TLS). Mỗi lối vào được khai báo bằng `--public-origin`: Host và Origin của nó được thêm vào danh sách cho phép, còn các kiểm tra Host (chống DNS rebinding) và Origin (chống CSRF) vẫn giữ nguyên.
+
+| Cờ | Ý nghĩa |
+|---|---|
+| `--public-origin https://HOST[:PORT]` | Lặp được, tối đa 4. Chỉ nhận `https`. `http` chỉ được dùng với `127.0.0.1`/`localhost` (SSH tunnel sang một cổng khác). Không nhận path, query, user hay IPv6 |
+| `--keep-token` | Giữ `<state>/token` (và `viewer-token`) qua các lần restart, để người dùng không bị đăng xuất khi service khởi động lại. Nếu file token để quyền rộng hơn 0600 thì daemon từ chối chạy (`TOKEN_FILE_PERMISSIONS`). Muốn thu hồi thì xoá file rồi restart |
+| `--viewer` | Tạo thêm token **chỉ xem** (`<state>/viewer-token`). Người có token này chỉ GET được thẻ ô, SSE, màn hình game, skill, danh mục, cùng profile và proxy **đã che** (không có tên đăng nhập, ref mật khẩu, host hay user proxy). Mọi thao tác khác trả `403 VIEWER_READ_ONLY`. UI ẩn nút Thêm ô, Proxy, Cài đặt, Chức năng app và Lưu/Bắt đầu/Dừng/Xoá. Khi tắt cờ này, file `viewer-token` cũ bị xoá |
+| `--print-links` | In link đăng nhập (toàn quyền và chỉ xem) cho mọi origin từ file token, rồi thoát |
+
+Khi không chạy trong terminal (systemd, nohup), daemon **không in link có token ra log**, chỉ hướng dẫn dùng `--print-links`. Mỗi loại token có giới hạn SSE riêng (admin 4, viewer 6), nên người xem không chiếm hết kết nối của admin.
+
+Ba cách vào:
+- **SSH tunnel** (chỉ mình bạn): `ssh -L 9000:127.0.0.1:8787 user@vps`, chạy daemon với `--public-origin http://localhost:9000`, rồi mở link có `http://localhost:9000`. Nếu dùng đúng cổng 8787 ở máy mình thì không cần cờ.
+- **Tailscale Serve** (điện thoại, vài người tin cậy): `tailscale serve --bg 8787`, rồi chạy daemon với `--public-origin https://<máy>.<tailnet>.ts.net`. VPS không phải mở cổng public nào.
+- **Caddy + domain** (người không cài VPN được):
+  ```
+  farm.example.com {
+      reverse_proxy 127.0.0.1:8787
+  }
+  ```
+  và chạy daemon với `--public-origin https://farm.example.com --viewer --keep-token`. Nên thêm `basic_auth` của Caddy làm lớp xác thực thứ hai. Caddy mặc định chuyển nguyên Host, nên daemon nhận đúng `farm.example.com`.
+
+Ví dụ trên VPS: `poc/nso-farmd --mode live --state ~/.local/state/nso-farm --public-origin https://farm.example.com --viewer --keep-token`, rồi `poc/nso-farmd --state ~/.local/state/nso-farm --public-origin https://farm.example.com --print-links`.
+
+Kiểm thử:
+- `FarmTests` "remote access": kiểm tra origin, Host/Origin, token giữ qua restart và quyền file, quyền viewer, dữ liệu bị che, giới hạn SSE.
+- `UIViewerTests.js`: chế độ chỉ xem trên UI.
+- `poc/scripts/test-remote-caddy.sh`: chạy end-to-end daemon Linux sau Caddy (TLS nội bộ) với image có sẵn trên máy, `--network none`. Kết quả ở `poc/farm/results/remote-caddy-last-run.txt` (13/13 PASS, log không chứa token).
+
+Trạng thái: VERIFIED trên macOS và trong container Linux sau Caddy. Tailscale Serve chưa được thử, nên chưa rõ nó có giữ Host gốc hay không: UNKNOWN. Nếu Tailscale đổi Host thành `127.0.0.1:8787` thì vẫn được chấp nhận, vì Origin vẫn khớp `--public-origin`.
