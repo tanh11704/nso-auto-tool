@@ -346,6 +346,11 @@ public final class FarmDaemon implements AutoCloseable {
                 }
                 if(parts.length==5){
                     String op=parts[4];
+                    if(op.equals("events")&&method.equals("GET")) {
+                        String query=x.getRequestURI().getRawQuery();long since=-1;
+                        if(query!=null){if(!query.matches("since=[0-9]{1,18}"))throw new IllegalArgumentException("INVALID_EVENT_SINCE");since=Long.parseLong(query.substring(6));}
+                        json(x,200,manager.events(id,since));return;
+                    }
                     if(op.equals("prepare-p5")&&method.equals("POST")){json(x,200,manager.prepareP5(id,p5));return;}
                     if(op.equals("profile")&&method.equals("GET")){
                         json(x,200,manager.profile(id));

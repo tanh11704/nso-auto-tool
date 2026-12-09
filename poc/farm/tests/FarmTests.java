@@ -203,6 +203,21 @@ public final class FarmTests {
                 m.save("01",profile("01"));rejects(()->m.start("01"),"NETWORK_GATE_P5");check(first(m).get("state").equals("CONFIGURED"),"false state");
             }
         });
+        test("slot events: bounded ring, private rotated files, safe details, death and disconnect transitions",()->{
+            Path root=Files.createTempDirectory("nso-events");var events=new SlotEvents(root);
+            for(int i=0;i<205;i++)events.add("01",i,"LEVEL_UP",Map.of("level",i));
+            check(events.since("01",-1).size()==200&&events.since("01",203).size()==1,"ring/since");
+            rejects(()->events.add("01",1,"ERROR",Map.of("username","private")),"INVALID_EVENT_DETAIL");
+            Path file=root.resolve("events/slot-01.jsonl");check(Files.getPosixFilePermissions(file).equals(java.nio.file.attribute.PosixFilePermissions.fromString("rw-------")),"permissions");
+            Files.writeString(file,"x".repeat((int)SlotEvents.MAX_BYTES));events.add("01",206,"DIED",Map.of("map",14));check(Files.exists(file.resolveSibling("slot-01.jsonl.1")),"rotation");
+            AtomicLong clock=new AtomicLong(1000);Map<String,Object> snap=new HashMap<>(Map.of("inGame",true,"hp",10,"level",1,"map",14,"zone",2));
+            try(var m=new SlotManager(root,id->new SnapshotWorker(()->new HashMap<>(snap)),new Secrets.Memory(),true,clock::get)) {
+                m.save("01",profile("01"));m.start("01");m.tick();snap.put("hp",0);m.tick();m.tick();snap.put("hp",10);snap.put("level",2);m.tick();snap.put("inGame",false);m.tick();
+                var codes=m.events("01",-1).stream().map(e->e.get("code")).toList();
+                check(Collections.frequency(codes,"DIED")==1&&codes.containsAll(List.of("IN_GAME","REVIVED","LEVEL_UP","DISCONNECTED")),"transitions "+codes);
+            }
+            check(RemoteAccess.viewerAllowed("GET","/api/slots/01/events")&&!RemoteAccess.viewerAllowed("POST","/api/slots/01/events"),"viewer allowlist");
+        });
         test("schedule time zone: flag overrides env, invalid IDs fail, 06:00 Vietnam is 23:00 UTC",()->{
             check(FarmDaemon.timeZone("Asia/Ho_Chi_Minh","UTC").getId().equals("Asia/Ho_Chi_Minh"),"precedence");
             check(FarmDaemon.timeZone(null,"UTC").getId().equals("UTC"),"env");

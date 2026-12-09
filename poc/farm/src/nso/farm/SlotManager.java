@@ -24,6 +24,7 @@ public final class SlotManager implements AutoCloseable {
         State state=State.CONFIGURED;
         boolean desired,applied,watchdog,loginFinished,appControl;
         long loginDeadline,observedAt;
+        Integer lastHp,lastLevel;
         Map<String,Object> homeAnchor=Map.of();
         int retries;
         long maintenanceSince=-1;
@@ -45,6 +46,7 @@ public final class SlotManager implements AutoCloseable {
         }
     }
     private final Path root;
+    private final SlotEvents events;
     private final Factory factory;
     private final Secrets secrets;
     private final boolean fake;
@@ -93,6 +95,7 @@ public final class SlotManager implements AutoCloseable {
     SlotManager(Path root,Factory factory,Secrets secrets,boolean fake,LongSupplier clock,StartPolicy startPolicy)throws Exception {
         this.startPolicy=startPolicy;
         this.root=root;
+        this.events=new SlotEvents(root);
         this.factory=factory;
         this.secrets=secrets;
         this.fake=fake;
@@ -210,7 +213,7 @@ public final class SlotManager implements AutoCloseable {
         s.catalogRetryAt=0;
         s.wasRunning=false;
         s.reconnects=0;
-        s.connectedSince=0;
+        s.connectedSince=0;s.lastHp=null;s.lastLevel=null;
         s.rates.reset();
         s.state=State.STARTING;
         saveRunning();
@@ -246,6 +249,7 @@ public final class SlotManager implements AutoCloseable {
         factory.create(id).purge();
         secrets.delete("slot-"+id);
         Files.deleteIfExists(root.resolve("profiles/"+id+".json"));
+        events.delete(id);
         slots.remove(id);
     }
     private Slot required(String id){
@@ -320,7 +324,9 @@ public final class SlotManager implements AutoCloseable {
         // option was not honoured, so the slot stops instead of running with a setting silently ignored.
         if(!fake&&Data.bool(Data.section(s.profile,"display"),"hideHud")&&!Boolean.TRUE.equals(s.snapshot.get("hudHidden")))
             throw new IllegalStateException("HUD_PATCH_FAILED");
-        if(!s.loginFinished)s.connectedSince=clock.getAsLong();
+        if(!s.loginFinished){s.connectedSince=clock.getAsLong();event(s,"IN_GAME",Map.of());}
+        if(s.maintenanceSince>=0)event(s,"MAINTENANCE_ENDED",Map.of());
+        observeEvents(s);
         s.loginFinished=true;s.loginMessage="";
         s.maintenanceSince=-1;
         s.state=State.IN_GAME;
@@ -369,6 +375,7 @@ public final class SlotManager implements AutoCloseable {
         // original grind spot, not to wherever the quest stopped.
         if(fixed<0&&s.pendingMap>=0&&today.equals(s.pendingDate)){map=s.pendingMap;zone=s.pendingZone;}
         quest.start(trigger,map,zone,clock.getAsLong());
+        event(s,quest.spec().prefix()+"_STARTED",Map.of("trigger",trigger));
         s.pendingMap=map;s.pendingZone=zone;s.pendingDate=today;saveDaily();
     }
     /** Perform one controller action; the worker command is named like the snapshot section ("daily" / "taThu"). */
@@ -389,6 +396,7 @@ public final class SlotManager implements AutoCloseable {
                 // Today counts as run whatever the outcome, so a stalled run is not repeated all day by the schedule.
                 String today=java.time.LocalDate.ofInstant(java.time.Instant.ofEpochMilli(now),zone).toString();
                 if(quest==s.daily){s.dailyDate=today;s.dailyResult=quest.result();}else{s.taThuDate=today;s.taThuResult=quest.result();}
+                event(s,quest.spec().prefix()+"_FINISHED",Map.of("result",quest.result()));
                 s.pendingMap=-1;s.pendingZone=-1;s.pendingDate="";saveDaily();
                 s.applied=false;s.lastBuff=null; // the normal path re-activates grinding on the next tick
             }
@@ -509,24 +517,43 @@ public final class SlotManager implements AutoCloseable {
         if(leader!=null&&Data.str(party,"leaderName").isBlank())party.put("leaderName",Objects.toString(leader.snapshot.get("characterName"),""));
         return profile;
     }
+    private void event(Slot s,String code,Map<String,Object> detail){events.add(s.id,clock.getAsLong(),code,detail);}
+    private void observeEvents(Slot s) {
+        if(s.snapshot.get("hp") instanceof Number n) {
+            int hp=n.intValue();
+            if(s.lastHp!=null&&s.lastHp>0&&hp<=0)event(s,"DIED",position(s));
+            if(s.lastHp!=null&&s.lastHp<=0&&hp>0)event(s,"REVIVED",position(s));
+            s.lastHp=hp;
+        }
+        if(s.snapshot.get("level") instanceof Number n) {
+            if(s.lastLevel!=null&&n.intValue()>s.lastLevel)event(s,"LEVEL_UP",Map.of("level",n.intValue()));
+            s.lastLevel=n.intValue();
+        }
+    }
+    private static Map<String,Object> position(Slot s){return Map.of("map",number(s.snapshot,"map",-1),"zone",number(s.snapshot,"zone",-1));}
+    private static int number(Map<String,Object> m,String k,int fallback){return m.get(k) instanceof Number n?n.intValue():fallback;}
+    public synchronized List<Map<String,Object>> events(String id,long since){required(id);return events.since(id,since);}
     private void fail(Slot s,String error){
+        event(s,"DISCONNECTED",Map.of("error",error));
+        if(error.startsWith("PROXY_"))event(s,error,Map.of());
         try{
             if(s.worker!=null){
                 s.worker.close();
                 if(s.worker.alive()){
                     s.desired=false;
                     s.state=State.ERROR;
-                    s.error="STOP_FAILED";
+                    s.error="STOP_FAILED";event(s,"ERROR",Map.of("error",s.error));
                     return;
                 }
             }
         }catch(Exception e){
             s.desired=false;
             s.state=State.ERROR;
-            s.error="STOP_FAILED";
+            s.error="STOP_FAILED";event(s,"ERROR",Map.of("error",s.error));
             return;
         }
         s.worker=null;
+        s.lastHp=null;s.lastLevel=null;
         s.snapshot=Map.of();
         s.applied=false;
         s.lastBuff=null;
@@ -535,7 +562,7 @@ public final class SlotManager implements AutoCloseable {
         s.error=error;
         if("MAINTENANCE".equals(error)&&Data.bool(Data.section(s.profile,"support"),"autoReconnect")) {
             long now=clock.getAsLong();
-            if(s.maintenanceSince<0)s.maintenanceSince=now;
+            if(s.maintenanceSince<0){s.maintenanceSince=now;event(s,"MAINTENANCE_STARTED",Map.of());}
             if(now-s.maintenanceSince<=MAINTENANCE_MAX_MS) {
                 s.reason="WAITING_MAINTENANCE";s.state=State.RECONNECTING;s.nextRetry=now+MAINTENANCE_RETRY_MS;s.reconnects++;return;
             }
@@ -546,6 +573,8 @@ public final class SlotManager implements AutoCloseable {
             s.daily.reset();s.taThu.reset();
             s.desired=false;
             s.state=State.ERROR;
+            event(s,"ERROR",Map.of("error",s.error));
+            if("MAINTENANCE_TOO_LONG".equals(error))event(s,error,Map.of());
             saveRunning();
             return;
         }

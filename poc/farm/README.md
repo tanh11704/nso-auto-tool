@@ -419,3 +419,5 @@ Hướng dẫn đầy đủ nằm ở [../deploy/README.md](../deploy/README.md)
 - A2 — Bảo trì chờ 5 phút mỗi lần, không trừ retry; quá 8 giờ báo `MAINTENANCE_TOO_LONG`. Tắt autoReconnect vẫn dừng ngay. Thẻ ô hiện giờ thử lại. VERIFIED offline; bảo trì thật UNKNOWN.
 
 - A3 — `--time-zone <IANA>` thắng `NSO_FARM_TZ`; không cấu hình thì giữ múi giờ máy. `/api/info` có `timeZone`, `utcOffset`, `serverTime`; UI hiển thị múi giờ và giờ daemon. ID sai: `INVALID_TIME_ZONE`. VERIFIED offline lịch 06:00 Việt Nam tại 23:00 UTC hôm trước.
+
+- A9 — Nhật ký 200 sự kiện/ô trong RAM, `GET /api/slots/<id>/events?since=<ms>` lọc `at > since` (viewer được xem). Lưu `events/slot-XX.jsonl` 0600, xoay 1 MiB và giữ một bản cũ; lịch sử API tính từ lần daemon chạy, file giữ qua restart. Chi tiết chỉ có số/mã, không có tài khoản/địa chỉ/secret. Vào game, văng, ERROR, bảo trì, chết/sống lại, lên cấp, bắt đầu/kết thúc quest và proxy lỗi đã nối. VERIFIED offline.
