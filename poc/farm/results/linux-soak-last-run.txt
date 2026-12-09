@@ -1,0 +1,13 @@
+Linux container (apache/kafka:4.1.2, Alpine arm64), --network none, installed bundle as user nso: check-host.sh --no-systemd --soak 10 2 — 2026-12-09
+OK   user nso tồn tại
+OK   Java 21
+     AppArmor không chặn user namespace (không cần profile)
+OK   user nso tạo được network namespace riêng (chỉ có lo)
+OK   doctor: jar đã ghim, lớp chặn mạng có sẵn, runtime root /var/lib/nso-farm/runtime
+     soak offline 10 phút, 2 worker: /var/lib/nso-farm/runtime/soak-20261209-120826 (worker thật, không đăng nhập, không mạng)
+soak minutes=10 workers=2 calls=1734 errors=0 warmupSeconds=60
+PASS slot 1 rssMB 90->84 slopeMBperHour -41.0 (not judged under 30 min) threads 27..27 fds 13..13 samples 18
+PASS slot 2 rssMB 89->83 slopeMBperHour -45.8 (not judged under 30 min) threads 27..27 fds 13..13 samples 18
+VERDICT PASS (offline worker only; in-game/network soak is P6)
+OK   soak offline đạt
+TỔNG: đạt

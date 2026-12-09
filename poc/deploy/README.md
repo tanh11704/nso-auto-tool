@@ -78,6 +78,7 @@ Chạy lại `deploy.sh user@vps`. Service đang chạy vẫn giữ bản cũ ch
 ## Kiểm thử
 
 - `poc/scripts/test-deploy-docker.sh`: chạy trên Mac, dùng image có sẵn trên máy, `--network none`. Nó đóng gói, cài `--no-systemd`, chạy `check-host.sh` kèm soak bằng user `nso`, chạy daemon với đúng môi trường của unit, restart (`--keep-token`), cài đè, và kiểm tra hai trường hợp phải từ chối: file `unshare` mà người khác ghi được, và bundle bị sửa. Kết quả ở `poc/farm/results/deploy-docker-last-run.txt`.
+- Soak 10 phút với 2 worker trên Linux (bundle đã cài, user `nso`): 1734 lệnh gọi, 0 lỗi, RSS mỗi worker khoảng 85–90 MB, thread 27 và FD 13 không đổi. Xem `poc/farm/results/linux-soak-last-run.txt`. Đây chỉ là worker offline; soak trong game qua mạng thuộc P6.
 - Trạng thái:
   - VERIFIED trong container Alpine (busybox `unshare`, nhánh `su`).
   - Chưa thử trên VPS thật nên còn UNKNOWN: systemd (unit, `ImportCredential`, `systemd-analyze verify`), AppArmor trên Ubuntu 24.04, nhánh `runuser`/`useradd` của Debian/Ubuntu. `check-host.sh` kiểm tra những mục này ngay trên VPS.

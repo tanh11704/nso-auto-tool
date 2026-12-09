@@ -1,4 +1,4 @@
-images: apache/kafka:4.1.2 + caddy:2.10.2-alpine 2026-12-09T11:49:22Z
+images: apache/kafka:4.1.2 + caddy:2.10.2-alpine 2026-12-09T12:22:04Z
 PASS UI over HTTPS via Caddy (Host farm.test:8443 forwarded)
 PASS admin API with browser Origin
 PASS admin write with Origin
@@ -14,5 +14,5 @@ PASS SSE streams through Caddy
 PASS direct plain HTTP to the daemon port still works on loopback
 TOTAL e2e pass=13 fail=0
 PASS daemon log (no terminal) contains no token
-PASS active poc/build/nso-poc.jar unchanged; isolated build: /private/tmp/nso-poc/build-remote-Kb4fHj
+PASS active poc/build/nso-poc.jar unchanged; isolated build: /private/tmp/nso-poc/build-remote-hfmhS7
 overall status=0
