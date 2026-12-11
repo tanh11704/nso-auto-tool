@@ -28,7 +28,7 @@ public final class FakeWorkerMain {
             Map<String,Object> profile=null,sharedTarget=Map.of(),homeAnchor=Map.of();
             List<?> sharedTargets=List.of();
             boolean buff=false,inGame=true,watchdogOff=false;
-            int level=50,targetMap=-1;int map=1,zone=0,mp=100,bagSize=24,bagFree=24,hp=100;boolean mainQuestRunning=false;boolean grind=false;int villageRequests=0;var recovery=new BuffRecovery();long simulationOffset=0;
+            int hpPotions=10,mpPotions=10;int level=50,targetMap=-1;int map=1,zone=0,mp=100,bagSize=24,bagFree=24,hp=100;boolean mainQuestRunning=false;boolean grind=false;int villageRequests=0;var recovery=new BuffRecovery();long simulationOffset=0;
             // Simulated daily quests: one quest per dailyStepMs at the "school" map 22, 20 a day, then the task ends.
             long dailyStartedAt=0,dailyStepMs=2000;int dailyCount=0;boolean dailyRunning=false,dailyStalled=false;String loginError="",loginMessage="";
             // Simulated Tà Thú: each start takes one turn (when no quest is held) and kills the quest mob after taThuStepMs.
@@ -79,7 +79,7 @@ public final class FakeWorkerMain {
                     snap.put("maxHp",100);
                     snap.put("mp",mp);
                     snap.put("maxMp",100);
-                    snap.put("level",level);snap.put("targetMap",targetMap);
+                    snap.put("hpPotions",hpPotions);snap.put("mpPotions",mpPotions);snap.put("school",6);snap.put("equipmentSignature","0".repeat(64));snap.put("skillBarModel",List.of(-1,-1,-1,-1,-1));snap.put("level",level);snap.put("targetMap",targetMap);
                     snap.put("exp",(System.currentTimeMillis()-started)/1000);
                     snap.put("yen",(System.currentTimeMillis()-started)/100);
                     snap.put("buffActive",buff);snap.put("buffReason",hp<=0?"SELF_DEAD":recovery.recovering()?"SELF_RETURNING":"BUFFING");snap.put("selfRecovering",recovery.recovering());snap.put("selfVillageRequests",villageRequests);snap.put("selfReviveFailed",recovery.failed());
@@ -104,6 +104,7 @@ public final class FakeWorkerMain {
                     buff=Boolean.TRUE.equals(cmd.get("buffActive"))&&!watchdogOff;
                     result=Map.of("buffActive",buff,"grindActive",!"BUFFER".equals(profile.get("role"))&&List.of("normal","elite","leader","huntTatl").stream().anyMatch(k->Boolean.TRUE.equals(Data.section(Data.section(cmd,"profile"),"combat").get(k))));
                     break;
+                    case "resupply":result=Map.of("busy",false,"deactivated",false);break;
                     case "returnToVillage":if(hp>0){refusal="NOT_DEAD";}else villageRequests++;result=Map.of("requested",hp<=0);break;
                     case "deactivate":mainQuestRunning=false;buff=false;grind=false;dailyRunning=false;taThuRunning=false;result=Map.of("activated",false);break;
                     case "coordination":sharedTargets=(List<?>)cmd.getOrDefault("targets",List.of());
@@ -151,6 +152,7 @@ public final class FakeWorkerMain {
                     break;
                     case "simulate":if(cmd.containsKey("inGame"))inGame=Data.bool(cmd,"inGame");
                     if(cmd.containsKey("mainQuestRunning"))mainQuestRunning=Data.bool(cmd,"mainQuestRunning");
+                    if(cmd.containsKey("hpPotions"))hpPotions=Data.integer(cmd,"hpPotions",0,999);if(cmd.containsKey("mpPotions"))mpPotions=Data.integer(cmd,"mpPotions",0,999);
                     if(cmd.containsKey("level"))level=Data.integer(cmd,"level",1,150);
                     if(cmd.containsKey("map"))map=Data.integer(cmd,"map",0,999);
                     if(cmd.containsKey("zone"))zone=Data.integer(cmd,"zone",0,127);

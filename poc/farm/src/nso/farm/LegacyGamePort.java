@@ -588,7 +588,7 @@ public final class LegacyGamePort implements LoginController.Port {
      * buffing are stopped first; the daemon re-activates grinding afterwards through {@link #activate}.
      */
     public Map<String,Object> mainQuestStatus()throws Exception {
-        Object self=character();return Map.of("running",type("q").isInstance(r.get("B","c",type("c"),null)),"questIndex",self==null?-1:number("aM","cs",int.class,self));
+        Object self=character();Object school=self==null?null:r.get("aM","a",type("be"),self);int index=self==null?-1:number("aM","cs",int.class,self);return Map.of("running",type("q").isInstance(r.get("B","c",type("c"),null)),"questIndex",index,"requiresSchool",school!=null&&number("be","E",int.class,school)==0&&index==9);
     }
     public Map<String,Object> startMainQuest(Map<String,Object> profile)throws Exception {
         LegacyGuardAgent.require();if(!inGame())throw new IllegalStateException("NOT_IN_GAME");

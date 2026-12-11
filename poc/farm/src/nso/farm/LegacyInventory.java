@@ -1,0 +1,88 @@
+package nso.farm;
+
+import java.util.*;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+
+/** Copies only server game data; every legacy field and call is resolved with its descriptor. */
+final class LegacyInventory {
+    record Item(Object object,int id,int type,int slot,int level,int gender,int count,int upgrade,boolean bound,boolean timed,boolean details,String signature,String description){}
+    record Shop(Object array,Item item,int shop,int index,String currency,int price){}
+    record World(int school,int gender,int level,int map,int yen,int xu,int gold,List<Item> bag,List<Item> gear,Set<Integer> skills,boolean gearKnown) {
+        int count(int id){return bag.stream().filter(i->i.id==id).mapToInt(Item::count).sum();}
+        Item bagSlot(int slot){return bag.stream().filter(i->i.slot==slot).findFirst().orElse(null);}
+    }
+    static final List<String> SHOP_FIELDS=List.of("v","w","x","y","z","A","D","r","s","t","u","h","i","j","k","l","m","n","o","p","q","E","C","B","J");
+    final LegacyAccess r;
+    LegacyInventory(LegacyAccess r)throws Exception {
+        this.r=r;
+        for(String name:SHOP_FIELDS)r.field("bP",name,r.type("[LaT;"));
+        r.field("aM","b",r.type("[LaT;"));r.field("aM","d",r.type("[LaT;"));r.field("aM","a",r.type("be"));
+        r.field("aM","cr",int.class);r.field("be","E",int.class);r.field("aT","eZ",int.class);r.field("aT","eQ",int.class);r.field("aT","eR",int.class);r.field("aT","eT",int.class);
+        r.field("aT","eU",int.class);r.field("aT","eV",int.class);r.field("aT","eW",int.class);r.field("aT","ci",boolean.class);r.field("aT","cg",boolean.class);
+        r.field("aT","aD",long.class);r.field("aT","aE",long.class);r.field("aT","aF",long.class);r.field("aT","aG",long.class);
+        r.field("aW","L",short.class);r.field("aW","y",byte.class);r.field("aW","z",byte.class);r.field("aW","A",byte.class);r.field("aW","D",String.class);
+        r.method("bK","o",void.class,int.class,int.class);r.method("bP","ha",void.class);r.method("bZ","hY",void.class);
+        r.field("bP","$np_vy7xTf",int[].class);
+    }
+    private Class<?> type(String name)throws Exception{return r.type(name);}
+    private int n(String owner,String field,Object value)throws Exception{return ((Number)r.get(owner,field,int.class,value)).intValue();}
+    World world()throws Exception {
+        Object self=r.invoke("aM","f",type("aM"),null,new Class<?>[0]);if(self==null)throw new IllegalStateException("NOT_IN_GAME");
+        Object school=r.get("aM","a",type("be"),self);Set<Integer> skills=new TreeSet<>();
+        for(Object skill:r.list(r.get("aM","y",type("cu"),self)))skills.add((int)(byte)r.get("bt","B",byte.class,r.get("bj","a",type("bt"),skill)));
+        return new World(school==null?0:n("be","E",school),n("aM","cr",self),n("aM","cw",self),((Number)r.get("cF","W",short.class,null)).intValue(),n("aM","de",self),n("aM","dc",self),n("aM","df",self),items((Object[])r.get("aM","b",type("[LaT;"),self)),items((Object[])r.get("aM","d",type("[LaT;"),self)),skills,r.get("aM","d",type("[LaT;"),self)!=null);
+    }
+    int bagFree()throws Exception {Object self=r.invoke("aM","f",type("aM"),null,new Class<?>[0]);Object[] bag=(Object[])r.get("aM","b",type("[LaT;"),self);return bag==null?0:(int)Arrays.stream(bag).filter(Objects::isNull).count();}
+    List<Item> items(Object[] array)throws Exception {List<Item> result=new ArrayList<>();if(array!=null)for(Object obj:array)if(obj!=null)result.add(item(obj));return result;}
+    Item item(Object obj)throws Exception {
+        Object template=r.get("aT","a",type("aW"),obj);int id=(short)r.get("aW","L",short.class,template),kind=(byte)r.get("aW","y",byte.class,template),level=(byte)r.get("aW","A",byte.class,template),gender=(byte)r.get("aW","z",byte.class,template);
+        String description=Objects.toString(r.get("aW","D",String.class,template),"");
+        String identity=id+":"+kind+":"+level+":"+gender+":"+description;
+        String signature=HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(identity.getBytes(StandardCharsets.UTF_8)));
+        boolean timed=(long)r.get("aT","aD",long.class,obj)>0||(long)r.get("aT","aE",long.class,obj)>0||(long)r.get("aT","aF",long.class,obj)>0||(long)r.get("aT","aG",long.class,obj)>0;
+        return new Item(obj,id,kind,n("aT","eQ",obj),level,gender,Math.max(1,n("aT","eR",obj)),n("aT","eT",obj),(boolean)r.get("aT","cg",boolean.class,obj),timed,(boolean)r.get("aT","ci",boolean.class,obj),signature,description);
+    }
+    List<Shop> shops()throws Exception {
+        List<Shop> rows=new ArrayList<>();Set<Object> seen=Collections.newSetFromMap(new IdentityHashMap<>());
+        for(String name:SHOP_FIELDS) {
+            Object[] array=(Object[])r.get("bP",name,type("[LaT;"),null);if(array==null||!seen.add(array))continue;
+            for(Object obj:array)if(obj!=null){Item item=item(obj);int shop=n("aT","eZ",obj),index=n("aT","eQ",obj);if(shop<2||shop>38||shop==3||shop==4||shop==5||index<0||index>255)continue;
+                int xu=n("aT","eU",obj),yen=n("aT","eV",obj),gold=n("aT","eW",obj);
+                String money=xu>0?"XU":yen>0?"YEN":gold>0?"GOLD":"UNKNOWN";int price=xu>0?xu:yen>0?yen:gold>0?gold:0;
+                rows.add(new Shop(array,item,shop,index,money,price));
+            }
+        }
+        return rows;
+    }
+    void details(Item item)throws Exception {r.invoke("bK","o",void.class,r.invoke("bK","a",type("bK"),null,new Class<?>[0]),new Class<?>[]{int.class,int.class},n("aT","eZ",item.object),item.slot);}
+    boolean village(int map)throws Exception{return Boolean.TRUE.equals(r.invoke("cF","n",boolean.class,null,new Class<?>[]{int.class},map))||Boolean.TRUE.equals(r.invoke("cF","p",boolean.class,null,new Class<?>[]{int.class},map));}
+    boolean reserved(Item item)throws Exception {
+        for(String name:List.of("d","e","f"))if(r.get("bP",name,type("aT"),null)==item.object)return true;
+        for(String name:List.of("F","G","H","I","K")){Object[] array=(Object[])r.get("bP",name,type("[LaT;"),null);if(array!=null&&Arrays.asList(array).contains(item.object))return true;}
+        return false;
+    }
+    boolean idle()throws Exception{return r.get("a","a",type("ca"),null)==null&&!Boolean.TRUE.equals(r.get("a","e",boolean.class,null));}
+    /** Use the same gender/level/lock-confirmation path as the native bag's Sử dụng action. */
+    boolean use(Item item,boolean allowBinding)throws Exception {
+        if(!idle()||reserved(item))return false;
+        World before=world();if(before.bagSlot(item.slot)==null||before.bagSlot(item.slot).object!=item.object)throw new IllegalStateException("APP_INVENTORY_CHANGED");
+        int old=(int)r.get("bP","fL",int.class,null);
+        try {
+            r.put("bP","fL",int.class,null,item.slot);r.invoke("bP","ha",void.class,null,new Class<?>[0]);
+            Object popup=r.get("a","a",type("ca"),null);
+            if(popup==null)return true;
+            // Only the exact lock-confirmation command created by ha(), never an arbitrary Yes dialog.
+            int code=((int[])r.get("bP","$np_vy7xTf",int[].class,null))[763];
+            if(allowBinding)for(String name:List.of("aw","b","a")){Object cmd=r.get("ca",name,type("bZ"),popup);if(cmd!=null&&(int)r.get("bZ","ca",int.class,cmd)==code){r.invoke("bZ","hY",void.class,cmd,new Class<?>[0]);return true;}}
+            // This overlay was created by this call while idle; dismiss it through the native close handler.
+            r.invoke("a","k",void.class,null,new Class<?>[0]);
+            return false;
+        }finally{r.put("bP","fL",int.class,null,old);}
+    }
+    void buy(Shop shop,int count)throws Exception {r.invoke("bK","b",void.class,r.invoke("bK","a",type("bK"),null,new Class<?>[0]),new Class<?>[]{int.class,int.class,int.class},shop.shop,shop.index,count);}
+    boolean npc(int id,int menu,int option)throws Exception {
+        if(r.invoke("bP","b",type("cD"),null,new Class<?>[]{int.class},id)==null)return false;
+        r.invoke("bP","e",void.class,null,new Class<?>[]{int.class,int.class,int.class},id,menu,option);return true;
+    }
+}

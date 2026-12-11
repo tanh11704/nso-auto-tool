@@ -20,7 +20,7 @@ final class LegacyProgression {
         this.r=r;
         r.field("aM","cF",int.class);r.field("aM","cG",int.class);r.field("aM","Q",int[].class);
         r.field("aM","cw",int.class);r.field("aM","cz",int.class);r.field("aM","y",r.type("cu"));
-        r.field("bj","fh",int.class);r.field("bj","fg",int.class);r.field("bt","ao",int.class);r.field("bt","fl",int.class);r.field("bt","a",r.type("[Lbj;"));
+        r.field("bj","fh",int.class);r.field("bj","fg",int.class);r.field("bj","fj",int.class);r.field("bt","ao",int.class);r.field("bt","fl",int.class);r.field("bt","a",r.type("[Lbj;"));
         r.method("bK","q",void.class,int.class,int.class);r.method("bK","r",void.class,int.class,int.class);
         r.method("V","a",r.type("V"));r.field("V","H",int[].class);r.field("V","aU",boolean.class);
         r.field("V","b",TextField[].class);r.field("V","k",ChoiceGroup.class);r.field("V","o",Command.class);
@@ -49,7 +49,7 @@ final class LegacyProgression {
         if("AUTO".equals(selection)) {
             // Up to five learned attacks, highest level requirement first (ties: lower template ID), one per template.
             List<Object> sorted=new ArrayList<>(attacks());
-            sorted.sort((a,b)->{try{int c=Integer.compare(n("bj","fh",b),n("bj","fh",a));return c!=0?c:Integer.compare(templateId(a),templateId(b));}catch(Exception e){throw new IllegalStateException("MAPPING_MISMATCH");}});
+            sorted.sort((a,b)->{try{if("AREA".equals(Data.section(p,"combat").get("autoSkillOrder"))&&Data.bool(Data.section(p,"combat"),"normal")){int area=Boolean.compare(n("bj","fj",b)>1,n("bj","fj",a)>1);if(area!=0)return area;}int c=Integer.compare(n("bj","fh",b),n("bj","fh",a));return c!=0?c:Integer.compare(templateId(a),templateId(b));}catch(Exception e){throw new IllegalStateException("MAPPING_MISMATCH");}});
             for(Object skill:sorted){int id=templateId(skill);if(ids.size()<BAR_SIZE&&!ids.contains(id))ids.add(id);}
         }else for(Object id:(List<?>)selection)ids.add(((Number)id).intValue());
         int[] out=new int[5];Arrays.fill(out,-1);for(int i=0;i<ids.size();i++)out[i]=ids.get(i);return out;

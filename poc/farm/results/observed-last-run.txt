@@ -1,0 +1,44 @@
+GHI NHẬN DỮ LIỆU SERVER — KẾT QUẢ KIỂM TRA HIỆN TẠI
+
+Kết luận: mã đã build và kiểm thử thành phần đạt; CHƯA nghiệm thu runtime client.
+Build riêng: /private/tmp/nso-poc/build-observed-dev/nso-poc.jar
+Không start/login/restart game hoặc daemon đang dùng. Không sửa JAR gốc.
+
+ĐÃ CHẠY — PASS
+- Build adapter/worker/farm trên JDK 21; biên dịch toàn bộ nguồn kiểm thử Java.
+- ObservedTests: 7 ca, 0 lỗi.
+  Migration/opt-in và giới hạn mua; catalog theo server/0600/xung đột;
+  đề xuất map theo dấu cấu hình; mẫu tiềm năng theo server/phái;
+  thiếu bình dừng/tiếp tục và chống lặp thông báo;
+  chờ chọn phái; cấu trúc wrapper dùng/mua/NPC bằng classfile, không nạp client.
+- NativeControlTests: 2 ca, 0 lỗi (worker giả trong bộ nhớ).
+- MappingTests: 10 ca, 0 lỗi (policy/model giả, không chạy client).
+- Node: kiểm tra cú pháp app.js và toàn bộ UI*Tests.js đạt,
+  gồm UIObservedTests, UIProgressionTests và UINotifyTests đã cập nhật.
+- Descriptor gate: 509 references / 235 distinct members; mismatch=0, unchecked=0.
+- Loader bH.a/bH.c read order khớp binary đã pin.
+- Audit nguồn gốc: 4226/4226 tệp; missing/added/changed đều rỗng.
+- Docs: 118 Markdown, 614 liên kết tương đối, không lỗi.
+- git diff --check: không lỗi.
+
+CHƯA CHẠY — KHÔNG ĐƯỢC COI LÀ PASS
+- PacketMappingTests mới: dùng sách, mặc đồ, NPC/shop, mua và xác nhận kết quả.
+- NativeAppTests trên game.jar; FarmTests (HTTP); ProgressionTests (UDS);
+  BridgeTests và toàn bộ chuỗi poc/farm/test-observed.sh.
+- Mọi nghiệm thu server thật: ghi nhận cửa hàng, sách → skill,
+  điều kiện mặc đồ, mua bằng yên, đổi map/cộng điểm/nhiệm vụ.
+
+Lý do chặn kiểm thử runtime:
+- sandbox-exec lồng trong sandbox công cụ báo sandbox_apply: Operation not permitted.
+- Bộ duyệt quyền tự động hết thời gian hai lần cho yêu cầu chạy fixture offline
+  ngoài sandbox công cụ, nhưng vẫn bọc client bằng sandbox deny-all.
+- Đã hỏi quyền người dùng; chưa có xác nhận. Không chạy client bằng cách bỏ deny-all.
+
+Lệnh nghiệm thu đã chuẩn bị: poc/farm/test-observed.sh
+Script dùng build riêng và deny_network/javaagent cho ca chạy game.jar;
+không đăng nhập, không mở mạng game và kiểm hash JAR active trước/sau.
+
+Giới hạn chức năng còn giữ rõ:
+- AUTO skill có LEVEL/AREA; DPS vẫn UNKNOWN, không suy từ số mục tiêu hoặc MP.
+- Giá/currency, sách và vũ khí chưa quan sát đúng server không tự suy đoán.
+- Các tùy chọn mới mặc định tắt; dữ liệu thực tế đến khi bật Ghi nhận và thao tác tay.

@@ -20,7 +20,7 @@
 <div id="app" hidden>
 <section class="group"><div class="group-head"><h3>Chức năng từ app</h3><p class="hint">Menu, lựa chọn và nút bấm dùng cùng hành vi với app. Bật điều khiển để tạm ngưng farm/buff của website; phiên game vẫn giữ kết nối.</p></div>
 <p id="appStatus" role="status"></p><p class="hint">Khi trở lại farm/buff, các cài đặt trước lúc điều khiển app được khôi phục. Nút Lưu trong app dùng kho cài đặt riêng của ô game.</p><div class="inline-actions"><button id="appEnable">Điều khiển app</button><button id="appResume" class="secondary" hidden>Trở lại farm / buff</button><button id="appRefresh" class="secondary">Làm mới</button></div>
-<label class="app-entry">Mở chức năng<select id="appEntry" disabled></select></label></section>
+<div class="inline-actions"><button id="appRecord" class="secondary" disabled>Ghi nhận</button><span id="recordStatus" role="status"></span></div><p class="hint">Bật Ghi nhận rồi tự mua, dùng sách hoặc mặc đồ một món mỗi lần. Chờ xác nhận trước thao tác kế. Giá cửa hàng được đọc từ model server; kết quả mơ hồ sẽ không được học.</p><label class="app-entry">Mở chức năng<select id="appEntry" disabled></select></label></section>
 <div id="appView"></div><p id="appError" role="alert"></p>
 <section class="group app-preview"><h3>Màn hình app</h3><img id="appFrame" alt="Bắt đầu ô để xem màn hình app" tabindex="0"><p class="hint">Bấm vào màn hình để thao tác các trang đồ đạc, nhân vật và bản đồ. Bàn phím: phím mũi tên, Enter, 0–9, * và #; F1/F2 là hai phím mềm.</p><div id="appKeys" class="app-keys"></div></section>
 </div>

@@ -12,14 +12,14 @@ public final class Profiles {
         {"schemaVersion":1,"slot":"%s","role":"GRINDER",
         "account":{"server":"Bokken","username":"","characterName":"","passwordRef":"keychain:nso/slot-%s"},
         "network":{"group":"shared"},
-        "support":{"autoHp":{"enabled":true,"belowPercent":50},"autoMp":{"enabled":true,"belowPercent":20},"autoFood":{"enabled":false,"foodLevel":50},"useSupportSkill":false,"autoReconnect":true,"onBagFull":"NOTIFY","bagFullBelow":1,"reviveWaitSeconds":60,"deathLimitPerHour":0,"onDeathLimit":"NOTIFY","changeMapWhenNoBoss":false,"remap":false,"suicideWhenOutOfMp":false,"autoBuyFood":false,"autoBuyPotion":false,"antiPkAtMapEntry":false},
-        "combat":{"skillBar":[],"autoLearn":false,"normal":true,"elite":true,"leader":true,"huntTatl":false,"followParty":false,"dodgePk":false,"usePill":false,"useClone":false,"autoHsl":false,"attackRange":0},
+        "support":{"autoHp":{"enabled":true,"belowPercent":50},"autoMp":{"enabled":true,"belowPercent":20},"autoFood":{"enabled":false,"foodLevel":50},"useSupportSkill":false,"autoReconnect":true,"onBagFull":"NOTIFY","bagFullBelow":1,"reviveWaitSeconds":60,"deathLimitPerHour":0,"onDeathLimit":"NOTIFY","changeMapWhenNoBoss":false,"remap":false,"suicideWhenOutOfMp":false,"autoBuyFood":false,"autoBuyPotion":false,"onPotionLow":"NOTIFY","potion":{"monitor":false,"lowBelow":0,"buyBelow":5,"buyTo":50,"hpItem":-1,"mpItem":-1,"maxUnitPrice":0,"reserveYen":0},"foodPurchase":{"enabled":false,"item":-1,"buyBelow":1,"buyTo":5,"maxUnitPrice":0,"reserveYen":0},"antiPkAtMapEntry":false},
+        "combat":{"skillBar":[],"autoLearn":false,"books":[],"autoSkillOrder":"LEVEL","normal":true,"elite":true,"leader":true,"huntTatl":false,"followParty":false,"dodgePk":false,"usePill":false,"useClone":false,"autoHsl":false,"attackRange":0},
         "loot":{"range":150,"filter":[]},
         "party":{"autoParty":false,"role":"REQUEST","leaderName":"","leaderSlot":"","members":[]},
         "buff":{"buff":true,"revive":true,"reviveSelf":false,"reviveSelfWaitSeconds":30,"target":"BY_NAME","targetName":"","skills":"ALL_BUFF","farBuff":false,"farRevive":false,"mpReserve":30,"targetSlot":"","targetSlots":[],"returnAfterBuff":false,"anchorMode":"ZONE_POLE","followTarget":false,"followZoneCount":30,"followMap":-1},
         "progression":{"enabled":false,"bands":[],"checkEverySeconds":60},
         "newCharacter":{"enabled":false,"untilLevel":20,"school":0},
-        "equip":{"autoEquip":false,"rule":"LEVEL_HIGHER"},
+        "equip":{"autoEquip":false,"rule":"LEVEL_HIGHER","allowUpgradeLoss":false},
         "points":{"autoPotential":false,"autoSkill":false,"potentialPlan":{"str":0,"agi":0,"vit":0,"chakra":0}},
         "daily":{"schedule":false,"time":"","returnMap":-1},
         "taThu":{"schedule":false,"time":"","returnMap":-1},
@@ -37,12 +37,15 @@ public final class Profiles {
         Data.section(p,"account").putIfAbsent("characterName","");
         var incomingSupport=Data.section(p,"support");
         incomingSupport.putIfAbsent("reviveWaitSeconds",60);
-        incomingSupport.putIfAbsent("autoBuyPotion",false);
+        incomingSupport.putIfAbsent("autoBuyPotion",false);incomingSupport.putIfAbsent("onPotionLow","NOTIFY");
+        for(String section:List.of("potion","foodPurchase"))incomingSupport.putIfAbsent(section,Data.copy(Data.section(Data.section(defaults(id),"support"),section)));
+        Data.section(p,"combat").putIfAbsent("books",List.of());Data.section(p,"combat").putIfAbsent("autoSkillOrder","LEVEL");
         Data.section(p,"combat").putIfAbsent("skillBar",List.of());Data.section(p,"combat").putIfAbsent("autoLearn",false);
         Data.section(p,"points").putIfAbsent("potentialPlan",Data.copy(Data.section(Data.section(defaults(id),"points"),"potentialPlan")));
         if(!p.containsKey("progression"))p.put("progression",Data.copy(Data.section(defaults(id),"progression")));
         if(!p.containsKey("newCharacter"))p.put("newCharacter",Data.copy(Data.section(defaults(id),"newCharacter")));
         if(!p.containsKey("equip"))p.put("equip",Data.copy(Data.section(defaults(id),"equip")));
+        Data.section(p,"equip").putIfAbsent("allowUpgradeLoss",false);
         incomingSupport.putIfAbsent("deathLimitPerHour",0);incomingSupport.putIfAbsent("onDeathLimit","NOTIFY");
         incomingSupport.putIfAbsent("onBagFull","NOTIFY");incomingSupport.putIfAbsent("bagFullBelow",1);
         var incomingBuff=Data.section(p,"buff");
@@ -75,6 +78,17 @@ public final class Profiles {
         Progression.validate(p);
         var newCharacter=Data.section(p,"newCharacter");Data.integer(newCharacter,"untilLevel",2,20);Data.integer(newCharacter,"school",0,6);
         if(Data.bool(newCharacter,"enabled")&&(!"GRINDER".equals(p.get("role"))||!Data.bool(Data.section(p,"progression"),"enabled")))throw new IllegalArgumentException("NEW_CHARACTER_REQUIRES_PROGRESSION");choice(Data.section(p,"equip"),"rule","LEVEL_HIGHER");
+        choice(support,"onPotionLow","NOTIFY","STOP_GRIND");
+        if(!"GRINDER".equals(p.get("role"))&&(Data.bool(support,"autoBuyPotion")||Data.bool(Data.section(support,"foodPurchase"),"enabled")||Data.bool(Data.section(p,"combat"),"autoLearn")||Data.bool(Data.section(p,"equip"),"autoEquip")||"STOP_GRIND".equals(support.get("onPotionLow"))))throw new IllegalArgumentException("PROGRESSION_GRINDER_ONLY");
+        var potion=Data.section(support,"potion");Data.integer(potion,"lowBelow",0,100);Data.integer(potion,"hpItem",-1,32767);Data.integer(potion,"mpItem",-1,32767);
+        for(String section:List.of("potion","foodPurchase")){
+            var buy=Data.section(support,section);int below=Data.integer(buy,"buyBelow",0,999),to=Data.integer(buy,"buyTo",1,999);Data.integer(buy,"maxUnitPrice",0,Integer.MAX_VALUE);Data.integer(buy,"reserveYen",0,Integer.MAX_VALUE);
+            if(to<=below)throw new IllegalArgumentException("INVALID_PURCHASE_TARGET");
+        }
+        Data.integer(Data.section(support,"foodPurchase"),"item",-1,32767);
+        choice(Data.section(p,"combat"),"autoSkillOrder","LEVEL","AREA");
+        var books=(List<?>)Data.section(p,"combat").get("books");if(books.size()>100)throw new IllegalArgumentException("INVALID_BOOK_RULE");Set<Integer> bookIds=new HashSet<>();
+        for(Object raw:books){var book=Data.map(raw);if(!book.keySet().equals(Set.of("item","minLevel","school","gender")))throw new IllegalArgumentException("INVALID_BOOK_RULE");int item=Data.integer(book,"item",0,32767);Data.integer(book,"minLevel",1,150);Data.integer(book,"school",0,6);Data.integer(book,"gender",0,2);if(!bookIds.add(item))throw new IllegalArgumentException("INVALID_BOOK_RULE");}
         choice(support,"onBagFull","NOTIFY","STOP_GRIND","CONTINUE");Data.integer(support,"bagFullBelow",0,10);
         for(String k:List.of("autoHp","autoMp"))Data.integer(Data.section(support,k),"belowPercent",1,100);
         Data.integer(Data.section(support,"autoFood"),"foodLevel",1,130);
@@ -221,7 +235,7 @@ public final class Profiles {
             if(path.equals("buff.")&&k.equals("skills")&&a instanceof List<?>)continue;
             if(b instanceof Map<?,?>)shape(Data.map(a),Data.map(b),path+k+".");
             else if(b instanceof Boolean)Data.bool(value,k);
-            else if(b instanceof Number)Data.integer(value,k,Set.of("buff.followMap","daily.returnMap","taThu.returnMap").contains(path+k)?-1:0,Integer.MAX_VALUE);
+            else if(b instanceof Number)Data.integer(value,k,Set.of("buff.followMap","daily.returnMap","taThu.returnMap","support.potion.hpItem","support.potion.mpItem","support.foodPurchase.item").contains(path+k)?-1:0,Integer.MAX_VALUE);
             else if(b instanceof String)Data.str(value,k);
             else if(!(a instanceof List<?>))throw new IllegalArgumentException("LIST_REQUIRED: "+path+k);
         }

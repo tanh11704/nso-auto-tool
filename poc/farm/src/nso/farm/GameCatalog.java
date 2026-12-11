@@ -57,8 +57,8 @@ public final class GameCatalog {
         int count=in.readShort();if(count<0)throw new IOException("CATALOG_RECORD_INVALID");
         List<Object> items=new ArrayList<>();
         for(int id=0;id<count;id++) {
-            int type=in.readByte(),gender=in.readByte();String item=name(in.readUTF());in.readUTF();int level=in.readByte();in.readShort();in.readShort();in.readBoolean();
-            Map<String,Object> m=row(id,"name",item);m.put("type",type);m.put("gender",gender);m.put("level",level);items.add(m);
+            int type=in.readByte(),gender=in.readByte();String item=name(in.readUTF());String description=name(in.readUTF());int level=in.readByte();in.readShort();in.readShort();in.readBoolean();
+            Map<String,Object> m=row(id,"name",item);m.put("description",description);m.put("type",type);m.put("gender",gender);m.put("level",level);items.add(m);
         }
         if(in.available()!=0)throw new IOException("CATALOG_RECORD_TRAILING_BYTES");
         out.put("itemOptions",options);out.put("items",items);

@@ -2,6 +2,8 @@
 
 **Trạng thái 09/12/2026:** đã triển khai B1/B7/B2/B5/B8 và cài thanh skill B3, kiểm thử offline; nghiệm thu live còn UNKNOWN. Tự dùng sách (B3), tự mặc đồ (B4), tự mua bình (B6) giữ unsupported sau khảo sát vì điều kiện tổng quát chưa xác minh. Xem kết quả chi tiết tại [README farm — Plan B](../../../poc/farm/README.md#lên-cấp-qua-nhiều-map-plan-b-09122026).
 
+**Bổ sung 10/12/2026:** đã viết Ghi nhận client, mua bằng dữ liệu shop mới, sách whitelist/quan sát, mặc đồ qua handler gốc và xác nhận model; thêm đề xuất/copy bảng, mẫu tiềm năng, chọn phái và dấu cấu hình số liệu. Build/test thuần/Node đạt; các ca packet/runtime mới **chưa chạy do bộ duyệt quyền timeout**. DPS vẫn UNKNOWN. Xem README farm và `observed-last-run.txt`; không nâng trạng thái live từ báo cáo Plan B cũ.
+
 **Mục tiêu:** một ô đánh quái tự đổi map theo cấp, tự cộng điểm, học skill, mặc đồ và mua bình. Như vậy treo từ cấp thấp lên cấp cao không cần người chỉnh tay.
 
 **Phụ thuộc:** Plan A (sự kiện A9, `DEATH_LIMIT` A6, `bagFree` A5). Plan C (C1 lọc nhặt) nên xong trước B5.

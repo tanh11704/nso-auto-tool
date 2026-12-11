@@ -347,9 +347,10 @@ public final class WorkerMain {
         var task = new java.util.concurrent.FutureTask<Object>(() -> {
             if (bridge == null) bridge = new nso.farm.LegacyBridge(gamePath, midlet.midlet.getClass().getClassLoader(),FARM_GUARD&&Boolean.getBoolean("nso.farm.activation"));
             switch (nso.farm.Data.str(command,"cmd")) {
-                case "configure": return bridge.configure(nso.farm.Data.section(command,"profile"));
+                case "configure": if(command.get("observed") instanceof java.util.Map<?,?>)bridge.observed(nso.farm.Data.section(command,"observed"));return bridge.configure(nso.farm.Data.section(command,"profile"));
                 case "login": return bridge.login(nso.farm.Data.str(command,"username"),nso.farm.Data.str(command,"password").toCharArray());
-                case "activate": return bridge.activate(nso.farm.Data.section(command,"profile"),Boolean.TRUE.equals(command.get("buffActive")),command.containsKey("targetMap")?nso.farm.Data.integer(command,"targetMap",-1,255):-1);
+                case "resupply": if(command.get("observed") instanceof java.util.Map<?,?>)bridge.observed(nso.farm.Data.section(command,"observed"));return bridge.resupply(nso.farm.Data.section(command,"profile"));
+                case "activate": if(command.get("observed") instanceof java.util.Map<?,?>)bridge.observed(nso.farm.Data.section(command,"observed"));return bridge.activate(nso.farm.Data.section(command,"profile"),Boolean.TRUE.equals(command.get("buffActive")),command.containsKey("targetMap")?nso.farm.Data.integer(command,"targetMap",-1,255):-1);
                 case "returnToVillage": return bridge.returnToVillage();
                 case "deactivate": return bridge.deactivate();
                 case "applyConfig": return bridge.apply(nso.farm.Data.section(command,"profile"));

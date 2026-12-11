@@ -837,6 +837,21 @@ public final class FarmTests {
                 rejects(()->manager.catalog("Tessen"),"CATALOG_NOT_AVAILABLE");
             }
         });
+        test("observed API: evidence is read-only, reset requires admin, point templates are scoped",()->{
+            Path root=Files.createTempDirectory("nso-observed-http");var remote=new RemoteAccess(List.of(),false,true);
+            try(var daemon=new FarmDaemon(root,0,true,new Secrets.Memory(),null,false,FarmDaemon.LIVE_DNS,remote)){
+                daemon.start();int port=daemon.port();String host="127.0.0.1:"+port,admin=Files.readString(root.resolve("token")).trim(),viewer=Files.readString(root.resolve("viewer-token")).trim();
+                check(raw(port,"GET","/api/observed/Bokken",host,null,viewer).startsWith("HTTP/1.1 200"),"viewer cannot inspect evidence");
+                check(raw(port,"POST","/api/observed/Bokken/clear-blocks",host,null,viewer,"{}").contains("VIEWER_READ_ONLY"),"viewer reset blocks");
+                check(!raw(port,"PUT","/api/observed/Bokken",host,null,admin,"{}").startsWith("HTTP/1.1 200"),"HTTP can forge evidence");
+                check(raw(port,"POST","/api/observed/Bokken/clear-blocks",host,null,admin,"{}").startsWith("HTTP/1.1 200"),"admin reset failed");
+                String plan=Json.write(Map.of("str",10,"agi",20,"vit",30,"chakra",40));
+                check(raw(port,"PUT","/api/point-templates/Bokken/6",host,null,viewer,plan).contains("VIEWER_READ_ONLY"),"viewer wrote template");
+                check(raw(port,"PUT","/api/point-templates/Bokken/6",host,null,admin,plan).startsWith("HTTP/1.1 200"),"template save");
+                check(raw(port,"GET","/api/point-templates/Bokken/6",host,null,viewer).contains("\"chakra\":40"),"template read");
+                check(raw(port,"GET","/api/point-templates/Tessen/6",host,null,admin).contains("\"chakra\":0"),"cross-server template leak");
+            }
+        });
         test("progression APIs: server template roundtrip, strict validation and read-only viewer",()->{
             Path root=Files.createTempDirectory("nso-progression-http");var remote=new RemoteAccess(List.of(),false,true);
             try(var daemon=new FarmDaemon(root,0,true,new Secrets.Memory(),null,false,FarmDaemon.LIVE_DNS,remote)) {

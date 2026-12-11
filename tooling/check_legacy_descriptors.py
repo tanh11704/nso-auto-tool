@@ -216,6 +216,11 @@ def main():
     # Plan B: native Auto 20 constructors (school 0 uses r(), school 1..6 uses r(int)).
     for desc in ('()V', '(I)V'):
         refs.append(dict(owner='r', name='r', descriptor=desc, kind='method', file='Plan B main quest constructor', expr='pinned', line=0))
+    # In-memory observation wrappers and dynamic shop-array lookups are pinned even when literals move into a table.
+    for name, desc in [('F', '(I)V'), ('b', '(III)V'), ('a', '(BIII)V')]:
+        refs.append(dict(owner='bK', name=name, descriptor=desc, kind='method', file='ObservedPatch native wrappers', expr='pinned', line=0))
+    for name in ['v','w','x','y','z','A','D','r','s','t','u','h','i','j','k','l','m','n','o','p','q','E','C','B','J']:
+        refs.append(dict(owner='bP', name=name, descriptor='[LaT;', kind='field', file='LegacyInventory shop arrays', expr='pinned', line=0))
     owners = {r['owner'] for r in refs}
     members, code = javap(owners)
     for r in refs:

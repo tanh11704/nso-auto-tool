@@ -373,6 +373,7 @@ public final class PacketMappingTests {
                 ok("remap: the real grind task leaves a dead character alone when off, returns to the village when on, and keeps its map/zone");
             }
             progressionPackets();
+            observedPackets();
             REPORT.println("TOTAL pass="+pass+" fail=0");System.exit(0);
         }catch(Throwable e){REPORT.println("FAIL packet fixture: "+e);e.printStackTrace(REPORT);System.exit(1);}
     }
@@ -421,6 +422,42 @@ public final class PacketMappingTests {
         Object task=r.get("B","c",type("c"),null);check(type("w").isInstance(task)&&(int)r.get("c","F",int.class,task)==7,"B.e(-1,map) ignored progression target");port.deactivate();
         port.startMainQuest(hunt);task=r.get("B","c",type("c"),null);check(type("r").isInstance(task)&&Boolean.TRUE.equals(port.mainQuestStatus().get("running")),"as20 task not started");port.stopMainQuest();check(r.get("B","c",type("c"),null)==null,"main quest stop left task");
         ok("progression real tasks: w receives new targetMap and native as20 r starts/stops through existing task API");
+    }
+    static Object observedItem(int slot,int id,int kind,int level,int count)throws Exception {
+        Object template=type("aW").getConstructor(short.class,byte.class,byte.class,String.class,String.class,byte.class,short.class,short.class,boolean.class).newInstance((short)id,(byte)kind,(byte)2,"Fixture observed "+id,"fixture description",(byte)level,(short)0,(short)0,false);
+        Object item=construct("aT");put("aT","a",type("aW"),item,template);put("aT","eQ",int.class,item,slot);put("aT","eZ",int.class,item,3);put("aT","eR",int.class,item,count);put("aT","ci",boolean.class,item,true);return item;
+    }
+    static void observedPackets()throws Exception {
+        world();put("B","c",type("c"),null,null);put("a","a",type("ca"),null,null);put("a","e",boolean.class,null,false);
+        put("aM","cw",int.class,self,50);put("aM","cr",int.class,self,0);put("aM","de",int.class,self,10000);put("aM","dc",int.class,self,12);put("aM","df",int.class,self,5);put("cF","W",short.class,null,(short)22);
+        Object[] bag=(Object[])java.lang.reflect.Array.newInstance(type("aT"),32),gear=(Object[])java.lang.reflect.Array.newInstance(type("aT"),16);put("aM","b",type("[LaT;"),self,bag);put("aM","d",type("[LaT;"),self,gear);
+        if(r.get("a","a",type("ck"),null)==null)put("a","a",type("ck"),null,construct("ck"));
+        var inventory=new LegacyInventory(r);var observation=new LegacyObservation(inventory);observation.enabled(true);Object service=singleton("bK");long now=System.currentTimeMillis();
+        r.invoke("bK","a",void.class,service,new Class<?>[]{byte.class,int.class,int.class,int.class},(byte)0,25,0,0);
+        Object hp=observedItem(0,901,16,10,1);put("aT","eZ",int.class,hp,9);put("aT","eV",int.class,hp,10);Object[] shop=(Object[])java.lang.reflect.Array.newInstance(type("aT"),1);shop[0]=hp;put("bP","z",type("[LaT;"),null,shop);observation.poll(now+1);
+        var evidence=ObservedCatalog.empty("Bokken");for(Object raw:(List<?>)observation.snapshot().get("records")){var record=Data.map(raw);if("shops".equals(record.get("kind")))evidence.put("shops",List.of(record.get("data")));}
+        check(((List<?>)evidence.get("shops")).size()==1&&"YEN".equals(Data.map(((List<?>)evidence.get("shops")).get(0)).get("currency")),"shop price/yen not observed "+observation.snapshot());
+        bag[0]=observedItem(0,900,24,20,2);var original=capture(()->r.invoke("bK","F",void.class,service,new Class<?>[]{int.class},0));check(original.size()==1,"use wrapper changed native packet count");put("aT","eR",int.class,bag[0],1);add(r.get("aM","y",type("cu"),self),skill(97,1));observation.poll(now+2);
+        check(((List<?>)observation.snapshot().get("records")).stream().map(Data::map).anyMatch(row->"books".equals(row.get("kind"))&&((Number)Data.section(row,"data").get("skill")).intValue()==97),"book/skill not paired");
+        int records=((List<?>)observation.snapshot().get("records")).size();bag[1]=observedItem(1,903,24,20,2);r.invoke("bK","F",void.class,service,new Class<?>[]{int.class},0);r.invoke("bK","F",void.class,service,new Class<?>[]{int.class},1);observation.poll(now+3);check(((List<?>)observation.snapshot().get("records")).size()==records,"ambiguous uses taught a mapping");observation.enabled(false);
+        ok("recording: native use/buy/NPC wrappers preserve packets; fresh shop price uses yen field eV, unique book→skill confirms, overlapping uses teach nothing");
+        var profile=Profiles.defaults("01");Data.section(profile,"combat").put("autoLearn",true);Data.section(profile,"combat").put("books",List.of(Map.of("item",902,"minLevel",50,"school",6,"gender",2)));bag[2]=observedItem(2,902,24,30,1);
+        var auto=new LegacyAutomation(inventory,observation);check(capture(()->auto.tick(profile,1000,true)).size()==1,"whitelisted book did not go through native use");bag[2]=null;add(r.get("aM","y",type("cu"),self),skill(96,1));auto.tick(profile,2000,true);check(((List<?>)auto.telemetry().get("events")).stream().map(Data::map).anyMatch(row->"SKILL_LEARNED".equals(row.get("code"))),"learning reported without model confirmation");
+        bag[2]=observedItem(2,902,24,30,1);var refused=new LegacyAutomation(inventory,observation);capture(()->refused.tick(profile,3000,true));refused.tick(profile,34001,true);check(capture(()->refused.tick(profile,35000,true)).isEmpty(),"unacknowledged book retried");bag[2]=null;Data.section(profile,"combat").put("autoLearn",false);
+        ok("auto books: only explicit whitelist/observed class rule, native use, learned-skill acknowledgement, no-ack blacklist without repeat");
+        Object old=observedItem(0,910,0,10,1);put("aT","eZ",int.class,old,5);put("aT","eT",int.class,old,5);gear[0]=old;bag[3]=observedItem(3,911,0,40,1);Data.section(profile,"equip").put("autoEquip",true);var equipment=new LegacyAutomation(inventory,observation);
+        check(capture(()->equipment.tick(profile,40000,true)).isEmpty(),"lost upgrade without opt-in");Data.section(profile,"equip").put("allowUpgradeLoss",true);
+        put("aT","cg",boolean.class,old,true);check(capture(()->equipment.tick(profile,41000,true)).isEmpty(),"replaced locked gear");put("aT","cg",boolean.class,old,false);put("aT","aD",long.class,old,1000L);check(capture(()->equipment.tick(profile,42000,true)).isEmpty(),"replaced timed gear");put("aT","aD",long.class,old,0L);
+        check(capture(()->equipment.tick(profile,43000,true)).size()==1,"native gear use/lock confirmation missing");Object replacement=bag[3];gear[0]=replacement;put("aT","eQ",int.class,replacement,0);bag[3]=old;put("aT","eQ",int.class,old,3);equipment.tick(profile,44000,true);
+        check(((List<?>)equipment.telemetry().get("events")).stream().map(Data::map).anyMatch(row->"EQUIPPED".equals(row.get("code"))),"no EQUIPPED after confirmed slot change");check(bag[3]==old,"old item destroyed");Data.section(profile,"equip").put("autoEquip",false);
+        ok("auto equip: protects upgraded/locked/timed/reserved gear, uses original ha lock confirmation, confirms worn slot, keeps old item");
+        Object npcTemplate=construct("bf");put("bf","fc",int.class,npcTemplate,25);Object[] templates=(Object[])java.lang.reflect.Array.newInstance(type("bf"),1);templates[0]=npcTemplate;put("cD","a",type("[Lbf;"),null,templates);Object npc=type("cD").getConstructor(int.class,int.class,int.class,int.class,int.class).newInstance(0,0,100,100,0);Object npcs=construct("cu");add(npcs,npc);put("bP","V",type("cu"),null,npcs);
+        var supplies=new LegacyAutomation(inventory,observation);supplies.catalog(evidence);Data.section(profile,"support").put("autoBuyPotion",true);Data.section(Data.section(profile,"support"),"potion").putAll(Map.of("hpItem",901,"maxUnitPrice",10,"reserveYen",9990));
+        check(supplies.resupply(profile,50000),"recorded shop not opened");Object fresh=observedItem(0,901,16,10,1);put("aT","eZ",int.class,fresh,9);put("aT","eV",int.class,fresh,10);Object[] freshShop=(Object[])java.lang.reflect.Array.newInstance(type("aT"),1);freshShop[0]=fresh;put("bP","z",type("[LaT;"),null,freshShop);
+        var expected=capture(()->r.invoke("bK","b",void.class,service,new Class<?>[]{int.class,int.class,int.class},9,0,1));var bought=capture(()->check(supplies.resupply(profile,51000),"purchase not pending"));check(bought.size()==1&&Arrays.equals(payload(expected.get(0)),payload(bought.get(0)))&&command(expected.get(0))==command(bought.get(0)),"buy packet/quantity/reserve differs from original");bag[4]=observedItem(4,901,16,10,1);put("aM","de",int.class,self,9990);supplies.resupply(profile,52000);check(((List<?>)supplies.telemetry().get("events")).stream().map(Data::map).anyMatch(row->"POTIONS_BOUGHT".equals(row.get("code"))),"purchase not confirmed");check((int)r.get("aM","dc",int.class,self)==12&&(int)r.get("aM","df",int.class,self)==5,"spent xu or gold");
+        bag[4]=null;put("aM","de",int.class,self,10000);var changed=new LegacyAutomation(inventory,observation);changed.catalog(evidence);check(changed.resupply(profile,60000),"shop reopen missing");Object gold=observedItem(0,901,16,10,1);put("aT","eZ",int.class,gold,9);put("aT","eW",int.class,gold,10);Object[] goldShop=(Object[])java.lang.reflect.Array.newInstance(type("aT"),1);goldShop[0]=gold;put("bP","z",type("[LaT;"),null,goldShop);check(capture(()->changed.resupply(profile,61000)).isEmpty(),"used gold after currency changed");
+        ok("auto buy: recorded village route, fresh shop identity/prices, original bK.b packet, reserve-limited quantity, inventory+yen confirmation, gold refused");
+        observation.enabled(false);
     }
     static final class MemorySocket implements SocketConnection {
         public InputStream openInputStream(){return new ByteArrayInputStream(new byte[0]);}public DataInputStream openDataInputStream(){return new DataInputStream(openInputStream());}

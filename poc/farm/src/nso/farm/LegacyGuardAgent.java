@@ -15,7 +15,7 @@ import nso.poc.launcher.NsoPoc;
  * Each patch is pinned by class, name, descriptor and static-ness; any mismatch halts the worker (fail closed).
  */
 public final class LegacyGuardAgent {
-    private static volatile boolean installed, fetchBlocked, hudHidden;
+    private static volatile boolean installed, fetchBlocked, hudHidden,observationHooked;
     public static void premain(String game, Instrumentation instrumentation) throws Exception {
         if (!NsoPoc.PINNED.get("game.jar").equals(NsoPoc.sha256(Path.of(game))))
             throw new IllegalStateException("UNSUPPORTED_GAME_HASH");
@@ -24,6 +24,7 @@ public final class LegacyGuardAgent {
             @Override public byte[] transform(ClassLoader loader,String name,Class<?> redef,
                                                ProtectionDomain domain,byte[] bytes) {
                 try {
+                    if ("bK".equals(name)) {byte[] patched=ObservedPatch.patch(bytes);observationHooked=true;return patched;}
                     if ("bv".equals(name)) { byte[] patched=blockFetch(bytes); fetchBlocked=true; return patched; }
                     if (hideHud&&"bP".equals(name)) { byte[] patched=hideHud(bytes); hudHidden=true; return patched; }
                     return null;
@@ -35,6 +36,7 @@ public final class LegacyGuardAgent {
     public static void require() {
         if (!installed || !fetchBlocked) throw new IllegalStateException("LEGACY_FETCH_GUARD_REQUIRED");
     }
+    public static void requireObservation(){require();if(!observationHooked)throw new IllegalStateException("OBSERVATION_HOOK_REQUIRED");}
     public static boolean blocked() { return installed && fetchBlocked; }
     /** True once the game's info column was patched out (only when requested). */
     public static boolean hudHidden() { return hudHidden; }

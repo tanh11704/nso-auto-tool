@@ -22,7 +22,7 @@ const fetch=async(url,init={})=>{calls.push([url,init.method,init.body]);if(url.
 const context=vm.createContext({document,assert,console,all,text,fetch,setTimeout});
 vm.runInContext(fs.readFileSync(require('node:path').join(__dirname,'../resources/farm/app.js'),'utf8'),context);
 vm.runInContext(`
-token='a'.repeat(64);unsupported=new Set(['support.autoBuyPotion','equip.autoEquip','combat.autoLearn']);grinderRequired=new Set();
+token='a'.repeat(64);unsupported=new Set();grinderRequired=new Set();
 current={slot:'01',role:'GRINDER',account:{server:'Bokken'},progression:{enabled:false,bands:[],checkEverySeconds:60},support:{deathLimitPerHour:0,onDeathLimit:'NOTIFY',autoBuyPotion:false},points:{autoPotential:false,autoSkill:false,potentialPlan:{str:0,agi:0,vit:0,chakra:0}},combat:{skillBar:[],autoLearn:false},equip:{autoEquip:false,rule:'LEVEL_HIGHER'},newCharacter:{enabled:false,untilLevel:20,school:0}};
 assert.ok(tabs.includes('Lên cấp'));tab='Lên cấp';featureFields();
 const findButton=label=>all($('featureFields'),n=>n.tag==='button'&&n.textContent===label)[0];
@@ -33,13 +33,13 @@ let map=input('progression.bands.0.map');map.value='2';map.onchange();assert.equ
 let min=input('progression.bands.0.minLevel'),max=input('progression.bands.0.maxLevel');min.value='46';min.onchange();max=input('progression.bands.0.maxLevel');max.value='50';max.onchange();
 current.support.onDeathLimit='LOWER_MAP';featureFields();assert.equal(input('support.onDeathLimit').value,'LOWER_MAP');
 assert.match(text($('featureFields')),/Chưa có số liệu/);
-for(const path of ['support.autoBuyPotion','equip.autoEquip','combat.autoLearn'])assert.equal(input(path).disabled,true,'unsupported control is locked: '+path);
-current.support.autoBuyPotion=true;featureFields();assert.equal(input('support.autoBuyPotion').disabled,false,'stored unsupported value can be cleared');input('support.autoBuyPotion').checked=false;input('support.autoBuyPotion').onchange();
+for(const path of ['support.autoBuyPotion','equip.autoEquip','combat.autoLearn'])assert.ok(!input(path).disabled,'supported control is editable: '+path);
+current.support.autoBuyPotion=true;featureFields();assert.equal(Boolean(input('support.autoBuyPotion').disabled),false,'purchase control stays editable');input('support.autoBuyPotion').checked=false;input('support.autoBuyPotion').onchange();
 let potential=input('points.potentialPlan.chakra');potential.value='100';potential.onchange();assert.equal(current.points.potentialPlan.chakra,100);
 let ids=all($('featureFields'),n=>n.dataset?.skillIds)[0];ids.value='2, 3';ids.onchange();assert.equal(JSON.stringify(current.combat.skillBar),'[2,3]','skill IDs must be numbers');
 featureFields();let mode=all($('featureFields'),n=>n.dataset?.skillMode)[0];mode.value='AUTO';mode.onchange();assert.equal(current.combat.skillBar,'AUTO');
 gameData.Bokken={maps:[{id:2,name:'Map khảo sát'}]};featureFields();map=input('progression.bands.0.map');assert.equal(map.tag,'select');assert.match(text(map),/Map khảo sát/);
-console.log('PASS progression tab edits bands/maps/points/skills; unsupported actions locked; catalog map names');
+console.log('PASS progression tab edits bands/maps/points/skills; inventory automation is opt-in; catalog map names');
 `,context);
 (async()=>{
  await vm.runInContext('refreshMapMeasurements()',context);vm.runInContext(`assert.match(text($('featureFields')),/1.5 chết\\/giờ/);assert.match(text($('featureFields')),/8.0 phút/);assert.equal(current.progression.bands[0].map,2,'advice must not mutate bands');`,context);

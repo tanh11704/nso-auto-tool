@@ -23,7 +23,7 @@ public final class SlotManager implements AutoCloseable {
     /** Upper bound for a wait the game itself asks for ("vui lòng chờ N giây/phút"). */
     static final long LOGIN_WAIT_MAX_MS=30*60_000L;
     private static final java.util.regex.Pattern LOGIN_WAIT=java.util.regex.Pattern.compile("(?:cho|doi|sau)\\D{0,30}?(\\d{1,5})\\s*(giay|phut|s|p)\\b");
-    private static final Set<String> TERMINAL=Set.of("BAD_PASSWORD","ACCOUNT_LOCKED","SELF_HOME_UNKNOWN","PROXY_DOWN","PROXY_AUTH_FAILED","PROXY_CREDENTIALS_REQUIRED","PROXY_DNS_FAILED","PROXY_NOT_FOUND","ARTIFACT_PIN_MISMATCH","NETWORK_GATE_P5","CHARACTER_SELECTION_REQUIRED","CHARACTER_NOT_FOUND","NO_CHARACTER","MANUAL_VERIFICATION_REQUIRED","FAN_CLASS_REQUIRED","SKILL_NOT_LEARNED","RECONFIGURE_REQUIRED","CREDENTIALS_REQUIRED","PINNED_SERVER_CHANGED","LEGACY_FETCH_GUARD_REQUIRED","UNSUPPORTED_SETTING","UNSUPPORTED_COMBAT_SETTING","UNSUPPORTED_FOOD_SETTING","UNSUPPORTED_FOOD_LEVEL","FOOD_LEVEL_NOT_BUYABLE","SUPPORT_SKILL_GRINDER_ONLY","HUD_PATCH_FAILED","INVALID_SCREEN_SIZE","UNSUPPORTED_LOOT_FILTER","UNSUPPORTED_FAR_BUFF","UNSUPPORTED_MOB_FILTER","UNSUPPORTED_POINTS_SETTING","UNSUPPORTED_POTION_SETTING","UNSUPPORTED_AUTO_EQUIP","UNSUPPORTED_SKILL_LEARN","LEGACY_RECOVERY_CANNOT_BE_DISABLED","P5_WINDOW_EXPIRED","P5_PROFILE_CHANGED","P5_SINGLE_SLOT_ONLY","P5_DIRECT_ONLY","SECONDARY_ACCOUNT_CONFIRMATION_REQUIRED","SERVER_OWNERSHIP_UNVERIFIED");
+    private static final Set<String> TERMINAL=Set.of("BAD_PASSWORD","ACCOUNT_LOCKED","SELF_HOME_UNKNOWN","PROXY_DOWN","PROXY_AUTH_FAILED","PROXY_CREDENTIALS_REQUIRED","PROXY_DNS_FAILED","PROXY_NOT_FOUND","ARTIFACT_PIN_MISMATCH","NETWORK_GATE_P5","CHARACTER_SELECTION_REQUIRED","CHARACTER_NOT_FOUND","NO_CHARACTER","MANUAL_VERIFICATION_REQUIRED","FAN_CLASS_REQUIRED","SKILL_NOT_LEARNED","RECONFIGURE_REQUIRED","CREDENTIALS_REQUIRED","PINNED_SERVER_CHANGED","LEGACY_FETCH_GUARD_REQUIRED","UNSUPPORTED_SETTING","UNSUPPORTED_COMBAT_SETTING","UNSUPPORTED_FOOD_SETTING","UNSUPPORTED_FOOD_LEVEL","FOOD_LEVEL_NOT_BUYABLE","SUPPORT_SKILL_GRINDER_ONLY","HUD_PATCH_FAILED","INVALID_SCREEN_SIZE","UNSUPPORTED_LOOT_FILTER","UNSUPPORTED_FAR_BUFF","UNSUPPORTED_MOB_FILTER","UNSUPPORTED_POINTS_SETTING","UNSUPPORTED_POTION_SETTING","UNSUPPORTED_AUTO_EQUIP","UNSUPPORTED_SKILL_LEARN","PURCHASE_CONFIG_REQUIRED","OBSERVED_DATA_INVALID","OBSERVATION_HOOK_REQUIRED","LEGACY_RECOVERY_CANNOT_BE_DISABLED","P5_WINDOW_EXPIRED","P5_PROFILE_CHANGED","P5_SINGLE_SLOT_ONLY","P5_DIRECT_ONLY","SECONDARY_ACCOUNT_CONFIRMATION_REQUIRED","SERVER_OWNERSHIP_UNVERIFIED");
     public static final class Slot {
         final String id;
         Map<String,Object> profile,snapshot=Map.of();
@@ -33,7 +33,7 @@ public final class SlotManager implements AutoCloseable {
         long loginDeadline,observedAt;
         Integer lastHp,lastLevel;long lastPointsSpent;
         long deadSince=-1,reviveRequestedAt=-1,selfVillageRequests;boolean reviveFailed,selfReviveFailed;
-        boolean bagFull,safetyPaused,deathStopped,deathLimitNotified;
+        boolean bagFull,safetyPaused,deathStopped,deathLimitNotified,potionLow,resupplying,villageVisit;long observedCursor,actionCursor;
         final DeathTracker deaths=new DeathTracker();
         Map<String,Object> homeAnchor=Map.of();
         int retries;
@@ -47,7 +47,7 @@ public final class SlotManager implements AutoCloseable {
         final Set<String> pointsPaused=new HashSet<>();
         String progressionEvent="MAP_PROGRESSED",progressionCommand="";long progressionStarted,progressionCommandAt=-1;
         final DailyQuestController mainQuest=new DailyQuestController(DailyQuestController.Spec.MAIN_QUEST);
-        boolean mainQuestDone;
+        boolean mainQuestDone,schoolWaiting;
         final DailyQuestController daily=new DailyQuestController();
         final DailyQuestController taThu=new DailyQuestController(DailyQuestController.Spec.TA_THU);
         String dailyDate="",dailyResult="",taThuDate="",taThuResult="",loginMessage="";
@@ -65,6 +65,7 @@ public final class SlotManager implements AutoCloseable {
     private final SlotEvents events;
     private final ConnectDiagnostics diagnostics;
     private final MapStats mapStats;
+    private final ObservedCatalog observed;
     interface EventSink {void accept(String slot,Map<String,Object> event,String character);}
     private EventSink eventSink=(id,event,character)->{};
     synchronized void eventSink(EventSink sink){eventSink=sink;}
@@ -117,7 +118,7 @@ public final class SlotManager implements AutoCloseable {
         this.startPolicy=startPolicy;
         this.root=root;
         this.events=new SlotEvents(root);
-        this.diagnostics=new ConnectDiagnostics(root);this.mapStats=new MapStats(root);
+        this.diagnostics=new ConnectDiagnostics(root);this.mapStats=new MapStats(root);this.observed=new ObservedCatalog(root);
         this.factory=factory;
         this.secrets=secrets;
         this.fake=fake;
@@ -201,7 +202,7 @@ public final class SlotManager implements AutoCloseable {
         }else{
             boolean identityChanged=!Objects.equals(s.profile.get("account"),p.get("account"));
             if(identityChanged){s.progression=new Progression();s.mainQuestDone=false;}
-            if(!Objects.equals(s.profile.get("newCharacter"),p.get("newCharacter")))s.mainQuestDone=false;
+            if(!Objects.equals(s.profile.get("newCharacter"),p.get("newCharacter"))){s.mainQuestDone=false;s.schoolWaiting=false;}
             s.profile=p;
             if("NOTIFY".equals(Data.section(p,"support").get("onDeathLimit")))s.deathStopped=false;
             s.homeAnchor=Map.of();
@@ -245,7 +246,7 @@ public final class SlotManager implements AutoCloseable {
         s.catalogRetryAt=0;
         s.wasRunning=false;
         s.reconnects=0;
-        s.connectedSince=0;s.lastHp=null;s.lastLevel=null;s.bagFull=false;s.safetyPaused=false;s.deathStopped=false;s.deathLimitNotified=false;s.deaths.reset();s.deadSince=-1;s.reviveRequestedAt=-1;s.reviveFailed=false;s.selfVillageRequests=0;s.selfReviveFailed=false;
+        s.schoolWaiting=false;s.potionLow=false;s.resupplying=false;s.villageVisit=false;s.connectedSince=0;s.lastHp=null;s.lastLevel=null;s.bagFull=false;s.safetyPaused=false;s.deathStopped=false;s.deathLimitNotified=false;s.deaths.reset();s.deadSince=-1;s.reviveRequestedAt=-1;s.reviveFailed=false;s.selfVillageRequests=0;s.selfReviveFailed=false;
         s.rates.reset();s.progression.resetObservation();s.progressionMap=-1;
         s.state=State.STARTING;
         saveRunning();
@@ -312,12 +313,12 @@ public final class SlotManager implements AutoCloseable {
             }
             if(!fake)startPolicy.check(s.profile);
             s.state=State.STARTING;
-            s.worker=factory.create(s.id);s.lastPointsSpent=0;s.pointsPaused.clear();
+            s.worker=factory.create(s.id);s.lastPointsSpent=0;s.observedCursor=0;s.actionCursor=0;s.resupplying=false;s.pointsPaused.clear();
             s.worker.display(Data.section(s.profile,"display"));
             s.mainQuest.workerReplaced(clock.getAsLong());s.daily.workerReplaced(clock.getAsLong());s.taThu.workerReplaced(clock.getAsLong());
             s.worker.start();
             s.state=State.LOGGING_IN;
-            s.worker.request(Map.of("cmd","configure","profile",effectiveProfile(s)));
+            s.worker.request(Map.of("cmd","configure","profile",effectiveProfile(s),"observed",observedHints(s)));
             // Restore the Fan's home before the first worker tick can capture its reconnect location as a new home.
             if("BUFFER".equals(s.profile.get("role"))&&Data.bool(Data.section(s.profile,"buff"),"reviveSelf")&&!s.homeAnchor.isEmpty())coordinate(s);
             s.loginFinished=false;s.loginDeadline=clock.getAsLong()+60_000;
@@ -374,18 +375,27 @@ public final class SlotManager implements AutoCloseable {
         if(s.retries>0&&clock.getAsLong()-s.connectedSince>=STABLE_SESSION_MS)s.retries=0;
         s.error="";
         s.rates.add(clock.getAsLong(),s.snapshot);
-        try{mapStats.observe(s.id,Data.str(Data.section(s.profile,"account"),"server"),s.snapshot,Data.bool(Data.section(s.profile,"progression"),"enabled")&&!s.appControl&&"GRINDER".equals(s.profile.get("role"))&&s.applied&&activeQuest(s)==null&&s.progressionMap<0,clock.getAsLong());}
+        try{mapStats.observe(s.id,Data.str(Data.section(s.profile,"account"),"server"),s.snapshot,s.snapshot.get("equipmentSignature") instanceof String signature&&signature.matches("[a-f0-9]{64}")&&s.snapshot.get("skillBarModel") instanceof List<?> &&Data.bool(Data.section(s.profile,"progression"),"enabled")&&!s.appControl&&"GRINDER".equals(s.profile.get("role"))&&s.applied&&activeQuest(s)==null&&s.progressionMap<0,clock.getAsLong(),MapStats.fingerprint(s.profile,s.snapshot,hasFan(s)),MapStats.label(s.profile,s.snapshot,hasFan(s)));}
         catch(Exception invalidStats){mapStats.end(s.id);} // advisory data never breaks game control
         importCatalog(s);
+        collectObserved(s);
         if(s.appControl) {
             // A replacement worker remains in app control after login; never reactivate farm/buff behind the UI.
             if(!s.applied){s.worker.request(Map.of("cmd","appControl","enabled",true));s.applied=true;}
             s.state=State.RUNNING;s.reason="APP_CONTROL";return;
         }
         s.progression.observe(number(s.snapshot,"level",-1),clock.getAsLong());
+        observePotionLow(s);
+        if(number(s.snapshot,"hp",0)>0&&Data.bool(Data.section(s.profile,"newCharacter"),"enabled")&&Data.integer(Data.section(s.profile,"newCharacter"),"school",0,6)==0&&s.snapshot.get("mainQuest") instanceof Map<?,?> main&&Boolean.TRUE.equals(main.get("requiresSchool"))) {
+            if(!s.schoolWaiting){s.worker.request(Map.of("cmd","deactivate"));if(s.mainQuest.active())event(s,"MAIN_QUEST_FINISHED",Map.of("result","SCHOOL_REQUIRED"));s.mainQuest.reset();s.applied=false;s.lastBuff=null;event(s,"SCHOOL_SELECTION_REQUIRED",Map.of());}
+            s.schoolWaiting=true;s.mainQuestDone=false;s.state=State.RUNNING;s.reason="WAITING_SCHOOL_SELECTION";return;
+        }
+        s.schoolWaiting=false;
         observeDeathLimit(s);
         reviveTimeout(s);
         observeBag(s);
+        if(runResupply(s)){s.state=State.RUNNING;s.reason="BUYING_SUPPLIES";return;}
+        if(s.snapshot.get("automation") instanceof Map<?,?> action&&Boolean.TRUE.equals(action.get("busy"))&&!s.resupplying){s.state=State.RUNNING;s.reason="ITEM_ACTION_PENDING";return;}
         if("GRINDER".equals(s.profile.get("role"))&&!s.bagFull&&!s.deathStopped&&activeQuest(s)==null&&s.progressionMap<0
             &&Data.bool(Data.section(s.profile,"newCharacter"),"enabled")&&!s.mainQuestDone) {
             if(number(s.snapshot,"level",150)<Data.integer(Data.section(s.profile,"newCharacter"),"untilLevel",2,20))beginQuest(s,s.mainQuest,"AUTO");
@@ -406,7 +416,7 @@ public final class SlotManager implements AutoCloseable {
         var decision=BuffPolicy.decide(s.profile,s.snapshot,leaderSnap,s.watchdog);
         s.reason=decision.reason();
         if(!s.applied||!Objects.equals(s.lastBuff,decision.buffActive())){
-            Map<String,Object> ack=Data.map(ProcessWorker.result(s.worker.request(Map.of("cmd","applyConfig","profile",effectiveProfile(s),"targetMap",grindMap(s),"buffActive",decision.buffActive(),"targetName",decision.targetName()))));
+            Map<String,Object> ack=Data.map(ProcessWorker.result(s.worker.request(Map.of("cmd","applyConfig","profile",effectiveProfile(s),"observed",observedHints(s),"targetMap",grindMap(s),"buffActive",decision.buffActive(),"targetName",decision.targetName()))));
             s.applied=true;
             s.lastBuff=decision.buffActive();
             if(decision.buffActive()&&!Boolean.TRUE.equals(ack.get("buffActive"))){
@@ -461,7 +471,7 @@ public final class SlotManager implements AutoCloseable {
             return true;
         }
         // Activate at the new destination before recording success. A refused client activation must not emit success.
-        s.worker.request(Map.of("cmd","applyConfig","profile",effectiveProfile(s),"targetMap",grindMap(s),"buffActive",false,"targetName",""));
+        s.worker.request(Map.of("cmd","applyConfig","profile",effectiveProfile(s),"observed",observedHints(s),"targetMap",grindMap(s),"buffActive",false,"targetName",""));
         s.applied=true;s.lastBuff=false;
         event(s,s.progressionEvent,Map.of("from",s.progressionFrom,"to",s.progressionMap,"level",number(s.snapshot,"level",-1)));
         s.progressionMap=-1;s.progression.moved(now);saveProgression();return true;
@@ -487,6 +497,36 @@ public final class SlotManager implements AutoCloseable {
         if("MAP_PROGRESSED".equals(failed))s.progression.travelFailed(Data.section(s.profile,"progression"),s.progressionBand,map,zone,now);
         s.progressionMap=-1;s.progressionBand=null;s.applied=false;s.lastBuff=null;s.progression.moved(now);saveProgression();
     }
+    private Map<String,Object> observedHints(Slot s)throws Exception{
+        var hints=observed.hints(Data.str(Data.section(s.profile,"account"),"server"),s.profile,number(s.snapshot,"school",0));int budget=Math.max(256,60_000-nso.poc.common.Json.write(s.profile).length());
+        for(String kind:List.of("equipment","books","shops","blocked")){var rows=new ArrayList<>((List<?>)hints.get(kind));hints.put(kind,rows);while(!rows.isEmpty()&&nso.poc.common.Json.write(hints).length()>budget)rows.remove(0);}
+        return hints;
+    }
+
+    private void collectObserved(Slot s)throws Exception {
+        String server=Data.str(Data.section(s.profile,"account"),"server");
+        if(s.snapshot.get("automation") instanceof Map<?,?> action&&Boolean.TRUE.equals(action.get("resumeRequired"))){s.applied=false;s.lastBuff=null;}
+        if(s.snapshot.get("observation") instanceof Map<?,?> raw&&raw.get("records") instanceof List<?> records)for(Object value:records){var record=Data.map(value);long seq=((Number)record.get("seq")).longValue();if(seq<=s.observedCursor)continue;observed.merge(server,Data.str(record,"kind"),Data.section(record,"data"));for(Slot peer:slots.values())if(server.equals(Data.section(peer.profile,"account").get("server")))peer.applied=false;s.observedCursor=seq;}
+        if(s.snapshot.get("automation") instanceof Map<?,?> raw&&raw.get("events") instanceof List<?> records)for(Object value:records){var record=Data.map(value);long seq=((Number)record.get("seq")).longValue();if(seq<=s.actionCursor)continue;event(s,Data.str(record,"code"),Map.of("item",record.get("item"),"result",record.get("result"),"skill",record.get("skill")));s.actionCursor=seq;}
+    }
+    private void observePotionLow(Slot s)throws Exception {
+        var support=Data.section(s.profile,"support");var cfg=Data.section(support,"potion");
+        if(!Data.bool(cfg,"monitor")&&!Data.bool(support,"autoBuyPotion")){s.potionLow=false;return;}
+        int threshold=Data.integer(cfg,"lowBelow",0,100);boolean low=false;
+        if(Data.bool(Data.section(support,"autoHp"),"enabled")&&s.snapshot.getOrDefault("hpPotionsUsable",s.snapshot.get("hpPotions")) instanceof Number n&&n.intValue()<=threshold)low=true;
+        if(Data.bool(Data.section(support,"autoMp"),"enabled")&&s.snapshot.getOrDefault("mpPotionsUsable",s.snapshot.get("mpPotions")) instanceof Number n&&n.intValue()<=threshold)low=true;
+        if(low&&!s.potionLow)event(s,"POTION_LOW",Map.of());s.potionLow=low;
+        var quest=activeQuest(s);if(low&&"STOP_GRIND".equals(support.get("onPotionLow"))&&quest!=null&&(quest.phase()==DailyQuestController.Phase.STARTING||quest.phase()==DailyQuestController.Phase.QUESTING)){s.worker.request(Map.of("cmd",quest.spec().section(),"action","stop"));quest.abort("POTION_LOW",clock.getAsLong());}
+    }
+    private boolean runResupply(Slot s)throws Exception {
+        if(!"GRINDER".equals(s.profile.get("role")))return false;
+        var support=Data.section(s.profile,"support");if(!Data.bool(support,"autoBuyPotion")&&!(Data.bool(support,"autoBuyFood")&&Data.bool(Data.section(support,"foodPurchase"),"enabled")))return false;
+        var quest=activeQuest(s);if(!s.resupplying&&s.applied&&!s.villageVisit&&(quest==null||quest.phase()!=DailyQuestController.Phase.RETURNING))return false;
+        var result=Data.map(ProcessWorker.result(s.worker.request(Map.of("cmd","resupply","profile",effectiveProfile(s),"observed",observedHints(s)))));
+        s.villageVisit=false;s.resupplying=Boolean.TRUE.equals(result.get("busy"));if(Boolean.TRUE.equals(result.get("deactivated"))){s.applied=false;s.lastBuff=null;}return s.resupplying;
+    }
+    public synchronized Map<String,Object> observations(String server)throws Exception{requireServer(server);return observed.get(server);}
+    public synchronized Map<String,Object> clearObservedBlocks(String server)throws Exception{requireServer(server);var result=observed.clearBlocks(server);for(Slot peer:slots.values())if(server.equals(Data.section(peer.profile,"account").get("server")))peer.applied=false;return result;}
     private void observeBag(Slot s)throws Exception {
         var support=Data.section(s.profile,"support");
         if(!(s.snapshot.get("bagFree") instanceof Number n))return;
@@ -534,8 +574,8 @@ public final class SlotManager implements AutoCloseable {
         }
     }
     private boolean pauseForSafety(Slot s)throws Exception {
-        boolean pause="GRINDER".equals(s.profile.get("role"))&&(s.deathStopped||s.bagFull&&"STOP_GRIND".equals(Data.section(s.profile,"support").get("onBagFull")));
-        if(pause){if(!s.safetyPaused){s.worker.request(Map.of("cmd","deactivate"));s.safetyPaused=true;s.applied=false;s.lastBuff=null;}s.reason=s.deathStopped?"DEATH_LIMIT":"BAG_FULL";return true;}
+        boolean pause="GRINDER".equals(s.profile.get("role"))&&(s.deathStopped||s.potionLow&&"STOP_GRIND".equals(Data.section(s.profile,"support").get("onPotionLow"))||s.bagFull&&"STOP_GRIND".equals(Data.section(s.profile,"support").get("onBagFull")));
+        if(pause){if(!s.safetyPaused){s.worker.request(Map.of("cmd","deactivate"));s.safetyPaused=true;s.applied=false;s.lastBuff=null;}s.reason=s.deathStopped?"DEATH_LIMIT":s.potionLow?"POTION_LOW":"BAG_FULL";return true;}
         if(s.safetyPaused){s.safetyPaused=false;s.applied=false;s.lastBuff=null;}
         return false;
     }
@@ -608,6 +648,7 @@ public final class SlotManager implements AutoCloseable {
                 if(s.progressionMap>=0)throw new IllegalStateException("TRAVEL_IN_PROGRESS");
                 if(s.bagFull)throw new IllegalStateException("BAG_FULL");
                 if(!s.desired||s.worker==null||s.state!=State.RUNNING||!Boolean.TRUE.equals(s.snapshot.get("inGame")))throw new IllegalStateException("DAILY_REQUIRES_RUNNING_SLOT");
+                if(s.snapshot.get("automation") instanceof Map<?,?> a&&Boolean.TRUE.equals(a.get("busy")))throw new IllegalStateException("ITEM_ACTION_PENDING");
                 if(s.mainQuest.active())throw new IllegalStateException("QUEST_ALREADY_RUNNING");
                 if(s.taThu.active())throw new IllegalStateException("QUEST_ALREADY_RUNNING");
                 beginQuest(s,s.daily,"MANUAL");
@@ -628,6 +669,7 @@ public final class SlotManager implements AutoCloseable {
                 if(s.progressionMap>=0)throw new IllegalStateException("TRAVEL_IN_PROGRESS");
                 if(s.bagFull)throw new IllegalStateException("BAG_FULL");
                 if(!s.desired||s.worker==null||s.state!=State.RUNNING||!Boolean.TRUE.equals(s.snapshot.get("inGame")))throw new IllegalStateException("TA_THU_REQUIRES_RUNNING_SLOT");
+                if(s.snapshot.get("automation") instanceof Map<?,?> a&&Boolean.TRUE.equals(a.get("busy")))throw new IllegalStateException("ITEM_ACTION_PENDING");
                 if(s.mainQuest.active())throw new IllegalStateException("QUEST_ALREADY_RUNNING");
                 if(s.daily.active())throw new IllegalStateException("QUEST_ALREADY_RUNNING");
                 beginQuest(s,s.taThu,"MANUAL");
@@ -702,6 +744,21 @@ public final class SlotManager implements AutoCloseable {
         if(changed)try{GameCatalog.file(root,server);Data.save(root.resolve("catalog").resolve(server.replace(' ','_')+"-buff-effects.json"),Json.write(Map.of("schemaVersion",1,"server",server,"bindings",known)));}
         catch(Exception ignored){/* kept in memory */}
     }
+    private boolean hasFan(Slot s){return slots.values().stream().anyMatch(f->f.desired&&!f.appControl&&Boolean.TRUE.equals(f.snapshot.get("inGame"))&&Boolean.TRUE.equals(f.snapshot.get("buffEnabled"))&&"BUFFER".equals(f.profile.get("role"))&&(Profiles.targetSlots(f.profile).contains(s.id)||s.id.equals(Data.section(f.profile,"party").get("leaderSlot"))));}
+    public synchronized Map<String,Object> mapProposal(String server,Map<String,Object> request)throws Exception{requireServer(server);return mapStats.propose(server,request);}
+    public synchronized Map<String,Object> chooseSchool(String id,int school)throws Exception {
+        var s=required(id);if(!s.schoolWaiting||!s.desired||s.worker==null||s.appControl)throw new IllegalStateException("SCHOOL_SELECTION_NOT_WAITING");
+        if(school<1||school>6)throw new IllegalArgumentException("INVALID_SCHOOL");var p=Data.copy(s.profile);Data.section(p,"newCharacter").put("school",school);save(id,p);s.schoolWaiting=false;s.mainQuestDone=false;event(s,"SCHOOL_SELECTED",Map.of("school",school));return Map.of("selected",school);
+    }
+    private Path pointsFile(String server){requireServer(server);return root.resolve("catalog").resolve(server.replace(' ','_')+"-potential-templates.json");}
+    public synchronized Map<String,Object> pointTemplate(String server,int school)throws Exception {
+        if(school<0||school>6)throw new IllegalArgumentException("INVALID_SCHOOL");Path file=pointsFile(server);var all=Files.exists(file)?Data.object(Files.readString(file)):Map.<String,Object>of();
+        return all.get(Integer.toString(school)) instanceof Map<?,?> row?Data.copy(Data.map(row)):Map.of("str",0,"agi",0,"vit",0,"chakra",0);
+    }
+    public synchronized Map<String,Object> savePointTemplate(String server,int school,Map<String,Object> plan)throws Exception {
+        if(school<0||school>6||!plan.keySet().equals(Set.of("str","agi","vit","chakra")))throw new IllegalArgumentException("POTENTIAL_PLAN_REQUIRED");int sum=0;for(String key:plan.keySet())sum+=Data.integer(plan,key,0,100);if(sum==0)throw new IllegalArgumentException("POTENTIAL_PLAN_REQUIRED");
+        Path file=pointsFile(server);var all=Files.exists(file)?Data.object(Files.readString(file)):new LinkedHashMap<String,Object>();all.put(Integer.toString(school),Data.copy(plan));Data.save(file,nso.poc.common.Json.write(all));return Data.copy(plan);
+    }
     public synchronized Map<String,Object> mapStats(String server)throws Exception{requireServer(server);return mapStats.summary(server);}
     private void requireServer(String server){if(!serverNames.contains(server))throw new IllegalArgumentException("UNKNOWN_SERVER");}
     private Path progressionTemplateFile(String server)throws Exception{requireServer(server);GameCatalog.file(root,server);return root.resolve("catalog").resolve(server.replace(' ','_')+"-progression.json");}
@@ -738,7 +795,7 @@ public final class SlotManager implements AutoCloseable {
         if(s.snapshot.get("hp") instanceof Number n) {
             int hp=n.intValue();
             if(s.lastHp!=null&&s.lastHp>0&&hp<=0){s.deaths.died(clock.getAsLong());event(s,"DIED",position(s));}
-            if(s.lastHp!=null&&s.lastHp<=0&&hp>0)event(s,"REVIVED",position(s));
+            if(s.lastHp!=null&&s.lastHp<=0&&hp>0){s.villageVisit=true;event(s,"REVIVED",position(s));}
             if(hp<=0){if(s.deadSince<0)s.deadSince=clock.getAsLong();}
             else{s.deadSince=-1;s.reviveRequestedAt=-1;s.reviveFailed=false;}
             s.lastHp=hp;
@@ -864,7 +921,7 @@ public final class SlotManager implements AutoCloseable {
             row.put("reconnects",s.reconnects);
             row.put("rates",s.rates.summary(clock.getAsLong()));
             row.put("resumable",s.wasRunning&&!s.desired);
-            row.put("mainQuest",s.mainQuest.status());row.put("mainQuestDone",s.mainQuestDone);
+            row.put("mainQuest",s.mainQuest.status());row.put("mainQuestDone",s.mainQuestDone);row.put("schoolWaiting",s.schoolWaiting);
             row.put("daily",dailyStatus(s));
             row.put("taThu",questStatus(s,s.taThu,s.taThuDate,s.taThuResult));
             row.put("snapshot",s.snapshot);

@@ -324,6 +324,10 @@ public final class FarmDaemon implements AutoCloseable {
                 json(x,200,manager.statuses());
                 return;
             }
+            if(path.startsWith("/api/map-stats/")&&path.endsWith("/propose")&&method.equals("POST")){json(x,200,manager.mapProposal(path.substring("/api/map-stats/".length(),path.length()-"/propose".length()),body(x)));return;}
+            if(path.matches("/api/point-templates/[^/]+/[0-6]")&&(method.equals("GET")||method.equals("PUT"))){String[] bits=path.split("/");int school=Integer.parseInt(bits[4]);json(x,200,method.equals("GET")?manager.pointTemplate(bits[3],school):manager.savePointTemplate(bits[3],school,body(x)));return;}
+            if(path.startsWith("/api/observed/")&&method.equals("GET")){json(x,200,manager.observations(path.substring("/api/observed/".length())));return;}
+            if(path.startsWith("/api/observed/")&&path.endsWith("/clear-blocks")&&method.equals("POST")){json(x,200,manager.clearObservedBlocks(path.substring("/api/observed/".length(),path.length()-"/clear-blocks".length())));return;}
             if(path.startsWith("/api/progression/")&&(method.equals("GET")||method.equals("PUT"))) {
                 String server=path.substring("/api/progression/".length());
                 json(x,200,method.equals("GET")?manager.progressionTemplate(server):manager.saveProgressionTemplate(server,body(x)));return;
@@ -357,6 +361,7 @@ public final class FarmDaemon implements AutoCloseable {
                 }
                 if(parts.length==5){
                     String op=parts[4];
+                    if(op.equals("school")&&method.equals("POST")){json(x,200,manager.chooseSchool(id,Data.integer(body(x),"school",1,6)));return;}
                     if(op.equals("events")&&method.equals("GET")) {
                         String query=x.getRequestURI().getRawQuery();long since=-1;
                         if(query!=null){if(!query.matches("since=[0-9]{1,18}"))throw new IllegalArgumentException("INVALID_EVENT_SINCE");since=Long.parseLong(query.substring(6));}

@@ -12,6 +12,9 @@ public final class LegacyBridge {
     private final boolean gameplayAllowed;
     private final NativeApp nativeApp;
     private final LegacyProgression progression;
+    private final LegacyInventory inventory;
+    private final LegacyObservation observation;
+    private final LegacyAutomation automation;
     private boolean appControl;
     private Map<String,Object> profile;
     public LegacyBridge(Path game,ClassLoader loader) throws Exception {
@@ -21,7 +24,7 @@ public final class LegacyBridge {
         if(!NsoPoc.PINNED.get("game.jar").equals(NsoPoc.sha256(game)))throw new IllegalStateException("UNSUPPORTED_GAME_HASH");
         this.loader=loader;
         this.gameplayAllowed=gameplayAllowed;
-        access=new LegacyAccess(loader);port=new LegacyGamePort(access);login=new LoginController(port);nativeApp=new NativeApp(access);progression=new LegacyProgression(access);
+        access=new LegacyAccess(loader);port=new LegacyGamePort(access);login=new LoginController(port);nativeApp=new NativeApp(access);progression=new LegacyProgression(access);inventory=new LegacyInventory(access);observation=new LegacyObservation(inventory);automation=new LegacyAutomation(inventory,observation);automation.stopBeforeUse(port::deactivate);
     }
     private Class<?> cls(String s) throws Exception{
         return Class.forName(s,true,loader);
@@ -63,7 +66,7 @@ public final class LegacyBridge {
         // standing in a school/village during auto, buys that level (B.aV, gated by aM.bO, levels up to 50 only).
         writes.put("aM.bs",Data.bool(Data.section(support,"autoFood"),"enabled"));
         writes.put("aM.dp",foodLevel(p));
-        writes.put("aM.bO",Data.bool(support,"autoBuyFood"));
+        writes.put("aM.bO",Data.bool(support,"autoBuyFood")&&!Data.bool(Data.section(support,"foodPurchase"),"enabled"));
         // Support skills (aM.bt): idle self-buff in aM.bN when no task runs, and support skills mixed into the auto task
         // (c.E / c.a). Never for a Fan: its buff scheduler runs with no task, so the client would cast over it.
         writes.put("aM.bt",Data.bool(support,"useSupportSkill")&&!"BUFFER".equals(p.get("role")));
@@ -162,6 +165,13 @@ public final class LegacyBridge {
             Object[] bag=(Object[])get("aM","b",cls("[LaT;"),ch);
             if(bag!=null){m.put("bagSize",bag.length);m.put("bagFree",Arrays.stream(bag).filter(Objects::isNull).count());}
             m.put("exp",get("aM","ar",long.class,ch));
+            List<Object> schools=new ArrayList<>();Object[] schoolRows=(Object[])access.get("bP","a",cls("[Lbe;"),null);if(schoolRows!=null)for(Object school:schoolRows)if(school!=null){int id=(int)access.get("be","E",int.class,school);String label=Objects.toString(access.get("be","n",String.class,school),"");if(id>=1&&id<=6)schools.add(Map.of("id",id,"name",label));}m.put("schools",schools);
+            m.put("school",inventory.world().school());m.put("gender",inventory.world().gender());
+            var world=inventory.world();m.put("hpPotions",world.bag().stream().filter(i->i.type()==16).mapToInt(LegacyInventory.Item::count).sum());m.put("mpPotions",world.bag().stream().filter(i->i.type()==17).mapToInt(LegacyInventory.Item::count).sum());
+            m.put("hpPotionsUsable",world.bag().stream().filter(i->i.type()==16&&i.level()<=world.level()&&(i.gender()==2||i.gender()==world.gender())).mapToInt(LegacyInventory.Item::count).sum());m.put("mpPotionsUsable",world.bag().stream().filter(i->i.type()==17&&i.level()<=world.level()&&(i.gender()==2||i.gender()==world.gender())).mapToInt(LegacyInventory.Item::count).sum());
+            if(appControl)observation.poll(System.currentTimeMillis());
+            m.put("observation",observation.snapshot());m.put("automation",automation.telemetry());
+            m.put("equipmentSignature",world.gearKnown()?equipmentSignature(world):"UNKNOWN");m.put("skillBarModel",Arrays.stream((int[])access.get("V","H",int[].class,null)).boxed().toList());
             m.put("effects",port.effects(ch));
             m.putAll(progression.telemetry());
             m.put("mainQuest",port.mainQuestStatus());
@@ -294,7 +304,7 @@ public final class LegacyBridge {
         try {
             progression.validateSkills(p);progression.skillBar(p);
             apply(p);profile=Data.copy(p);
-            return port.activate(profile,buffActive,targetMap);
+            var result=port.activate(profile,buffActive,targetMap);automation.activated();return result;
         }catch(Exception failed){port.deactivate();throw failed;}
     }
     /** Settings with no client mapping yet: must stay off. Single source for validation and the dashboard (/api/info). */
@@ -308,7 +318,7 @@ public final class LegacyBridge {
         int level=Data.integer(Data.section(support,"autoFood"),"foodLevel",1,130);
         boolean used=Data.bool(Data.section(support,"autoFood"),"enabled")||Data.bool(support,"autoBuyFood");
         if(used&&!FOOD_LEVELS.contains(level))throw new IllegalArgumentException("UNSUPPORTED_FOOD_LEVEL");
-        if(Data.bool(support,"autoBuyFood")&&level>MAX_BUY_FOOD_LEVEL)throw new IllegalArgumentException("FOOD_LEVEL_NOT_BUYABLE");
+        if(Data.bool(support,"autoBuyFood")&&level>MAX_BUY_FOOD_LEVEL&&!Data.bool(Data.section(support,"foodPurchase"),"enabled"))throw new IllegalArgumentException("FOOD_LEVEL_NOT_BUYABLE");
         return level;
     }
     public static final List<String> UNSUPPORTED_COMBAT=List.of("huntTatl","followParty","dodgePk","usePill","useClone","autoHsl");
@@ -316,7 +326,7 @@ public final class LegacyBridge {
     /** Dotted profile paths the dashboard must keep off, and those a GRINDER must keep on. */
     public static List<String> unsupportedPaths(){
         var paths=new ArrayList<String>();for(String f:UNSUPPORTED_SUPPORT)paths.add("support."+f);
-        for(String f:UNSUPPORTED_COMBAT)paths.add("combat."+f);paths.add("loot.filter");paths.add("support.autoBuyPotion");paths.add("equip.autoEquip");paths.add("combat.autoLearn");return List.copyOf(paths);
+        for(String f:UNSUPPORTED_COMBAT)paths.add("combat."+f);paths.add("loot.filter");return List.copyOf(paths);
     }
     public static List<String> grinderRequiredPaths(){
         var paths=new ArrayList<String>();for(String f:GRINDER_MOB_FILTER)paths.add("combat."+f);return List.copyOf(paths);
@@ -338,21 +348,37 @@ public final class LegacyBridge {
         }
         if((Data.bool(buff,"farBuff")||Data.bool(buff,"farRevive"))&&!Boolean.TRUE.equals(buff.get("returnAfterBuff")))throw new IllegalArgumentException("UNSUPPORTED_FAR_BUFF");
         if(!((List<?>)Data.section(p,"loot").get("filter")).isEmpty())throw new IllegalArgumentException("UNSUPPORTED_LOOT_FILTER");
-        if(Boolean.TRUE.equals(support.get("autoBuyPotion")))throw new IllegalArgumentException("UNSUPPORTED_POTION_SETTING");
-        if(p.get("equip") instanceof Map<?,?> eq&&Boolean.TRUE.equals(eq.get("autoEquip")))throw new IllegalArgumentException("UNSUPPORTED_AUTO_EQUIP");
-        if(Boolean.TRUE.equals(combat.get("autoLearn")))throw new IllegalArgumentException("UNSUPPORTED_SKILL_LEARN");
+        if(Data.bool(support,"autoBuyPotion")){
+            var potion=Data.section(support,"potion");if(Data.integer(potion,"maxUnitPrice",0,Integer.MAX_VALUE)==0||Data.integer(potion,"hpItem",-1,32767)<0&&Data.integer(potion,"mpItem",-1,32767)<0)throw new IllegalArgumentException("PURCHASE_CONFIG_REQUIRED");
+        }
+        if(Data.bool(Data.section(support,"foodPurchase"),"enabled")&&(Data.integer(Data.section(support,"foodPurchase"),"item",-1,32767)<0||Data.integer(Data.section(support,"foodPurchase"),"maxUnitPrice",0,Integer.MAX_VALUE)==0))throw new IllegalArgumentException("PURCHASE_CONFIG_REQUIRED");
     }
     public Map<String,Object> tick()throws Exception {
         login.tick(System.currentTimeMillis());
-        if(appControl)return Map.of("reason","APP_CONTROL");
+        if(appControl){if(profile!=null&&port.inGame())observation.poll(System.currentTimeMillis());return Map.of("reason","APP_CONTROL");}
         if(profile!=null && port.inGame()) {
             if(port.tickSelfRecovery(profile,System.currentTimeMillis()))return Map.of("reason",port.buffReason());
             if(port.grindActive()||Boolean.TRUE.equals(port.mainQuestStatus().get("running")))progression.tick(profile,System.currentTimeMillis());
+            automation.tick(profile,System.currentTimeMillis(),port.grindActive());
             if(!port.grindActive())port.tickParty();
             port.tickFollow(profile,System.currentTimeMillis());
             if(port.buffActive()&&port.followSettled(System.currentTimeMillis()))return port.tickBuff(profile,System.currentTimeMillis());
         }
         return Map.of("reason",port.buffReason());
+    }
+    private static String equipmentSignature(LegacyInventory.World world)throws Exception {
+        String key=world.gear().stream().map(i->i.signature()+":"+i.upgrade()+":"+i.bound()).sorted().toList().toString();
+        return HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(key.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+    }
+    public void observed(Map<String,Object> data){automation.catalog(data);}
+    public Map<String,Object> resupply(Map<String,Object> p)throws Exception {
+        requireGameplay();if(appControl)throw new IllegalStateException("APP_CONTROL_ACTIVE");
+        if(!port.inGame()||!"GRINDER".equals(p.get("role")))return Map.of("busy",false,"deactivated",false);
+        validateActivation(p);var world=inventory.world();Object self=access.invoke("aM","f",cls("aM"),null,new Class<?>[0]);
+        boolean enabled=Data.bool(Data.section(p,"support"),"autoBuyPotion")||Data.bool(Data.section(p,"support"),"autoBuyFood")&&Data.bool(Data.section(Data.section(p,"support"),"foodPurchase"),"enabled");
+        if(!enabled||!inventory.village(world.map())||(int)access.get("aM","cz",int.class,self)<=0)return Map.of("busy",false,"deactivated",false);
+        Object task=access.get("B","c",cls("c"),null);if(task!=null&&!cls("w").isInstance(task))return Map.of("busy",false,"deactivated",false);
+        port.deactivate();return Map.of("busy",automation.resupply(p,System.currentTimeMillis()),"deactivated",true);
     }
     public Map<String,Object> returnToVillage()throws Exception {requireGameplay();return port.returnToVillage();}
     public Map<String,Object> deactivate()throws Exception {
@@ -361,10 +387,12 @@ public final class LegacyBridge {
     public Map<String,Object> appControl(boolean enabled)throws Exception {
         requireGameplay();
         if(!port.inGame())throw new IllegalStateException("APP_REQUIRES_IN_GAME");
+        if(enabled&&automation.busy())throw new IllegalStateException("ITEM_ACTION_PENDING");
         if(appControl!=enabled) {
-            if(enabled)nativeApp.rememberManaged();
+            if(enabled){nativeApp.rememberManaged();automation.activated();}
             port.deactivate();
             if(!enabled) {
+                observation.enabled(false);
                 nativeApp.open("game");
                 nativeApp.restoreManaged();
             }
@@ -379,7 +407,8 @@ public final class LegacyBridge {
             if(!request.isEmpty())throw new IllegalStateException("APP_CONTROL_REQUIRED");
             return Map.of("control",false,"entries",NativeApp.entries());
         }
+        if("record".equals(request.get("op"))){observation.enabled(Data.bool(request,"enabled"));request=Map.of();}
         var view=request.isEmpty()?nativeApp.snapshot():nativeApp.operate(request);
-        var result=new LinkedHashMap<String,Object>(view);result.put("control",true);result.put("entries",NativeApp.entries());return result;
+        var result=new LinkedHashMap<String,Object>(view);result.put("observation",observation.snapshot());result.put("control",true);result.put("entries",NativeApp.entries());return result;
     }
 }
