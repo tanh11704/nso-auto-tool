@@ -112,6 +112,11 @@ console.log('PASS bright light theme CSS and viewer controls hiding');
     assert.equal(p.taThu.schedule,true);
     const sum=p.points.potentialPlan.str+p.points.potentialPlan.agi+p.points.potentialPlan.vit+p.points.potentialPlan.chakra;
     assert.equal(sum,100,'potential weights sum to 100 for '+preset.id);
+    if([1,3,5].includes(preset.school)){
+     assert.ok(p.points.potentialPlan.str>0&&p.points.potentialPlan.chakra===0,'physical class '+preset.id+' uses str');
+    }else{
+     assert.ok(p.points.potentialPlan.chakra>0&&p.points.potentialPlan.str===0,'magical class '+preset.id+' uses chakra');
+    }
    }else{
     assert.equal(p.role,'BUFFER');
     assert.equal(p.support.useSupportSkill,false);
@@ -135,7 +140,8 @@ console.log('PASS bright light theme CSS and viewer controls hiding');
   await openSlot('02',false);
   assert.equal(slotIsNew,true);
   assert.equal(current.points.autoPotential,true,'new slot gets F2P autoPotential');
-  assert.equal(current.points.potentialPlan.chakra,70,'new slot defaults to Kunai F2P');
+  assert.equal(current.points.potentialPlan.str,70,'new slot defaults to Kunai F2P (Ngoại công)');
+  assert.equal(current.points.potentialPlan.chakra,0,'Kunai does not add chakra');
   assert.equal(current.daily.schedule,true,'new slot enables daily schedule');
   const presetButtons=all($('presetBox'),n=>n.tag==='button'&&n.dataset?.preset);
   assert.equal(presetButtons.length,7,'preset picker shows 7 class presets');
@@ -161,7 +167,8 @@ console.log('PASS bright light theme CSS and viewer controls hiding');
   assert.equal(current.account.characterName,'');
   assert.equal(current.account.passwordRef,'keychain:nso/slot-02');
   assert.equal(current.newCharacter.school,4);
-  assert.equal(current.points.potentialPlan.str,65);
+  assert.equal(current.points.potentialPlan.chakra,70);
+  assert.equal(current.points.potentialPlan.str,0);
   console.log('PASS clone slot clears account identity and assigns new slot passwordRef');
  `,context);
 
