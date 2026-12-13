@@ -6,7 +6,12 @@ import java.security.MessageDigest;
 
 /** Copies only server game data; every legacy field and call is resolved with its descriptor. */
 final class LegacyInventory {
-    record Item(Object object,int id,int type,int slot,int level,int gender,int count,int upgrade,boolean bound,boolean timed,boolean details,String signature,String description){}
+    record Option(int id,int type,String label,int param,boolean active){}
+    record Item(Object object,int id,int type,int slot,int level,int gender,int count,int upgrade,boolean bound,boolean timed,boolean details,String signature,String description,List<Option> options){
+        Item(Object object,int id,int type,int slot,int level,int gender,int count,int upgrade,boolean bound,boolean timed,boolean details,String signature,String description){
+            this(object,id,type,slot,level,gender,count,upgrade,bound,timed,details,signature,description,List.of());
+        }
+    }
     record Shop(Object array,Item item,int shop,int index,String currency,int price){}
     record World(int school,int gender,int level,int map,int yen,int xu,int gold,List<Item> bag,List<Item> gear,Set<Integer> skills,boolean gearKnown) {
         int count(int id){return bag.stream().filter(i->i.id==id).mapToInt(Item::count).sum();}
@@ -21,6 +26,8 @@ final class LegacyInventory {
         r.field("aM","cr",int.class);r.field("be","E",int.class);r.field("aT","eZ",int.class);r.field("aT","eQ",int.class);r.field("aT","eR",int.class);r.field("aT","eT",int.class);
         r.field("aT","eU",int.class);r.field("aT","eV",int.class);r.field("aT","eW",int.class);r.field("aT","ci",boolean.class);r.field("aT","cg",boolean.class);
         r.field("aT","aD",long.class);r.field("aT","aE",long.class);r.field("aT","aF",long.class);r.field("aT","aG",long.class);
+        r.field("aT","F",r.type("cu"));r.field("aU","a",r.type("bq"));r.field("aU","E",int.class);r.field("aU","n",byte.class);
+        r.field("bq","E",int.class);r.field("bq","a",int.class);r.field("bq","n",String.class);
         r.field("aW","L",short.class);r.field("aW","y",byte.class);r.field("aW","z",byte.class);r.field("aW","A",byte.class);r.field("aW","D",String.class);
         r.method("bK","o",void.class,int.class,int.class);r.method("bP","ha",void.class);r.method("bZ","hY",void.class);
         r.field("bP","$np_vy7xTf",int[].class);
@@ -41,7 +48,28 @@ final class LegacyInventory {
         String identity=id+":"+kind+":"+level+":"+gender+":"+description;
         String signature=HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(identity.getBytes(StandardCharsets.UTF_8)));
         boolean timed=(long)r.get("aT","aD",long.class,obj)>0||(long)r.get("aT","aE",long.class,obj)>0||(long)r.get("aT","aF",long.class,obj)>0||(long)r.get("aT","aG",long.class,obj)>0;
-        return new Item(obj,id,kind,n("aT","eQ",obj),level,gender,Math.max(1,n("aT","eR",obj)),n("aT","eT",obj),(boolean)r.get("aT","cg",boolean.class,obj),timed,(boolean)r.get("aT","ci",boolean.class,obj),signature,description);
+        int upgrade=n("aT","eT",obj),where=n("aT","eZ",obj);
+        List<Option> opts=readOptions(r.get("aT","F",type("cu"),obj),upgrade,where);
+        return new Item(obj,id,kind,n("aT","eQ",obj),level,gender,Math.max(1,n("aT","eR",obj)),upgrade,(boolean)r.get("aT","cg",boolean.class,obj),timed,(boolean)r.get("aT","ci",boolean.class,obj),signature,description,opts);
+    }
+    private List<Option> readOptions(Object raw,int upgrade,int where)throws Exception {
+        if(raw==null)return List.of();
+        List<Option> out=new ArrayList<>();
+        for(Object opt:r.list(raw)){
+            if(opt==null)continue;
+            Object tmpl=r.get("aU","a",type("bq"),opt);
+            if(tmpl==null)continue;
+            int optId=n("bq","E",tmpl),optType=n("bq","a",tmpl),param=n("aU","E",opt);
+            byte activeFlag=(byte)r.get("aU","n",byte.class,opt);
+            String label=Objects.toString(r.get("bq","n",String.class,tmpl),"");
+            boolean active=optType==0||optType==1||optType==8
+                ||(optType==2&&activeFlag==1)
+                ||(optType==3&&upgrade>=4)||(optType==4&&upgrade>=8)
+                ||(optType==5&&upgrade>=12)||(optType==6&&upgrade>=14)
+                ||(optType==7&&upgrade>=16);
+            out.add(new Option(optId,optType,label,param,active));
+        }
+        return List.copyOf(out);
     }
     List<Shop> shops()throws Exception {
         List<Shop> rows=new ArrayList<>();Set<Object> seen=Collections.newSetFromMap(new IdentityHashMap<>());

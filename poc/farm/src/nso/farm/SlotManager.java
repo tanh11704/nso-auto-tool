@@ -33,7 +33,7 @@ public final class SlotManager implements AutoCloseable {
         long loginDeadline,observedAt;
         Integer lastHp,lastLevel;long lastPointsSpent;
         long deadSince=-1,reviveRequestedAt=-1,selfVillageRequests;boolean reviveFailed,selfReviveFailed;
-        boolean bagFull,safetyPaused,deathStopped,deathLimitNotified,potionLow,resupplying,villageVisit;long observedCursor,actionCursor;
+        boolean bagFull,safetyPaused,deathStopped,deathLimitNotified,potionLow,resupplying,villageVisit;long observedCursor,actionCursor,forgeCursor;
         final DeathTracker deaths=new DeathTracker();
         Map<String,Object> homeAnchor=Map.of();
         int retries;
@@ -395,6 +395,7 @@ public final class SlotManager implements AutoCloseable {
         reviveTimeout(s);
         observeBag(s);
         if(runResupply(s)){s.state=State.RUNNING;s.reason="BUYING_SUPPLIES";return;}
+        if(s.snapshot.get("forge") instanceof Map<?,?> fg&&Boolean.TRUE.equals(fg.get("running"))){s.state=State.RUNNING;s.reason="FORGE_RUNNING";return;}
         if(s.snapshot.get("automation") instanceof Map<?,?> action&&Boolean.TRUE.equals(action.get("busy"))&&!s.resupplying){s.state=State.RUNNING;s.reason="ITEM_ACTION_PENDING";return;}
         if("GRINDER".equals(s.profile.get("role"))&&!s.bagFull&&!s.deathStopped&&activeQuest(s)==null&&s.progressionMap<0
             &&Data.bool(Data.section(s.profile,"newCharacter"),"enabled")&&!s.mainQuestDone) {
@@ -506,8 +507,10 @@ public final class SlotManager implements AutoCloseable {
     private void collectObserved(Slot s)throws Exception {
         String server=Data.str(Data.section(s.profile,"account"),"server");
         if(s.snapshot.get("automation") instanceof Map<?,?> action&&Boolean.TRUE.equals(action.get("resumeRequired"))){s.applied=false;s.lastBuff=null;}
+        if(s.snapshot.get("forge") instanceof Map<?,?> fg&&Boolean.TRUE.equals(fg.get("resumeRequired"))){s.applied=false;s.lastBuff=null;}
         if(s.snapshot.get("observation") instanceof Map<?,?> raw&&raw.get("records") instanceof List<?> records)for(Object value:records){var record=Data.map(value);long seq=((Number)record.get("seq")).longValue();if(seq<=s.observedCursor)continue;observed.merge(server,Data.str(record,"kind"),Data.section(record,"data"));for(Slot peer:slots.values())if(server.equals(Data.section(peer.profile,"account").get("server")))peer.applied=false;s.observedCursor=seq;}
         if(s.snapshot.get("automation") instanceof Map<?,?> raw&&raw.get("events") instanceof List<?> records)for(Object value:records){var record=Data.map(value);long seq=((Number)record.get("seq")).longValue();if(seq<=s.actionCursor)continue;event(s,Data.str(record,"code"),Map.of("item",record.get("item"),"result",record.get("result"),"skill",record.get("skill")));s.actionCursor=seq;}
+        if(s.snapshot.get("forge") instanceof Map<?,?> raw&&raw.get("events") instanceof List<?> records)for(Object value:records){var record=Data.map(value);long seq=((Number)record.get("seq")).longValue();if(seq<=s.forgeCursor)continue;event(s,Data.str(record,"code"),Map.of("item",record.get("item"),"result",record.get("result"),"level",record.get("level")));s.forgeCursor=seq;}
     }
     private void observePotionLow(Slot s)throws Exception {
         var support=Data.section(s.profile,"support");var cfg=Data.section(support,"potion");
@@ -520,7 +523,10 @@ public final class SlotManager implements AutoCloseable {
     }
     private boolean runResupply(Slot s)throws Exception {
         if(!"GRINDER".equals(s.profile.get("role")))return false;
-        var support=Data.section(s.profile,"support");if(!Data.bool(support,"autoBuyPotion")&&!(Data.bool(support,"autoBuyFood")&&Data.bool(Data.section(support,"foodPurchase"),"enabled")))return false;
+        var support=Data.section(s.profile,"support");var forgeCfg=Data.section(s.profile,"forge");
+        boolean buyWanted=Data.bool(support,"autoBuyPotion")||(Data.bool(support,"autoBuyFood")&&Data.bool(Data.section(support,"foodPurchase"),"enabled"));
+        boolean forgeWanted=Data.bool(forgeCfg,"enabled")&&Data.bool(forgeCfg,"runAtVillage");
+        if(!buyWanted&&!forgeWanted)return false;
         var quest=activeQuest(s);if(!s.resupplying&&s.applied&&!s.villageVisit&&(quest==null||quest.phase()!=DailyQuestController.Phase.RETURNING))return false;
         var result=Data.map(ProcessWorker.result(s.worker.request(Map.of("cmd","resupply","profile",effectiveProfile(s),"observed",observedHints(s)))));
         s.villageVisit=false;s.resupplying=Boolean.TRUE.equals(result.get("busy"));if(Boolean.TRUE.equals(result.get("deactivated"))){s.applied=false;s.lastBuff=null;}return s.resupplying;
@@ -678,6 +684,19 @@ public final class SlotManager implements AutoCloseable {
             default->throw new IllegalArgumentException("UNSUPPORTED_TA_THU_ACTION");
         }
         return questStatus(s,s.taThu,s.taThuDate,s.taThuResult);
+    }
+    /** Dashboard action: start or stop automatic upgrading on a running slot (in village). */
+    public synchronized Map<String,Object> forge(String id,String action)throws Exception {
+        Slot s=required(id);
+        if(s.appControl)throw new IllegalStateException("APP_CONTROL_ACTIVE");
+        if(!s.desired||s.worker==null||s.state!=State.RUNNING||!Boolean.TRUE.equals(s.snapshot.get("inGame")))throw new IllegalStateException("FORGE_REQUIRES_RUNNING_SLOT");
+        if("start".equals(action)){
+            if(activeQuest(s)!=null)throw new IllegalStateException("QUEST_ALREADY_RUNNING");
+            if(s.snapshot.get("automation") instanceof Map<?,?> a&&Boolean.TRUE.equals(a.get("busy")))throw new IllegalStateException("ITEM_ACTION_PENDING");
+            return Data.map(ProcessWorker.result(s.worker.request(Map.of("cmd","forge","action","start"))));
+        }
+        if("stop".equals(action))return Data.map(ProcessWorker.result(s.worker.request(Map.of("cmd","forge","action","stop"))));
+        throw new IllegalArgumentException("UNSUPPORTED_FORGE_ACTION");
     }
     private Map<String,Object> dailyStatus(Slot s){return questStatus(s,s.daily,s.dailyDate,s.dailyResult);}
     private Map<String,Object> questStatus(Slot s,DailyQuestController quest,String lastDate,String lastResult) {

@@ -400,6 +400,10 @@ public final class FarmDaemon implements AutoCloseable {
                         json(x,200,manager.taThu(id,Data.str(body(x),"action")));
                         return;
                     }
+                    if(op.equals("forge")&&method.equals("POST")){
+                        json(x,200,manager.forge(id,Data.str(body(x),"action")));
+                        return;
+                    }
                     if(op.equals("skills")&&method.equals("GET")){
                         json(x,200,manager.skills(id));
                         return;

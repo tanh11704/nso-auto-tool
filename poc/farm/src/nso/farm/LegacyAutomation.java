@@ -47,15 +47,17 @@ final class LegacyAutomation {
         }
         if(Data.bool(Data.section(profile,"equip"),"autoEquip")) {
             if(!world.gearKnown()){status="WAITING_EQUIPMENT_DATA";return;}
+            var equipCfg=Data.section(profile,"equip");
             LegacyInventory.Item best=null;
             for(var item:world.bag()) {
                 if(item.type()<0||item.type()>9||item.bound()||item.timed()||!gender(item,world)||item.level()>world.level()||blocked("EQUIP",item.id(),world.school())||inv.reserved(item))continue;
                 if(item.type()==1&&ObservedCatalog.known(catalog,"equipment",item,world.school(),world.gender())==null){warn("EQUIP",item.id(),"WEAPON_NOT_OBSERVED");continue;}
                 var old=world.gear().stream().filter(i->i.type()==item.type()).findFirst().orElse(null);
                 if(old!=null&&!old.details()){details(old,now);return;}
-                if(old!=null&&(old.bound()||old.timed()||inv.reserved(old)||item.level()<=old.level()||!Data.bool(Data.section(profile,"equip"),"allowUpgradeLoss")&&item.upgrade()<old.upgrade()))continue;
+                if(old!=null&&(old.bound()||old.timed()||inv.reserved(old)))continue;
                 if(!item.details()){details(item,now);return;}
-                if(best==null||item.level()>best.level())best=item;
+                if(!EquipmentScore.shouldReplace(item,old,world.school(),equipCfg))continue;
+                if(best==null||EquipmentScore.compareCandidates(item,best,world.school(),equipCfg)>0)best=item;
             }
             if(best!=null)use("EQUIP",best,world,now);
         }

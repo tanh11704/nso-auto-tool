@@ -28,6 +28,7 @@ public final class FakeWorkerMain {
             Map<String,Object> profile=null,sharedTarget=Map.of(),homeAnchor=Map.of();
             List<?> sharedTargets=List.of();
             boolean buff=false,inGame=true,watchdogOff=false;
+            boolean forgeRunning=false;String forgeLastReason="";long forgeSeq=0;
             int hpPotions=10,mpPotions=10;int level=50,targetMap=-1;int map=1,zone=0,mp=100,bagSize=24,bagFree=24,hp=100;boolean mainQuestRunning=false;boolean grind=false;int villageRequests=0;var recovery=new BuffRecovery();long simulationOffset=0;
             // Simulated daily quests: one quest per dailyStepMs at the "school" map 22, 20 a day, then the task ends.
             long dailyStartedAt=0,dailyStepMs=2000;int dailyCount=0;boolean dailyRunning=false,dailyStalled=false;String loginError="",loginMessage="";
@@ -95,6 +96,7 @@ public final class FakeWorkerMain {
                     if(taThuRunning&&taThuQuest&&System.currentTimeMillis()-taThuStartedAt>=taThuStepMs){taThuRunning=false;taThuQuest=false;}
                     snap.put("taThu",taThuRunning?Map.of("running",true,"remaining",taThuRemaining,"hasQuest",taThuQuest,"progress",0,"target",1,"questMap",30)
                         :Map.of("running",false,"remaining",taThuRemaining));
+                    snap.put("forge",Map.of("running",forgeRunning,"phase",forgeRunning?"OPENING":"IDLE","attempts",0,"successes",0,"failures",0,"failStreak",0,"lastReason",forgeLastReason,"resumeRequired",false,"events",List.of()));
                     result=snap;
                     break;
                     case "applyConfig":if(profile==null)throw new IllegalStateException();
@@ -106,7 +108,7 @@ public final class FakeWorkerMain {
                     break;
                     case "resupply":result=Map.of("busy",false,"deactivated",false);break;
                     case "returnToVillage":if(hp>0){refusal="NOT_DEAD";}else villageRequests++;result=Map.of("requested",hp<=0);break;
-                    case "deactivate":mainQuestRunning=false;buff=false;grind=false;dailyRunning=false;taThuRunning=false;result=Map.of("activated",false);break;
+                    case "deactivate":mainQuestRunning=false;buff=false;grind=false;dailyRunning=false;taThuRunning=false;forgeRunning=false;result=Map.of("activated",false);break;
                     case "coordination":sharedTargets=(List<?>)cmd.getOrDefault("targets",List.of());
                     for(Object raw:sharedTargets)if(!Profiles.targetSlots(profile).contains(Data.str(Data.map(raw),"sourceSlot")))throw new IllegalArgumentException("BUFF_TARGET_SLOT_NOT_SELECTED");
                     sharedTarget=Data.copy(Data.section(cmd,"target"));if(!Data.section(cmd,"home").isEmpty())homeAnchor=Data.copy(Data.section(cmd,"home"));
@@ -147,6 +149,15 @@ public final class FakeWorkerMain {
                         default->throw new IllegalArgumentException("UNSUPPORTED_TA_THU_ACTION");
                     }
                     result=Map.of("running",taThuRunning,"map",map,"zone",zone);
+                    break;
+                    case "forge":
+                    if(profile==null)throw new IllegalStateException("CONFIGURE_REQUIRED");
+                    switch(Data.str(cmd,"action")) {
+                        case "start"->{forgeRunning=true;grind=false;forgeLastReason="";}
+                        case "stop"->{forgeRunning=false;forgeLastReason="STOPPED";}
+                        default->throw new IllegalArgumentException("UNSUPPORTED_FORGE_ACTION");
+                    }
+                    result=Map.of("running",forgeRunning,"phase",forgeRunning?"OPENING":"IDLE","attempts",0,"successes",0,"failures",0,"failStreak",0,"lastReason",forgeLastReason,"resumeRequired",false,"events",List.of());
                     break;
                     case "frame":result=Base64.getEncoder().encodeToString(frame(name));
                     break;

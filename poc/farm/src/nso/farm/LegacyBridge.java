@@ -15,7 +15,8 @@ public final class LegacyBridge {
     private final LegacyInventory inventory;
     private final LegacyObservation observation;
     private final LegacyAutomation automation;
-    private boolean appControl;
+    private final AutoUpgradeController forge;
+    private boolean appControl,forgeAttemptedInVisit;
     private Map<String,Object> profile;
     public LegacyBridge(Path game,ClassLoader loader) throws Exception {
         this(game,loader,false);
@@ -24,7 +25,7 @@ public final class LegacyBridge {
         if(!NsoPoc.PINNED.get("game.jar").equals(NsoPoc.sha256(game)))throw new IllegalStateException("UNSUPPORTED_GAME_HASH");
         this.loader=loader;
         this.gameplayAllowed=gameplayAllowed;
-        access=new LegacyAccess(loader);port=new LegacyGamePort(access);login=new LoginController(port);nativeApp=new NativeApp(access);progression=new LegacyProgression(access);inventory=new LegacyInventory(access);observation=new LegacyObservation(inventory);automation=new LegacyAutomation(inventory,observation);automation.stopBeforeUse(port::deactivate);
+        access=new LegacyAccess(loader);port=new LegacyGamePort(access);login=new LoginController(port);nativeApp=new NativeApp(access);progression=new LegacyProgression(access);inventory=new LegacyInventory(access);observation=new LegacyObservation(inventory);automation=new LegacyAutomation(inventory,observation);automation.stopBeforeUse(port::deactivate);forge=new AutoUpgradeController(access,inventory,port::deactivate);
     }
     private Class<?> cls(String s) throws Exception{
         return Class.forName(s,true,loader);
@@ -170,7 +171,7 @@ public final class LegacyBridge {
             var world=inventory.world();m.put("hpPotions",world.bag().stream().filter(i->i.type()==16).mapToInt(LegacyInventory.Item::count).sum());m.put("mpPotions",world.bag().stream().filter(i->i.type()==17).mapToInt(LegacyInventory.Item::count).sum());
             m.put("hpPotionsUsable",world.bag().stream().filter(i->i.type()==16&&i.level()<=world.level()&&(i.gender()==2||i.gender()==world.gender())).mapToInt(LegacyInventory.Item::count).sum());m.put("mpPotionsUsable",world.bag().stream().filter(i->i.type()==17&&i.level()<=world.level()&&(i.gender()==2||i.gender()==world.gender())).mapToInt(LegacyInventory.Item::count).sum());
             if(appControl)observation.poll(System.currentTimeMillis());
-            m.put("observation",observation.snapshot());m.put("automation",automation.telemetry());
+            m.put("observation",observation.snapshot());m.put("automation",automation.telemetry());m.put("forge",forge.telemetry());
             m.put("equipmentSignature",world.gearKnown()?equipmentSignature(world):"UNKNOWN");m.put("skillBarModel",Arrays.stream((int[])access.get("V","H",int[].class,null)).boxed().toList());
             m.put("effects",port.effects(ch));
             m.putAll(progression.telemetry());
@@ -304,7 +305,7 @@ public final class LegacyBridge {
         try {
             progression.validateSkills(p);progression.skillBar(p);
             apply(p);profile=Data.copy(p);
-            var result=port.activate(profile,buffActive,targetMap);automation.activated();return result;
+            var result=port.activate(profile,buffActive,targetMap);automation.activated();forge.activated();forgeAttemptedInVisit=false;return result;
         }catch(Exception failed){port.deactivate();throw failed;}
     }
     /** Settings with no client mapping yet: must stay off. Single source for validation and the dashboard (/api/info). */
@@ -358,6 +359,7 @@ public final class LegacyBridge {
         if(appControl){if(profile!=null&&port.inGame())observation.poll(System.currentTimeMillis());return Map.of("reason","APP_CONTROL");}
         if(profile!=null && port.inGame()) {
             if(port.tickSelfRecovery(profile,System.currentTimeMillis()))return Map.of("reason",port.buffReason());
+            if(forge.running()){forge.tick(profile,System.currentTimeMillis());return Map.of("reason","FORGE_RUNNING");}
             if(port.grindActive()||Boolean.TRUE.equals(port.mainQuestStatus().get("running")))progression.tick(profile,System.currentTimeMillis());
             automation.tick(profile,System.currentTimeMillis(),port.grindActive());
             if(!port.grindActive())port.tickParty();
@@ -375,19 +377,43 @@ public final class LegacyBridge {
         requireGameplay();if(appControl)throw new IllegalStateException("APP_CONTROL_ACTIVE");
         if(!port.inGame()||!"GRINDER".equals(p.get("role")))return Map.of("busy",false,"deactivated",false);
         validateActivation(p);var world=inventory.world();Object self=access.invoke("aM","f",cls("aM"),null,new Class<?>[0]);
-        boolean enabled=Data.bool(Data.section(p,"support"),"autoBuyPotion")||Data.bool(Data.section(p,"support"),"autoBuyFood")&&Data.bool(Data.section(Data.section(p,"support"),"foodPurchase"),"enabled");
-        if(!enabled||!inventory.village(world.map())||(int)access.get("aM","cz",int.class,self)<=0)return Map.of("busy",false,"deactivated",false);
+        if(forge.running())return Map.of("busy",true,"deactivated",true);
+        boolean buyEnabled=Data.bool(Data.section(p,"support"),"autoBuyPotion")||Data.bool(Data.section(p,"support"),"autoBuyFood")&&Data.bool(Data.section(Data.section(p,"support"),"foodPurchase"),"enabled");
+        var forgeCfg=Data.section(p,"forge");
+        boolean forgeEnabled=Data.bool(forgeCfg,"enabled")&&Data.bool(forgeCfg,"runAtVillage")&&!forgeAttemptedInVisit;
+        if((!buyEnabled&&!forgeEnabled)||!inventory.village(world.map())||(int)access.get("aM","cz",int.class,self)<=0)return Map.of("busy",false,"deactivated",false);
         Object task=access.get("B","c",cls("c"),null);if(task!=null&&!cls("w").isInstance(task))return Map.of("busy",false,"deactivated",false);
-        port.deactivate();return Map.of("busy",automation.resupply(p,System.currentTimeMillis()),"deactivated",true);
+        port.deactivate();
+        if(buyEnabled&&automation.resupply(p,System.currentTimeMillis()))return Map.of("busy",true,"deactivated",true);
+        if(forgeEnabled&&!automation.busy()){
+            forgeAttemptedInVisit=true;
+            forge.start(p,System.currentTimeMillis());
+            return Map.of("busy",true,"deactivated",true);
+        }
+        return Map.of("busy",false,"deactivated",true);
+    }
+    public Map<String,Object> forge(Map<String,Object> command)throws Exception {
+        requireGameplay();
+        if(appControl)throw new IllegalStateException("APP_CONTROL_ACTIVE");
+        if(profile==null)throw new IllegalStateException("CONFIGURE_REQUIRED");
+        return switch(Data.str(command,"action")) {
+            case "start"->{
+                if(automation.busy())throw new IllegalStateException("ITEM_ACTION_PENDING");
+                yield forge.start(profile,System.currentTimeMillis());
+            }
+            case "stop"->forge.stop("STOPPED");
+            default->throw new IllegalArgumentException("UNSUPPORTED_FORGE_ACTION");
+        };
     }
     public Map<String,Object> returnToVillage()throws Exception {requireGameplay();return port.returnToVillage();}
     public Map<String,Object> deactivate()throws Exception {
-        login.close();port.deactivate();return Map.of("activated",false,"buffActive",false,"grindActive",false);
+        login.close();if(forge.running())forge.stop("STOPPED");port.deactivate();return Map.of("activated",false,"buffActive",false,"grindActive",false);
     }
     public Map<String,Object> appControl(boolean enabled)throws Exception {
         requireGameplay();
         if(!port.inGame())throw new IllegalStateException("APP_REQUIRES_IN_GAME");
         if(enabled&&automation.busy())throw new IllegalStateException("ITEM_ACTION_PENDING");
+        if(enabled&&forge.running())throw new IllegalStateException("FORGE_ACTIVE");
         if(appControl!=enabled) {
             if(enabled){nativeApp.rememberManaged();automation.activated();}
             port.deactivate();

@@ -19,7 +19,8 @@ public final class Profiles {
         "buff":{"buff":true,"revive":true,"reviveSelf":false,"reviveSelfWaitSeconds":30,"target":"BY_NAME","targetName":"","skills":"ALL_BUFF","farBuff":false,"farRevive":false,"mpReserve":30,"targetSlot":"","targetSlots":[],"returnAfterBuff":false,"anchorMode":"ZONE_POLE","followTarget":false,"followZoneCount":30,"followMap":-1},
         "progression":{"enabled":false,"bands":[],"checkEverySeconds":60},
         "newCharacter":{"enabled":false,"untilLevel":20,"school":0},
-        "equip":{"autoEquip":false,"rule":"LEVEL_HIGHER","allowUpgradeLoss":false},
+        "equip":{"autoEquip":false,"rule":"LEVEL_HIGHER","allowUpgradeLoss":false,"keepHpMp":true,"mpWeight":3,"hpWeight":2,"atkWeight":2,"defWeight":1,"minScoreGain":1},
+        "forge":{"enabled":false,"runAtVillage":false,"targetLevel":4,"minSuccessPercent":80,"maxStoneLevel":6,"useCareful":false,"useInsurance":false,"insuranceFromLevel":8,"allowLockUnbound":false,"allowExcessStones":false,"reserveYen":50000,"reserveGold":0,"maxAttempts":10,"stopOnFailStreak":3,"itemKinds":[1]},
         "points":{"autoPotential":false,"autoSkill":false,"potentialPlan":{"str":0,"agi":0,"vit":0,"chakra":0}},
         "daily":{"schedule":false,"time":"","returnMap":-1},
         "taThu":{"schedule":false,"time":"","returnMap":-1},
@@ -45,7 +46,19 @@ public final class Profiles {
         if(!p.containsKey("progression"))p.put("progression",Data.copy(Data.section(defaults(id),"progression")));
         if(!p.containsKey("newCharacter"))p.put("newCharacter",Data.copy(Data.section(defaults(id),"newCharacter")));
         if(!p.containsKey("equip"))p.put("equip",Data.copy(Data.section(defaults(id),"equip")));
-        Data.section(p,"equip").putIfAbsent("allowUpgradeLoss",false);
+        var equipSection=Data.section(p,"equip");
+        equipSection.putIfAbsent("rule","LEVEL_HIGHER");
+        equipSection.putIfAbsent("allowUpgradeLoss",false);
+        equipSection.putIfAbsent("keepHpMp",true);
+        equipSection.putIfAbsent("mpWeight",3);
+        equipSection.putIfAbsent("hpWeight",2);
+        equipSection.putIfAbsent("atkWeight",2);
+        equipSection.putIfAbsent("defWeight",1);
+        equipSection.putIfAbsent("minScoreGain",1);
+        if(!p.containsKey("forge"))p.put("forge",Data.copy(Data.section(defaults(id),"forge")));
+        var forgeDefaults=Data.section(defaults(id),"forge");
+        var incomingForge=Data.section(p,"forge");
+        for(var entry:forgeDefaults.entrySet())incomingForge.putIfAbsent(entry.getKey(),entry.getValue() instanceof List<?> l?new ArrayList<>(l):entry.getValue());
         incomingSupport.putIfAbsent("deathLimitPerHour",0);incomingSupport.putIfAbsent("onDeathLimit","NOTIFY");
         incomingSupport.putIfAbsent("onBagFull","NOTIFY");incomingSupport.putIfAbsent("bagFullBelow",1);
         var incomingBuff=Data.section(p,"buff");
@@ -77,7 +90,27 @@ public final class Profiles {
         Data.integer(support,"deathLimitPerHour",0,60);choice(support,"onDeathLimit","NOTIFY","STOP_GRIND","LOWER_MAP");
         Progression.validate(p);
         var newCharacter=Data.section(p,"newCharacter");Data.integer(newCharacter,"untilLevel",2,20);Data.integer(newCharacter,"school",0,6);
-        if(Data.bool(newCharacter,"enabled")&&(!"GRINDER".equals(p.get("role"))||!Data.bool(Data.section(p,"progression"),"enabled")))throw new IllegalArgumentException("NEW_CHARACTER_REQUIRES_PROGRESSION");choice(Data.section(p,"equip"),"rule","LEVEL_HIGHER");
+        if(Data.bool(newCharacter,"enabled")&&(!"GRINDER".equals(p.get("role"))||!Data.bool(Data.section(p,"progression"),"enabled")))throw new IllegalArgumentException("NEW_CHARACTER_REQUIRES_PROGRESSION");
+        var equipCfg=Data.section(p,"equip");
+        choice(equipCfg,"rule","LEVEL_HIGHER","SUSTAIN_MP_HP");
+        for(String k:List.of("mpWeight","hpWeight","atkWeight","defWeight"))Data.integer(equipCfg,k,0,20);
+        Data.integer(equipCfg,"minScoreGain",0,10000);
+        var forgeCfg=Data.section(p,"forge");
+        Data.integer(forgeCfg,"targetLevel",1,16);
+        Data.integer(forgeCfg,"minSuccessPercent",1,100);
+        Data.integer(forgeCfg,"maxStoneLevel",1,12);
+        Data.integer(forgeCfg,"insuranceFromLevel",1,16);
+        Data.integer(forgeCfg,"reserveYen",0,Integer.MAX_VALUE);
+        Data.integer(forgeCfg,"reserveGold",0,Integer.MAX_VALUE);
+        Data.integer(forgeCfg,"maxAttempts",1,50);
+        Data.integer(forgeCfg,"stopOnFailStreak",0,20);
+        if(!(forgeCfg.get("itemKinds") instanceof List<?> kinds)||kinds.size()>10)throw new IllegalArgumentException("FORGE_ITEM_KINDS_INVALID");
+        Set<Integer> seenKinds=new HashSet<>();
+        for(Object raw:kinds){
+            if(!(raw instanceof Integer||raw instanceof Long)||((Number)raw).longValue()<0||((Number)raw).longValue()>9||!seenKinds.add(((Number)raw).intValue()))throw new IllegalArgumentException("FORGE_ITEM_KINDS_INVALID");
+        }
+        if(Data.bool(forgeCfg,"enabled")&&seenKinds.isEmpty())throw new IllegalArgumentException("FORGE_ITEM_KINDS_REQUIRED");
+        if(Data.bool(forgeCfg,"runAtVillage")&&!"GRINDER".equals(p.get("role")))throw new IllegalArgumentException("FORGE_GRINDER_ONLY");
         choice(support,"onPotionLow","NOTIFY","STOP_GRIND");
         if(!"GRINDER".equals(p.get("role"))&&(Data.bool(support,"autoBuyPotion")||Data.bool(Data.section(support,"foodPurchase"),"enabled")||Data.bool(Data.section(p,"combat"),"autoLearn")||Data.bool(Data.section(p,"equip"),"autoEquip")||"STOP_GRIND".equals(support.get("onPotionLow"))))throw new IllegalArgumentException("PROGRESSION_GRINDER_ONLY");
         var potion=Data.section(support,"potion");Data.integer(potion,"lowBelow",0,100);Data.integer(potion,"hpItem",-1,32767);Data.integer(potion,"mpItem",-1,32767);
