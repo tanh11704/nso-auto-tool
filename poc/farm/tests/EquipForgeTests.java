@@ -163,6 +163,19 @@ public final class EquipForgeTests {
                     String stopped=FarmTests.raw(daemon.port(),"POST","/api/slots/01/forge",host,null,admin,"{\"action\":\"stop\"}");
                     check(stopped.contains("\"running\":false"),"forge stop failed: "+stopped);
                     FarmTests.raw(daemon.port(),"POST","/api/slots/01/stop",host,null,admin,"{}");
+
+                    // Static image assets served safely under strict CSP without auth
+                    var http=java.net.http.HttpClient.newHttpClient();
+                    var logoRes=http.send(java.net.http.HttpRequest.newBuilder(URI.create("http://"+host+"/assets/brand-logo.png")).build(),java.net.http.HttpResponse.BodyHandlers.ofByteArray());
+                    check(logoRes.statusCode()==200,"expected 200 for /assets/brand-logo.png got "+logoRes.statusCode());
+                    check("image/png".equals(logoRes.headers().firstValue("Content-Type").orElse("")),"unexpected Content-Type");
+                    check(logoRes.headers().firstValue("Content-Security-Policy").orElse("").contains("img-src 'self' blob:"),"missing CSP img-src");
+                    byte[] png=logoRes.body();
+                    check(png.length>100&&(png[0]&0xff)==0x89&&png[1]=='P'&&png[2]=='N'&&png[3]=='G',"invalid PNG bytes from daemon");
+                    var missRes=http.send(java.net.http.HttpRequest.newBuilder(URI.create("http://"+host+"/assets/missing.png")).build(),java.net.http.HttpResponse.BodyHandlers.discarding());
+                    check(missRes.statusCode()==404,"expected 404 for missing asset");
+                    var travRes=http.send(java.net.http.HttpRequest.newBuilder(URI.create("http://"+host+"/assets/..%2Fservers.json")).build(),java.net.http.HttpResponse.BodyHandlers.discarding());
+                    check(travRes.statusCode()==404,"expected 404 for traversal asset");
                 }
             });
         }

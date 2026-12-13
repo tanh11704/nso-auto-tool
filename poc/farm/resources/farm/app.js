@@ -36,45 +36,48 @@ function smartFoodLevel(level,override){
  if(lv>0){let best=1;for(const f of BUYABLE_FOOD_LEVELS)if(f<=lv)best=f;return best;}
  return 30;
 }
+const SCHOOL_ASSETS={1:'/assets/class-1-kiem.png',2:'/assets/class-2-tieu.png',3:'/assets/class-3-kunai.png',4:'/assets/class-4-cung.png',5:'/assets/class-5-dao.png',6:'/assets/class-6-quat.png'};
+function slotAvatar(slot){if(slot?.role==='BUFFER')return '/assets/class-6-quat-buff.png';const sc=Number(slot?.snapshot?.school||0);return SCHOOL_ASSETS[sc]||'/assets/brand-logo.png';}
+function imgEl(src,alt,cls){const i=el('img',undefined,cls);i.src=src;i.alt=alt||'';i.loading='lazy';i.onerror=()=>{i.hidden=true;};return i;}
 /* Veteran F2P ("cày chay") presets per class. Kept strictly inside supported, verified profile paths. */
 const CLASS_PRESETS=[
- {id:'kunai',school:3,role:'GRINDER',name:'Kunai · Cày chay',badge:'Khuyên dùng cày chay',
+ {id:'kunai',school:3,role:'GRINDER',avatar:'/assets/class-3-kunai.png',name:'Kunai · Cày chay',badge:'Khuyên dùng cày chay',
   summary:'Ngoại công (Sức mạnh) · Cày chay bền bỉ · Tỉ lệ SM 70 / TP 10 / TL 20 / CK 0',
   tips:['Kunai dùng dame tay Ngoại công (Sức mạnh): 70% SM + 20% Thể lực + 10% Thân pháp giúp đánh ổn định, ít tốn bình.',
         'Ưu tiên skill diện rộng (AREA) + nhặt 280px; tự ăn + tự mua thức ăn yên theo cấp và Remap khi chết để không nằm bãi.',
         'Mỗi ngày tự chạy NV hằng ngày (06:15) và Tà Thú (07:00) để gom yên khoá/đá nâng đồ.'],
   hp:55,mp:25,potential:{str:70,agi:10,vit:20,chakra:0},skillOrder:'AREA',lootRange:280,lowPotion:10},
- {id:'dao',school:5,role:'GRINDER',name:'Đao · Trâu bò',badge:'Ít tốn bình HP',
+ {id:'dao',school:5,role:'GRINDER',avatar:'/assets/class-5-dao.png',name:'Đao · Trâu bò',badge:'Ít tốn bình HP',
   summary:'Ngoại công · Máu cao, giáp dày · Tỉ lệ SM 65 / TP 10 / TL 25 / CK 0',
   tips:['Đao có lượng HP và thủ tự nhiên cao, cực kỳ bền khi treo AFK 24/7 không cần Quạt kè.',
         'Tỉ lệ 65 SM / 25 TL / 10 TP cân bằng sát thương và sinh tồn ở bãi quái đông.',
         'Ưu tiên skill diện rộng (AREA) để quét quái cụm quanh điểm đứng.'],
   hp:55,mp:20,potential:{str:65,agi:10,vit:25,chakra:0},skillOrder:'AREA',lootRange:240,lowPotion:10},
- {id:'kiem',school:1,role:'GRINDER',name:'Kiếm · Sát thương đơn',badge:'Săn Tà Thú khoẻ',
+ {id:'kiem',school:1,role:'GRINDER',avatar:'/assets/class-1-kiem.png',name:'Kiếm · Sát thương đơn',badge:'Săn Tà Thú khoẻ',
   summary:'Ngoại công · Đánh cận chiến nhanh · Tỉ lệ SM 65 / TP 20 / TL 15 / CK 0',
   tips:['Cộng 20% Thân pháp giúp tăng chính xác, né tránh và bạo kích khi đánh quái ngang/vượt cấp.',
         'Đặt hồi HP 65% vì Kiếm áp sát trực tiếp; giữ Ưu tiên LEVEL để luôn dồn chiêu cấp cao nhất.',
         'Rất mạnh khi đi Tà Thú hoặc đánh Tinh anh / Thủ lĩnh đơn lẻ.'],
   hp:65,mp:25,potential:{str:65,agi:20,vit:15,chakra:0},skillOrder:'LEVEL',lootRange:220,lowPotion:12},
- {id:'tieu',school:2,role:'GRINDER',name:'Tiêu · Dọn bãi nhanh',badge:'Farm yên tốc độ',
+ {id:'tieu',school:2,role:'GRINDER',avatar:'/assets/class-2-tieu.png',name:'Tiêu · Dọn bãi nhanh',badge:'Farm yên tốc độ',
   summary:'Nội công · Tầm xa cơ động · Tỉ lệ SM 0 / TP 15 / TL 15 / CK 70',
   tips:['Đánh tầm xa + skill diện rộng giúp ăn quái nhanh; mở tầm nhặt 300px để không sót yên.',
         'Tỉ lệ 15% TP + 15% TL giữ né tránh và máu ổn định khi kéo nhiều quái cùng lúc.',
         'Đặt cảnh báo MP/HP bình sớm (ngưỡng hồi MP 30%) vì Tiêu tung chiêu liên tục.'],
   hp:60,mp:30,potential:{str:0,agi:15,vit:15,chakra:70},skillOrder:'AREA',lootRange:300,lowPotion:12},
- {id:'cung',school:4,role:'GRINDER',name:'Cung · Bắn xa Nội công',badge:'An toàn tầm xa',
+ {id:'cung',school:4,role:'GRINDER',avatar:'/assets/class-4-cung.png',name:'Cung · Bắn xa Nội công',badge:'An toàn tầm xa',
   summary:'Nội công (Chakra) · Đứng xa tỉa quái · Tỉ lệ SM 0 / TP 15 / TL 15 / CK 70',
   tips:['Cung là hệ Nội công (Chakra): 70% Chakra + 15% Thân pháp + 15% Thể lực giúp bắn tầm xa rất khoẻ.',
         'Đứng xa ít dính đòn nên tiết kiệm bình HP hơn cận chiến; tầm nhặt 300px thu yên hiệu quả.',
         'Giữ HP 55% / MP 30% và bật Remap + giới hạn chết 10/giờ để tự dừng nếu lỡ vào bãi quá nặng.'],
   hp:55,mp:30,potential:{str:0,agi:15,vit:15,chakra:70},skillOrder:'AREA',lootRange:300,lowPotion:10},
- {id:'quat_farm',school:6,role:'GRINDER',name:'Quạt Chiến · Solo',badge:'Tự đánh & hỗ trợ',
+ {id:'quat_farm',school:6,role:'GRINDER',avatar:'/assets/class-6-quat.png',name:'Quạt Chiến · Solo',badge:'Tự đánh & hỗ trợ',
   summary:'Nội công · Tự farm độc lập · Tỉ lệ SM 0 / TP 10 / TL 20 / CK 70',
   tips:['Dành cho Quạt cày cấp một mình (vai trò Đánh quái), vừa đánh AREA vừa tự dùng skill hỗ trợ.',
         'Giữ ngưỡng hồi MP 35% và nhắc bình khi còn ≤ 15 bình để không bị đứt quãng chiêu.',
         'Khi muốn chuyển sang làm Quạt buff cho team, chọn preset “Quạt Buff · Hỗ trợ”.'],
   hp:60,mp:35,potential:{str:0,agi:10,vit:20,chakra:70},skillOrder:'AREA',lootRange:280,lowPotion:15},
- {id:'quat_buff',school:6,role:'BUFFER',name:'Quạt Buff · Hỗ trợ',badge:'Nuôi team cày chay',
+ {id:'quat_buff',school:6,role:'BUFFER',avatar:'/assets/class-6-quat-buff.png',name:'Quạt Buff · Hỗ trợ',badge:'Nuôi team cày chay',
   summary:'Vai trò Quạt buff · Buff + Hồi sinh · Tự về làng & quay lại điểm chờ',
   tips:['Tự động tắt Tàn sát, Remap và lịch NV ngày/Tà Thú (chỉ dành cho Đánh quái) để không lỗi kích hoạt.',
         'Bật Buff + Hồi sinh, giữ MP dự trữ 25%, bật Quạt tự hồi sinh (chờ 20s) và quay về Cột khu.',
@@ -210,7 +213,9 @@ function hpMpBar(label,cls,val,max){
 function slotCard(s){
  const snap=s.snapshot||{},card=el('article',undefined,'card'),top=el('div',undefined,'card-top'+(s.state==='ERROR'?' error':s.role==='BUFFER'?' buffer':'')),row=el('div',undefined,'row');
  row.append(el('span','Ô '+s.id,'muted'),el('span',labels[s.state]||s.state,'badge'+(s.state==='RUNNING'?' running':s.state==='ERROR'?' error':needsAttention(s)?' warn':'')));
- const name=el('strong',snap.characterName||'Ô '+s.id);name.title=name.textContent;top.append(row,name);
+ const ident=el('div',undefined,'card-ident'),name=el('strong',snap.characterName||'Ô '+s.id);name.title=name.textContent;
+ ident.append(imgEl(slotAvatar(s),schoolName(snap.school)||'NSO','slot-avatar'+(s.role==='BUFFER'?' buffer':'')),name);
+ top.append(row,ident);
  const body=el('div',undefined,'card-body'),meta=el('div',undefined,'card-meta');
  meta.append(el('span',s.role==='BUFFER'?'Quạt buff':'Đánh quái','chip'+(s.role==='BUFFER'?' buffer':'')));
  if(snap.school>=1&&snap.school<=6)meta.append(el('span',schoolName(snap.school),'chip school'));
@@ -276,10 +281,11 @@ function renderSummary(list){
  tile('Tổng EXP / giờ',exp>0?fmt(exp):'—');
  tile('Tổng Yên / giờ',yen>0?fmt(yen):'—');
 }
+function emptyView(){const box=el('div',undefined,'empty');box.append(imgEl('/assets/empty-slots.png','Chưa có ô treo','empty-art'),el('p',viewer?'Chưa có ô phù hợp trong nhóm này.':'Chưa có ô phù hợp trong nhóm này. Chọn “+ Thêm ô” để cấu hình.'));return box;}
 function renderTable(shown){
  const wrap=$('tableWrap');if(!wrap?.replaceChildren)return;
  wrap.replaceChildren();
- if(!shown.length){wrap.append(el('p',viewer?'Chưa có ô phù hợp.':'Chưa có ô phù hợp. Chọn “+ Thêm ô” để cấu hình.','empty'));return;}
+ if(!shown.length){wrap.append(emptyView());return;}
  const table=el('table',undefined,'slot-table'),thead=el('thead'),hr=el('tr');
  for(const h of ['Ô','Nhân vật / Phái','Server','Trạng thái','Cấp','HP / MP','Map / Khu','EXP/giờ','Yên/giờ','Túi','Chết/h','Hoạt động','Thao tác'])hr.append(el('th',h));
  thead.append(hr);const tbody=el('tbody');
@@ -288,7 +294,8 @@ function renderTable(shown){
   const td=(txt,cls)=>{const c=el('td',txt,cls);return c;};
   tr.append(td('Ô '+s.id));
   const charText=(snap.characterName||'Chưa vào')+' · '+(snap.school>=1&&snap.school<=6?schoolName(snap.school):s.role==='BUFFER'?'Quạt buff':'Đánh quái');
-  tr.append(td(charText),td(s.server));
+  const charTd=el('td'),charWrap=el('span',undefined,'table-char');charWrap.append(imgEl(slotAvatar(s),'','table-avatar'),el('span',charText));charTd.append(charWrap);
+  tr.append(charTd,td(s.server));
   const badgeCell=el('td');badgeCell.append(el('span',labels[s.state]||s.state,'badge'+(s.state==='RUNNING'?' running':s.state==='ERROR'?' error':'')));tr.append(badgeCell);
   tr.append(td(String(snap.level??'—')));
   tr.append(td(snap.hp===undefined?'—':fmt(snap.hp)+' / '+fmt(snap.mp)));
@@ -330,7 +337,7 @@ function render(){
   if(cards)cards.hidden=false;
   if(tableWrap)tableWrap.hidden=true;
   for(const s of shown)cards.append(slotCard(s));
-  if(!shown.length)cards.append(el('p',viewer?'Chưa có ô trong nhóm này.':'Chưa có ô phù hợp trong nhóm này. Chọn “+ Thêm ô” để cấu hình.','empty'));
+  if(!shown.length)cards.append(emptyView());
  }
  if($('viewCards')?.classList){$('viewCards').classList.toggle('selected',viewMode!=='table');$('viewTable')?.classList.toggle('selected',viewMode==='table');}
  $('proxySummary').textContent=group==='shared'?'':Object.entries(proxies).map(([id,p])=>id+': '+slots.filter(s=>s.network===id).length+'/'+p.maxSlots+' ô · chưa kiểm tra mạng').join(' | ');
@@ -422,7 +429,10 @@ function renderPresetBox(){
   const card=el('button',undefined,'preset-card'+(p.role==='BUFFER'?' buffer':'')+(selectedPreset===p.id?' selected':''));
   card.type='button';
   card.dataset.preset=p.id;
-  card.append(el('span',p.badge,'preset-badge'),el('strong',p.name),el('small',p.summary));
+  const headRow=el('div',undefined,'preset-card-head'),meta=el('div',undefined,'preset-card-meta');
+  meta.append(el('span',p.badge,'preset-badge'),el('strong',p.name));
+  headRow.append(imgEl(p.avatar,p.name,'preset-avatar'),meta);
+  card.append(headRow,el('small',p.summary));
   card.onclick=()=>{
    selectedPreset=p.id;
    if(slotIsNew){
@@ -615,6 +625,7 @@ function forgeFields(parent){
  current.forge??={enabled:false,runAtVillage:false,targetLevel:4,minSuccessPercent:80,maxStoneLevel:6,useCareful:false,useInsurance:false,insuranceFromLevel:8,allowLockUnbound:false,allowExcessStones:false,reserveYen:50000,reserveGold:0,maxAttempts:10,stopOnFailStreak:3,itemKinds:[1]};
  current.forge.itemKinds??=[1];
  const g=section(parent,'Auto đập đồ theo cài đặt','Tự động chọn trang bị trong hành trang, ghép đủ đá theo bảng tỉ lệ/phí của server để nâng cấp từng nấc. Chỉ chạy khi nhân vật đang đứng ở làng hoặc trường.');
+ const forgeBanner=el('div',undefined,'forge-banner');forgeBanner.append(imgEl('/assets/forge-banner.png','Lò rèn nâng cấp trang bị','forge-banner-img'));g.append(forgeBanner);
  const flags=grid(g,'checks');
  field(flags,'Bật Auto đập đồ','forge.enabled','checkbox');
  if(current.role==='BUFFER')g.append(el('p','Ô Quạt buff không tự đập khi về làng; chỉ dùng nút chạy tay khi đang đứng ở làng.','hint'));
@@ -868,13 +879,13 @@ function renderGuide(){
  for(const h of ['Phái (ID)','Hệ','Tỉ lệ mặc định','Ghi chú treo máy'])hr.append(el('th',h));
  th.append(hr);const tb=el('tbody');
  for(const row of [
-  ['1 · Kiếm (Hirosaki)','Ngoại','65 SM · 20 TP · 15 TL','Đánh đơn nhanh, hợp săn Tà Thú'],
-  ['2 · Tiêu (Hirosaki)','Nội','70 CK · 15 TP · 15 TL','Dọn quái cụm nhanh, nên mở tầm nhặt 300px'],
-  ['3 · Kunai (Ookaza)','Ngoại','70 SM · 10 TP · 20 TL','Khuyên dùng cày chay: dame tay ổn định, ít tốn bình'],
-  ['4 · Cung (Ookaza)','Nội','70 CK · 15 TP · 15 TL','Đứng xa tỉa quái an toàn, nhặt rộng 300px'],
-  ['5 · Đao (Haruna)','Ngoại','65 SM · 10 TP · 25 TL','Máu dày nhất, treo 24/7 cực kỳ ít tốn bình'],
-  ['6 · Quạt (Haruna)','Nội','Buff / 70 CK solo','Quạt Buff nuôi team tự hồi sinh & về cột khu']
- ]){const tr=el('tr');for(const c of row)tr.append(el('td',c));tb.append(tr);}
+  [1,'1 · Kiếm (Hirosaki)','Ngoại','65 SM · 20 TP · 15 TL','Đánh đơn nhanh, hợp săn Tà Thú'],
+  [2,'2 · Tiêu (Hirosaki)','Nội','70 CK · 15 TP · 15 TL','Dọn quái cụm nhanh, nên mở tầm nhặt 300px'],
+  [3,'3 · Kunai (Ookaza)','Ngoại','70 SM · 10 TP · 20 TL','Khuyên dùng cày chay: dame tay ổn định, ít tốn bình'],
+  [4,'4 · Cung (Ookaza)','Nội','70 CK · 15 TP · 15 TL','Đứng xa tỉa quái an toàn, nhặt rộng 300px'],
+  [5,'5 · Đao (Haruna)','Ngoại','65 SM · 10 TP · 25 TL','Máu dày nhất, treo 24/7 cực kỳ ít tốn bình'],
+  [6,'6 · Quạt (Haruna)','Nội','Buff / 70 CK solo','Quạt Buff nuôi team tự hồi sinh & về cột khu']
+ ]){const tr=el('tr'),schoolCell=el('td'),wrap=el('span',undefined,'guide-school');wrap.append(imgEl(SCHOOL_ASSETS[row[0]],row[1],'guide-avatar'),el('span',row[1]));schoolCell.append(wrap);tr.append(schoolCell);for(const c of row.slice(2))tr.append(el('td',c));tb.append(tr);}
  tbl.append(th,tb);s2.append(tbl);body.append(s2);
 
  const s3=el('section',undefined,'guide-card');

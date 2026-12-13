@@ -8,6 +8,7 @@ import java.nio.file.*;
 import java.security.*;
 import java.util.*;
 import java.util.concurrent.*;
+import java.util.regex.Pattern;
 import nso.poc.common.Json;
 /** Authenticated loopback HTTP/SSE front end. No dependencies beyond JDK 21. */
 public final class FarmDaemon implements AutoCloseable {
@@ -484,20 +485,31 @@ public final class FarmDaemon implements AutoCloseable {
         x.sendResponseHeaders(status,b.length);
         x.getResponseBody().write(b);
     }
+    private static final Pattern ASSET_PATH=Pattern.compile("^/assets/([a-z0-9][a-z0-9._-]*\\.(?:png|webp|jpg|jpeg|svg))$");
     private void staticFile(HttpExchange x,String path)throws IOException {
         String name=switch(path){
             case "/"->"index.html";
             case "/app.js"->"app.js";
             case "/style.css"->"style.css";
-            default->null;
+            case "/favicon.ico"->"assets/brand-logo.png";
+            default->{var m=ASSET_PATH.matcher(path);yield m.matches()?"assets/"+m.group(1):null;}
         };
         if(name==null){
             json(x,404,Map.of("error","NOT_FOUND"));
             return;
         }
-        x.getResponseHeaders().set("Content-Security-Policy","default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
         try(InputStream in=FarmDaemon.class.getResourceAsStream("/farm/"+name)){
-            bytes(x,200,name.endsWith(".js")?"text/javascript; charset=utf-8":name.endsWith(".css")?"text/css; charset=utf-8":"text/html; charset=utf-8",in.readAllBytes());
+            if(in==null){json(x,404,Map.of("error","NOT_FOUND"));return;}
+            x.getResponseHeaders().set("Content-Security-Policy","default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+            if(name.startsWith("assets/"))x.getResponseHeaders().set("Cache-Control","public, max-age=3600");
+            String type=name.endsWith(".js")?"text/javascript; charset=utf-8"
+                :name.endsWith(".css")?"text/css; charset=utf-8"
+                :name.endsWith(".png")?"image/png"
+                :name.endsWith(".webp")?"image/webp"
+                :name.endsWith(".svg")?"image/svg+xml"
+                :(name.endsWith(".jpg")||name.endsWith(".jpeg"))?"image/jpeg"
+                :"text/html; charset=utf-8";
+            bytes(x,200,type,in.readAllBytes());
         }
     }
     private void events(HttpExchange x,Semaphore streams)throws IOException,InterruptedException {
