@@ -515,4 +515,13 @@ Chạy `poc/farm/test-progression.sh`: build riêng vào runtime root, không đ
 
 `poc/farm/test-observed.sh` build riêng, kiểm hash jar daemon giữ nguyên, chạy ObservedTests/NativeControl/Mapping/Farm/Progression, PacketMappingTests + NativeApp/EquipmentForm dưới sandbox deny-all, Bridge và toàn bộ test UI. Bộ fixture mới kiểm wrapper không đổi packet, cửa hàng mới/yên/trần/dự trữ, sách unique/ambiguous/no-ack và bảo vệ trang bị. `ObservedTests` thuần và UIObservedTests đã PASS; chạy game.jar thật vẫn **NOT RUN** trong lượt này vì bộ duyệt quyền timeout. [Báo cáo kiểm thử riêng](results/observed-last-run.txt) phân biệt rõ phần PASS với phần chưa chạy; jar và source gốc phải qua audit như cũ.
 
-Mẫu tiềm năng do người dùng lưu theo server/phái: GET/PUT `/api/point-templates/<server>/<0..6>`, file `catalog/<server>-potential-templates.json`, 0600. Không có preset cộng điểm “chuẩn” theo trí nhớ. Các tuỳ chọn mới đều mặc định tắt; bật mua/học/mặc chỉ dành cho grinder, dữ liệu thiếu/khác server hay item lạ không được dùng để tự quyết.
+Mẫu tiềm năng do người dùng lưu theo server/phái: GET/PUT `/api/point-templates/<server>/<0..6>`, file `catalog/<server>-potential-templates.json`, 0600. Không có preset cộng điểm “chuẩn” theo trí nhớ trong backend Java. Các tuỳ chọn mua/học/mặc mới đều mặc định tắt ở schema; bật mua/học/mặc chỉ dành cho grinder, dữ liệu thiếu/khác server hay item lạ không được dùng để tự quyết.
+
+## Giao diện sáng & Preset Cày chay theo phái (12/2026)
+
+- **Giao diện sáng (`style.css`):** Chuyển toàn bộ dashboard sang nền sáng (`color-scheme: light`) độ tương phản cao, chữ rõ ràng để chỉnh cài đặt nhanh; giữ vùng xem game tối để nổi bật khung hình pixel. Chế độ viewer (`body.viewer`) tiếp tục ẩn toàn bộ nút ghi/chỉnh sửa.
+- **Trải nghiệm tổng quan & người mới (`index.html`, `app.js`):**
+  - Thanh KPI tổng quan trên đầu trang (đang chạy, ô cần chú ý — bấm để lọc, tổng EXP/giờ, tổng Yên/giờ), chuyển đổi **Thẻ / Bảng**, tìm kiếm nhanh theo ô/nhân vật/server/phái, nút **Bắt đầu / Dừng** trực tiếp trên thẻ và hàng loạt (**Bắt đầu tất cả / Dừng tất cả**), **Nhân bản ô**, tab **Nhật ký** đọc `/api/slots/<id>/events`, khối gập cho các mục chưa hỗ trợ, và hộp thoại **Hướng dẫn** 3 bước.
+- **Preset Cày chay theo 6 phái (`CLASS_PRESETS` trong `app.js`):**
+  - Khi tạo ô mới trong dashboard, giao diện tự nạp preset Cày chay cho **Kunai (ID 3)**; người dùng chọn một trong 7 preset (**Kiếm 1, Tiêu 2, Kunai 3, Cung 4, Đao 5, Quạt Chiến 6, Quạt Buff 6**) để áp nhanh thông số hồi HP/MP, thức ăn mua bằng yên (tự chọn cấp ≤ 50 theo cấp nhân vật hoặc mặc định 30), Remap, giới hạn chết 10/giờ, tự cộng tiềm năng/skill (`AUTO` AREA/LEVEL), nhặt đồ và lịch NV ngày / Tà Thú.
+  - **Kiểm thử:** `UIPresetsTests.js` cùng toàn bộ 12 bộ `UI*.js` đã VERIFIED offline trên Node; toàn bộ 7 preset đã được kiểm chéo offline với `Profiles.validate` và `LegacyBridge.validateActivation`. Hành vi trên server thật vẫn cần người dùng nghiệm thu live.
