@@ -161,6 +161,12 @@ public final class FakeWorkerMain {
                     break;
                     case "frame":result=Base64.getEncoder().encodeToString(frame(name));
                     break;
+                    case "keyDown":case "keyUp":result=Map.of("ok",true,"key",Data.str(cmd,"key"));
+                    break;
+                    case "pointerDown":case "pointerDrag":case "pointerUp":result=Map.of("ok",true,"x",Data.integer(cmd,"x",0,4095),"y",Data.integer(cmd,"y",0,4095));
+                    break;
+                    case "releaseAll":result=Map.of("released",true);
+                    break;
                     case "simulate":if(cmd.containsKey("inGame"))inGame=Data.bool(cmd,"inGame");
                     if(cmd.containsKey("mainQuestRunning"))mainQuestRunning=Data.bool(cmd,"mainQuestRunning");
                     if(cmd.containsKey("hpPotions"))hpPotions=Data.integer(cmd,"hpPotions",0,999);if(cmd.containsKey("mpPotions"))mpPotions=Data.integer(cmd,"mpPotions",0,999);

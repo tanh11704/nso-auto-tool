@@ -33,10 +33,15 @@ public final class ProcessWorker implements Worker {
     }
     static final int FRAME_REPLY_LIMIT=8<<20;
     private String screen="176x220";private boolean hideHud;
+    private Path gameJar;private String gameSha256;private String rmsSuiteName=GameCatalog.SUITE;
     @Override public void display(Map<String,Object> display) {
         String size=Data.str(display,"screen");
         if(!Profiles.SCREENS.contains(size))throw new IllegalArgumentException("INVALID_SCREEN_SIZE");
         screen=size;hideHud=Data.bool(display,"hideHud");
+    }
+    @Override public void game(Path jar,String sha256,String suite) {
+        this.gameJar=jar;this.gameSha256=sha256;
+        this.rmsSuiteName=(suite==null||suite.isBlank())?GameCatalog.SUITE:suite;
     }
     public void start()throws Exception {
         Data.privateDir(dir);
@@ -63,6 +68,18 @@ public final class ProcessWorker implements Worker {
             },0);
             config.state=dir;
             config.farmGuard=true;
+            if(gameJar!=null) {
+                if(gameSha256==null||!gameSha256.matches("[a-f0-9]{64}"))throw new IllegalStateException("INVALID_MOD_ID");
+                if(!Files.isRegularFile(gameJar)||!gameSha256.equals(NsoPoc.sha256(gameJar)))throw new IllegalStateException("MOD_HASH_MISMATCH");
+                Path modDir=dir.resolve("mod");Data.privateDir(modDir);
+                Path copy=modDir.resolve("mod-"+gameSha256.substring(0,12)+".jar");
+                Files.copy(gameJar,copy,StandardCopyOption.REPLACE_EXISTING);
+                Files.setPosixFilePermissions(copy,java.nio.file.attribute.PosixFilePermissions.fromString("rw-------"));
+                if(!gameSha256.equals(NsoPoc.sha256(copy)))throw new IllegalStateException("MOD_HASH_MISMATCH");
+                config.game=copy;
+                config.expectedGameSha256=gameSha256;
+                config.extraProps.add("nso.farm.gameSha256="+gameSha256);
+            }
             if(networkPolicy!=null) {
                 P5Policy policy=P5Policy.read(networkPolicy);policy.requireApproved();
                 relay=new GameEgressRelay(policy,dir.resolve("egress.sock"),secrets);relay.start();
@@ -98,7 +115,7 @@ public final class ProcessWorker implements Worker {
         }
     }
     public Path rmsSuite(){
-        return fake?null:dir.resolve("home/.microemulator").resolve(GameCatalog.SUITE);
+        return fake?null:dir.resolve("home/.microemulator").resolve(rmsSuiteName);
     }
     public String networkFailure(){
         return relay==null?null:relay.failure();

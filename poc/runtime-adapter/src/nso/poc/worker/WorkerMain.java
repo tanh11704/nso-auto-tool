@@ -64,6 +64,9 @@ public final class WorkerMain {
     private static volatile Path socketPath;
     private static final java.io.PrintStream WORKER_LOG=System.out;
     private static final boolean FARM_GUARD=Boolean.getBoolean("nso.farm.guard");
+    private static final java.util.concurrent.ConcurrentHashMap<Integer, Long> HELD_KEYS = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final AtomicReference<int[]> HELD_POINTER = new AtomicReference<>();
+    private static final java.util.concurrent.atomic.AtomicBoolean INPUT_WATCHDOG_STARTED = new java.util.concurrent.atomic.AtomicBoolean();
 
     public static void main(String[] args) throws Exception {
         if(FARM_GUARD) {
@@ -333,6 +336,19 @@ public final class WorkerMain {
             press(nso.farm.Data.str(command,"key"),nso.farm.Data.integer(command,"holdMs",0,1000));
             return Json.obj().put("ok",true).put("result",java.util.Map.of("pressed",command.get("key")));
         }
+        if("keyDown".equals(command.get("cmd"))) {
+            ensureInputWatchdog();
+            int code=keyCode(nso.farm.Data.str(command,"key").toUpperCase(Locale.ROOT));
+            HELD_KEYS.put(code,System.currentTimeMillis());
+            midlet.getDisplayAccess().keyPressed(code);
+            return Json.obj().put("ok",true).put("result",java.util.Map.of("pressed",command.get("key")));
+        }
+        if("keyUp".equals(command.get("cmd"))) {
+            int code=keyCode(nso.farm.Data.str(command,"key").toUpperCase(Locale.ROOT));
+            HELD_KEYS.remove(code);
+            midlet.getDisplayAccess().keyReleased(code);
+            return Json.obj().put("ok",true).put("result",java.util.Map.of("released",command.get("key")));
+        }
         if("pointer".equals(command.get("cmd"))) {
             DisplayAccess d=midlet.getDisplayAccess();
             int x=nso.farm.Data.integer(command,"x",0,d.getCurrent().getWidth()-1);
@@ -342,6 +358,23 @@ public final class WorkerMain {
             CountDownLatch settled=new CountDownLatch(1);d.getDisplay().callSerially(settled::countDown);
             if(!settled.await(5,TimeUnit.SECONDS))throw new IllegalStateException("APP_INPUT_TIMEOUT");
             return Json.obj().put("ok",true).put("result",java.util.Map.of("clicked",true));
+        }
+        if("pointerDown".equals(command.get("cmd"))||"pointerDrag".equals(command.get("cmd"))||"pointerUp".equals(command.get("cmd"))) {
+            DisplayAccess d=midlet.getDisplayAccess();
+            var cur=d.getCurrent();
+            int maxX=cur==null?0:Math.max(0,cur.getWidth()-1);
+            int maxY=cur==null?0:Math.max(0,cur.getHeight()-1);
+            int x=Math.max(0,Math.min(maxX,nso.farm.Data.integer(command,"x",0,4095)));
+            int y=Math.max(0,Math.min(maxY,nso.farm.Data.integer(command,"y",0,4095)));
+            String cmdName=nso.farm.Data.str(command,"cmd");
+            if("pointerDown".equals(cmdName)){HELD_POINTER.set(new int[]{x,y});d.pointerPressed(x,y);}
+            else if("pointerDrag".equals(cmdName)){HELD_POINTER.set(new int[]{x,y});d.pointerDragged(x,y);}
+            else {HELD_POINTER.set(null);d.pointerReleased(x,y);}
+            return Json.obj().put("ok",true).put("result",java.util.Map.of("x",x,"y",y));
+        }
+        if("releaseAll".equals(command.get("cmd"))) {
+            releaseAllInputs();
+            return Json.obj().put("ok",true).put("result",java.util.Map.of("released",true));
         }
         // Execute reflection on the MIDP event queue; never mutate legacy state from HTTP/control threads.
         var task = new java.util.concurrent.FutureTask<Object>(() -> {
@@ -580,6 +613,45 @@ public final class WorkerMain {
             m.put("image", String.valueOf(img));
         }
         return m;
+    }
+
+    private static void ensureInputWatchdog() {
+        if (!INPUT_WATCHDOG_STARTED.compareAndSet(false, true)) return;
+        Thread t = new Thread(() -> {
+            while (!Thread.currentThread().isInterrupted()) {
+                try {
+                    Thread.sleep(1000);
+                    long cutoff = System.currentTimeMillis() - 15_000L;
+                    MIDletAccess m = midlet;
+                    DisplayAccess d = m == null ? null : m.getDisplayAccess();
+                    if (d == null) continue;
+                    for (var e : new ArrayList<>(HELD_KEYS.entrySet())) {
+                        if (e.getValue() <= cutoff && HELD_KEYS.remove(e.getKey(), e.getValue())) {
+                            try { d.keyReleased(e.getKey()); } catch (Throwable ignored) {}
+                        }
+                    }
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+        }, "nso-input-watchdog");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    private static void releaseAllInputs() {
+        MIDletAccess m = midlet;
+        DisplayAccess d = m == null ? null : m.getDisplayAccess();
+        if (d == null) { HELD_KEYS.clear(); HELD_POINTER.set(null); return; }
+        for (Integer code : new ArrayList<>(HELD_KEYS.keySet())) {
+            if (HELD_KEYS.remove(code) != null) {
+                try { d.keyReleased(code); } catch (Throwable ignored) {}
+            }
+        }
+        int[] ptr = HELD_POINTER.getAndSet(null);
+        if (ptr != null) {
+            try { d.pointerReleased(ptr[0], ptr[1]); } catch (Throwable ignored) {}
+        }
     }
 
     private static void press(String key, long hold) throws Exception {

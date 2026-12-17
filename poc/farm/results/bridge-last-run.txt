@@ -4,6 +4,7 @@ PASS credentials cannot trigger login before P5 authorization
 PASS real bridge config readback / duplicate names by descriptor
 PASS real bridge 14 server arrays + NJlink overwrite
 PASS real bridge PNG capture
+PASS real bridge keyDown/keyUp/pointerDown/pointerDrag/pointerUp/releaseAll
 PASS deny-all canaries and audit hooks retained
 PASS worker stopped, no orphan
 PASS guarded worker logs exclude credential canary

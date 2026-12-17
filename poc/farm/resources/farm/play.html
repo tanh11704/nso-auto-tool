@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"><title>NSO · Chơi trực tiếp</title><link rel="icon" type="image/png" href="/assets/brand-logo.png"><link rel="stylesheet" href="/style.css"><script src="/play.js" defer></script></head>
+<body class="play-page">
+<header class="topbar play-topbar">
+ <div class="brand"><img class="brand-logo" src="/assets/brand-logo.png" alt="NSO"><strong>NSO</strong><span id="playTitle" class="muted">Chơi trực tiếp</span></div>
+ <div class="top-right play-controls">
+  <span id="playStatus" class="badge">Đang tải…</span>
+  <label class="play-fps-wrap">FPS <select id="playFps" title="Tần suất cập nhật hình ảnh"></select></label>
+  <button id="playStart" type="button">Bắt đầu</button>
+  <button id="playStop" class="secondary" type="button">Dừng</button>
+  <button id="playFullscreen" class="secondary" type="button">Toàn màn hình</button>
+  <a class="btn secondary" href="/">Cài đặt auto</a>
+ </div>
+</header>
+<main class="play-main">
+ <p id="playMeta" class="play-meta muted">Đang kết nối tới phiên chơi…</p>
+ <p id="playError" role="alert"></p>
+ <div id="playStage" class="play-stage">
+  <canvas id="playCanvas" tabindex="0" width="240" height="320" aria-label="Màn hình game trực tiếp"></canvas>
+  <button id="playExitFs" class="secondary" type="button">Thu nhỏ (Esc)</button>
+ </div>
+ <section id="virtualPad" class="virtual-pad" aria-label="Bàn phím ảo cho điện thoại">
+  <div class="pad-dpad">
+   <button type="button" class="secondary" data-key="SOFT1">Trái</button>
+   <button type="button" class="secondary" data-key="UP">↑</button>
+   <button type="button" class="secondary" data-key="SOFT2">Phải</button>
+   <button type="button" class="secondary" data-key="LEFT">←</button>
+   <button type="button" data-key="FIRE">OK</button>
+   <button type="button" class="secondary" data-key="RIGHT">→</button>
+   <button type="button" class="secondary" data-key="STAR">*</button>
+   <button type="button" class="secondary" data-key="DOWN">↓</button>
+   <button type="button" class="secondary" data-key="POUND">#</button>
+  </div>
+  <div class="pad-nums">
+   <button type="button" class="secondary" data-key="1">1</button>
+   <button type="button" class="secondary" data-key="2">2</button>
+   <button type="button" class="secondary" data-key="3">3</button>
+   <button type="button" class="secondary" data-key="4">4</button>
+   <button type="button" class="secondary" data-key="5">5</button>
+   <button type="button" class="secondary" data-key="6">6</button>
+   <button type="button" class="secondary" data-key="7">7</button>
+   <button type="button" class="secondary" data-key="8">8</button>
+   <button type="button" class="secondary" data-key="9">9</button>
+   <button type="button" class="secondary" data-key="0">0</button>
+  </div>
+ </section>
+ <p class="hint play-hint">Phím tắt: Mũi tên (di chuyển), Enter hoặc Space (chọn/đánh), 0–9, * / #, F1 hoặc Q (phím trái), F2 hoặc E (phím phải). Nhấn, kéo hoặc chạm trực tiếp lên màn hình.</p>
+</main>
+</body></html>

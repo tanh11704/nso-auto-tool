@@ -9,8 +9,9 @@ public final class Profiles {
     public static Map<String,Object> defaults(String id) {
         id(id);
         return Data.object("""
-        {"schemaVersion":1,"slot":"%s","role":"GRINDER",
-        "account":{"server":"Bokken","username":"","characterName":"","passwordRef":"keychain:nso/slot-%s"},
+        {"schemaVersion":1,"slot":"%s","owner":"","role":"GRINDER",
+        "account":{"accountRef":"","server":"Bokken","username":"","characterName":"","passwordRef":"keychain:nso/slot-%s"},
+        "game":{"mod":""},
         "network":{"group":"shared"},
         "support":{"autoHp":{"enabled":true,"belowPercent":50},"autoMp":{"enabled":true,"belowPercent":20},"autoFood":{"enabled":false,"foodLevel":50},"useSupportSkill":false,"autoReconnect":true,"onBagFull":"NOTIFY","bagFullBelow":1,"reviveWaitSeconds":60,"deathLimitPerHour":0,"onDeathLimit":"NOTIFY","changeMapWhenNoBoss":false,"remap":false,"suicideWhenOutOfMp":false,"autoBuyFood":false,"autoBuyPotion":false,"onPotionLow":"NOTIFY","potion":{"monitor":false,"lowBelow":0,"buyBelow":5,"buyTo":50,"hpItem":-1,"mpItem":-1,"maxUnitPrice":0,"reserveYen":0},"foodPurchase":{"enabled":false,"item":-1,"buyBelow":1,"buyTo":5,"maxUnitPrice":0,"reserveYen":0},"antiPkAtMapEntry":false},
         "combat":{"skillBar":[],"autoLearn":false,"books":[],"autoSkillOrder":"LEVEL","normal":true,"elite":true,"leader":true,"huntTatl":false,"followParty":false,"dodgePk":false,"usePill":false,"useClone":false,"autoHsl":false,"attackRange":0},
@@ -35,7 +36,11 @@ public final class Profiles {
     public static Map<String,Object> validate(String id,Map<String,Object> input,Map<String,Map<String,Object>> profiles,Map<String,Map<String,Object>> proxies,Set<String> servers) {
         id(id);
         Map<String,Object> p=Data.copy(input);
+        p.putIfAbsent("owner","");
+        Data.section(p,"account").putIfAbsent("accountRef","");
         Data.section(p,"account").putIfAbsent("characterName","");
+        if(!p.containsKey("game"))p.put("game",new LinkedHashMap<>(Map.of("mod","")));
+        Data.section(p,"game").putIfAbsent("mod","");
         var incomingSupport=Data.section(p,"support");
         incomingSupport.putIfAbsent("reviveWaitSeconds",60);
         incomingSupport.putIfAbsent("autoBuyPotion",false);incomingSupport.putIfAbsent("onPotionLow","NOTIFY");
@@ -80,10 +85,17 @@ public final class Profiles {
         shape(p,defaults(id),"");
         Data.integer(p,"schemaVersion",1,1);
         if(!id.equals(Data.str(p,"slot")))throw new IllegalArgumentException("SLOT_MISMATCH");
+        String owner=Data.str(p,"owner");
+        if(!owner.isEmpty()&&!owner.matches("[a-z0-9_.-]{3,32}"))throw new IllegalArgumentException("INVALID_OWNER");
+        String mod=Data.str(Data.section(p,"game"),"mod");
+        if(!mod.isEmpty()&&!mod.matches("[a-f0-9]{64}"))throw new IllegalArgumentException("INVALID_MOD_ID");
         choice(p,"role","GRINDER","BUFFER");
         Map<String,Object> account=Data.section(p,"account");
+        String accRef=Data.str(account,"accountRef");
+        if(!accRef.isEmpty()&&!accRef.matches("acc-[a-f0-9]{8}"))throw new IllegalArgumentException("INVALID_ACCOUNT_ID");
         if(!servers.contains(Data.str(account,"server")))throw new IllegalArgumentException("UNKNOWN_SERVER");
-        if(!Data.str(account,"passwordRef").equals("keychain:nso/slot-"+id))throw new IllegalArgumentException("INVALID_PASSWORD_REF");
+        String expectedPwRef=accRef.isEmpty()?"keychain:nso/slot-"+id:"keychain:nso/account-"+accRef;
+        if(!Data.str(account,"passwordRef").equals(expectedPwRef))throw new IllegalArgumentException("INVALID_PASSWORD_REF");
         if(Data.str(account,"username").isBlank())throw new IllegalArgumentException("USERNAME_REQUIRED");
         Map<String,Object> support=Data.section(p,"support");
         Data.integer(support,"reviveWaitSeconds",10,600);
@@ -231,6 +243,15 @@ public final class Profiles {
             if(count>Data.integer(proxy,"maxSlots",1,64))throw new IllegalArgumentException("PROXY_CAPACITY");
         }
         return p;
+    }
+    public static String secretRef(Map<String,Object> profile) {
+        Map<String,Object> account=Data.section(profile,"account");
+        String ref=Objects.toString(account.get("accountRef"),"");
+        if(!ref.isEmpty()){
+            if(!ref.matches("acc-[a-f0-9]{8}"))throw new IllegalArgumentException("INVALID_ACCOUNT_ID");
+            return "account-"+ref;
+        }
+        return "slot-"+Data.str(profile,"slot");
     }
     public static boolean buffTrips(Map<String,Object> profile) {
         return Boolean.TRUE.equals(Data.section(profile,"buff").get("returnAfterBuff"))||targetSlots(profile).size()>1;

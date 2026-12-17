@@ -23,6 +23,8 @@ button.busy::before{content:"";width:12px;height:12px;border-radius:50%;border:2
 button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .secondary,nav button{background:var(--surface);color:var(--text-2);border-color:var(--line-2)}
 .secondary:hover:not(:disabled),nav button:hover:not(:disabled){background:var(--surface-hover);border-color:#94a3b8;color:var(--text)}
+a.btn{display:inline-flex;align-items:center;justify-content:center;padding:8px 12px;border-radius:8px;border:1px solid var(--line-2);background:var(--surface);color:var(--text-2);font-weight:600;text-decoration:none;white-space:nowrap;transition:background .15s,border-color .15s}
+a.btn:hover{background:var(--surface-hover);border-color:#94a3b8;color:var(--text)}
 .danger{background:var(--danger-bg);color:var(--danger);border-color:var(--danger-border)}
 .danger:hover:not(:disabled){background:#ffe4e6;border-color:#fda4af}
 .icon{width:38px;height:38px;padding:0;display:grid;place-items:center;flex:none}
@@ -102,7 +104,7 @@ main{padding:24px 32px;max-width:1600px;margin:auto}
 .info-box p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;height:18px}
 .info-box b{color:var(--text);font-weight:600}.info-box.buffer b{color:var(--buffer)}
 .info-box p.error{color:var(--danger);font-weight:600}
-.card-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}.card-actions button{flex:1;min-width:92px;padding:8px 10px;font-size:13px}
+.card-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}.card-actions button,.card-actions a.btn{flex:1;min-width:92px;padding:8px 10px;font-size:13px}
 .empty{color:var(--muted);background:var(--surface);border:1px dashed var(--line-2);border-radius:12px;padding:28px;text-align:center;grid-column:1/-1;display:flex;flex-direction:column;align-items:center;gap:12px}
 .empty-art{width:min(260px,100%);height:auto;border-radius:12px;border:1px solid var(--line);box-shadow:var(--shadow-sm)}
 .table-char{display:inline-flex;align-items:center;gap:8px;min-width:0}
@@ -118,7 +120,7 @@ table.slot-table tbody tr:hover{background:var(--surface-hover)}
 table.slot-table tr.row-error{background:#fff7f8}
 table.slot-table tr.row-warn{background:#fffdf4}
 .table-actions{display:flex;gap:6px;flex-wrap:wrap}
-.table-actions button{padding:5px 10px;font-size:12px}
+.table-actions button,.table-actions a.btn{padding:5px 10px;font-size:12px}
 
 /* Side panel */
 #shade{position:fixed;inset:0;background:rgba(15,23,42,.38);backdrop-filter:blur(2px);z-index:3}
@@ -283,3 +285,48 @@ dialog::backdrop{background:rgba(15,23,42,.42)}
 /* Read-only viewer (daemon --viewer): status, progress and game view only. */
 body.viewer #add,body.viewer #proxySettings,body.viewer #resume,body.viewer #settingsTab,body.viewer #appTab,body.viewer #settings,body.viewer #app,body.viewer .panel-foot{display:none!important}
 body.viewer #notifyOpen,body.viewer #notify,body.viewer #bulkStart,body.viewer #bulkStop,body.viewer #cloneSlot,body.viewer #presetBox{display:none!important}
+body.viewer .admin-only,body.viewer #modsSection{display:none!important}
+body.player .admin-only,body.player #notifyOpen,body.player #notify,body.player #proxySettings,body.player #proxies,body.player #resume,body.player #bulkStart,body.player #bulkStop{display:none!important}
+
+/* Auth + Mods + Accounts + Users */
+.auth-user-form{display:grid;grid-template-columns:1fr 1fr auto;gap:10px;margin-top:18px}
+.mods-box{margin-top:14px;margin-bottom:4px}
+.mod-upload{display:grid;grid-template-columns:1fr 1fr auto;gap:10px;align-items:center}
+.mod-error{color:var(--danger);white-space:pre-wrap;font-weight:500}.mod-error:empty{display:none}
+.mod-missing{white-space:pre-wrap;font-size:12px;background:var(--danger-bg);color:var(--danger);border:1px solid var(--danger-border);border-radius:8px;padding:10px;max-height:180px;overflow:auto;margin:0}
+.mod-table-wrap{overflow:auto}
+table.mod-table{width:100%;border-collapse:collapse;font-size:13px;min-width:740px}
+table.mod-table th{text-align:left;padding:8px 10px;background:var(--surface-2);color:var(--muted);font-weight:600;font-size:12px;border-bottom:1px solid var(--line)}
+table.mod-table td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+.mod-play-cell{display:flex;gap:6px;align-items:center}
+.mod-play-cell select{min-width:140px;max-width:210px;height:34px;padding:4px 8px}
+.mod-play-cell button{padding:6px 12px}
+.user-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 12px;background:var(--surface-2);border:1px solid var(--line);border-radius:8px}
+.user-row strong{margin-right:auto}
+.user-row select{width:auto;height:34px;padding:4px 8px}
+
+/* Direct play page */
+.play-page{display:flex;flex-direction:column;min-height:100vh}
+.play-controls{flex-wrap:wrap}
+.play-fps-wrap{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
+.play-fps-wrap select{width:auto;height:34px;padding:4px 8px}
+.play-main{flex:1;display:flex;flex-direction:column;gap:12px;width:100%;max-width:1200px;margin:0 auto;padding:14px 20px}
+.play-meta{font-size:13px}
+#playError{color:var(--danger);font-weight:500}#playError:empty{display:none}
+.play-stage{flex:1;min-height:280px;display:flex;justify-content:center;align-items:center;background:#0f172a;border-radius:12px;padding:10px;position:relative}
+#playCanvas{max-width:100%;max-height:65vh;width:auto;height:auto;object-fit:contain;image-rendering:pixelated;border:1px solid #334155;background:#05080d;border-radius:6px;touch-action:none;cursor:crosshair}
+#playCanvas:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#playExitFs{display:none}
+.play-stage.zoomed{position:fixed;inset:0;z-index:1000;border-radius:0;padding:0;background:#05080d}
+.play-stage.zoomed #playCanvas{max-height:100vh;max-width:100vw;border:0;border-radius:0}
+.play-stage.zoomed #playExitFs{display:block;position:absolute;top:14px;right:14px;opacity:.92}
+.virtual-pad{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px}
+.pad-dpad{display:grid;grid-template-columns:repeat(3,minmax(54px,74px));gap:6px}
+.pad-dpad button{min-height:42px;padding:8px;touch-action:none;user-select:none}
+.pad-nums{display:grid;grid-template-columns:repeat(5,minmax(44px,58px));gap:6px}
+.pad-nums button{min-height:38px;padding:6px;touch-action:none;user-select:none}
+.play-hint{text-align:center}
+@media(max-width:700px){
+  .auth-user-form,.mod-upload{grid-template-columns:1fr}
+  .play-main{padding:10px}
+}

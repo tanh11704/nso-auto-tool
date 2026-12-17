@@ -22,7 +22,8 @@ public final class LegacyBridge {
         this(game,loader,false);
     }
     public LegacyBridge(Path game,ClassLoader loader,boolean gameplayAllowed) throws Exception {
-        if(!NsoPoc.PINNED.get("game.jar").equals(NsoPoc.sha256(game)))throw new IllegalStateException("UNSUPPORTED_GAME_HASH");
+        String expected=System.getProperty("nso.farm.gameSha256",NsoPoc.PINNED.get("game.jar"));
+        if(!expected.equals(NsoPoc.sha256(game)))throw new IllegalStateException("UNSUPPORTED_GAME_HASH");
         this.loader=loader;
         this.gameplayAllowed=gameplayAllowed;
         access=new LegacyAccess(loader);port=new LegacyGamePort(access);login=new LoginController(port);nativeApp=new NativeApp(access);progression=new LegacyProgression(access);inventory=new LegacyInventory(access);observation=new LegacyObservation(inventory);automation=new LegacyAutomation(inventory,observation);automation.stopBeforeUse(port::deactivate);forge=new AutoUpgradeController(access,inventory,port::deactivate);

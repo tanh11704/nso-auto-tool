@@ -530,3 +530,40 @@ Mẫu tiềm năng do người dùng lưu theo server/phái: GET/PUT `/api/point
 - **Auto đập đồ theo cài đặt (`AutoUpgradePlanner` + `AutoUpgradeController` + `POST /api/slots/<id>/forge`):**
   - Client gốc chỉ có giao diện đập tay (`bP.aw(10)` / `fb()` / `fc()` / packet 21, trừ bước nhiệm vụ `Auto 20` trong `r.java`). Bộ tự động mới chọn trang bị dưới `targetLevel`, chọn tổ hợp đá ≤ `maxStoneLevel` ít lãng phí nhất để đạt `minSuccessPercent` theo bảng server (`W`, `X/Y/Z`, `ab/ac/ad`, `ae`, `af`), hỗ trợ Cẩn thận/Bảo hiểm, dự trữ yên/lượng, chặn khoá đồ chưa khoá/dư đá trừ khi bật cờ cho phép, và dừng khi đạt `maxAttempts` hoặc `stopOnFailStreak`.
   - **Kiểm thử:** `EquipForgeTests.java` (pure logic, `Profiles`, `FarmDaemon` API + chạy với `game.jar` thật trong sandbox deny-all) và toàn bộ 15 suite `UI*.js` (gồm `UIPresetsTests.js`, `UIEquipForgeTests.js`) đã VERIFIED offline. Thao tác đập đồ và thay đồ trên server thật vẫn cần người dùng nghiệm thu live.
+
+## Chơi trực tiếp trên web, mod và tài khoản
+
+Tính năng bổ sung cho phép chơi game trực tiếp trên trình duyệt ở một tab riêng (`/play.html#slot=XX`) mà không cần tải JAR về điện thoại, vẫn giữ được đầy đủ auto của ô đó chạy song song.
+
+### 1. Người dùng web và phân quyền
+- Tạo hoặc cập nhật tài khoản web bằng CLI (mật khẩu đọc từ terminal/stdin, lưu băm PBKDF2-HMAC-SHA256 210.000 vòng trong `<state>/users.json`, không bao giờ truyền qua tham số dòng lệnh):
+  ```sh
+  poc/nso-farmd --state /private/tmp/nso-farm-demo --add-user admin1 --role admin
+  ```
+- Có 3 vai trò:
+  - `admin`: toàn quyền (tải/xoá mod, quản lý tài khoản game, quản lý người dùng web, proxy, thông báo, mọi ô). Token admin bootstrap trong `<state>/token` giữ nguyên.
+  - `player`: được đăng nhập web, xem danh sách mod và danh sách tài khoản rút gọn (chỉ tên gợi nhớ + server, ẩn username/mật khẩu), bấm **Chơi** để mở ô mới thuộc sở hữu của mình, và điều khiển/cài đặt auto trên các ô do mình tạo; bị chặn truy cập các ô của người khác và mọi API quản trị.
+  - `viewer`: chỉ xem (allowlist GET hiện có), dùng `viewer-token` hoặc tài khoản vai trò `viewer`.
+- Phiên đăng nhập lưu trong bộ nhớ (hết hạn sau 12 giờ, tự thu hồi khi đổi mật khẩu/vai trò hoặc xoá user) và có giới hạn thử sai (tối đa 5 lần/user/60 giây, 30 lần toàn cục/60 giây → `LOGIN_RATE_LIMIT`).
+
+### 2. Tải mod qua web và quy tắc tương thích (fail closed)
+- Chỉ `admin` được tải mod `.jar` qua mục **Mod & Chơi trực tiếp trên web** (`POST /api/mods`, `Content-Type: application/java-archive`, giới hạn 16 MiB) hoặc xoá mod chưa gán cho ô nào (`DELETE /api/mods/<sha>`).
+- Trước khi lưu vào `<state>/mods/`, `ModCompat` mở JAR trực tiếp (không nạp class) để kiểm:
+  - `META-INF/MANIFEST.MF` có `MIDlet-1` (class tồn tại trong JAR) và `MIDlet-Name` (tên suite RMS là `suite-<MIDlet-Name>`, **INFERRED** từ `FileRecordStoreManager.getSuiteFolder()` của MicroEmulator).
+  - Toàn bộ member descriptor trong `poc/farm/resources/farm/legacy-members.json` (khớp bởi `tooling/check_legacy_descriptors.py --check-manifest`).
+  - Các đích patch trong RAM của `LegacyGuardAgent` (`bv.s`, `bP.x`) và `ObservedPatch` (`bK.F`, `bK.b`, `bK.a`).
+- Mod không khớp bị từ chối fail closed với mã `409 MOD_INCOMPATIBLE` kèm danh sách member thiếu; bản copy nguyên vẹn của `game.jar` bị từ chối với `MOD_IS_BUILTIN` (dùng luôn mục `game.jar (gốc)` có sẵn).
+- Lưu ý: kiểm tra trên mới xác minh cấu trúc bytecode/descriptor offline (**VERIFIED** offline). Hành vi thực tế của mod tuỳ chỉnh trên server thật vẫn là **UNKNOWN / INFERRED** cho tới khi người dùng nghiệm thu live. Chạy mod tuỳ chỉnh thật yêu cầu daemon ở chế độ `--mode live` (không dùng `--mode offline`/`p5`).
+
+### 3. Tài khoản game dùng chung
+- `admin` quản lý danh sách tài khoản game tại nút **Tài khoản game** (`<state>/accounts.json`, mật khẩu lưu trong `Secrets` với ref `account-acc-<id>`).
+- Khi chọn tài khoản có sẵn trong cài đặt ô hoặc khi bấm **Chơi**, profile ô trỏ `account.accountRef` sang tài khoản đó và khoá sửa thủ công các trường `server`/`username`/`characterName`/`password`.
+
+### 4. Chơi trực tiếp trên web (`/play.html#slot=XX`)
+- Nút **Chơi** trên mỗi dòng mod gọi `POST /api/play` tạo một ô trống mới (`01`..`16`) gán mod + tài khoản đã chọn, khởi động ô và mở link `/play.html#slot=XX` ở tab mới; các ô auto khác chạy độc lập, thao tác tay không tạm dừng auto của ô.
+- Luồng hình liên tục `GET /api/slots/<id>/stream?fps=5|10|15|20` (mặc định 15 FPS, nhớ theo trình duyệt, bản ghi 4-byte độ dài big-endian + PNG chỉ gửi khi đổi frame, keepalive 0-byte mỗi 2 giây) vẽ lên `<canvas>`.
+- Điều khiển thật (`play-key`, `play-pointer`, `play-release`, giới hạn 40 lệnh/giây mỗi ô, worker tự nhả phím giữ quá 15 giây):
+  - Bàn phím: mũi tên (`UP/DOWN/LEFT/RIGHT`), `Enter`/`Space` (`FIRE`), `0`–`9` và numpad, `*` (`STAR`), `#` (`POUND`), `F1`/`Q` (`SOFT1`), `F2`/`E` (`SOFT2`); nhả toàn bộ khi mất focus/chuyển tab (`blur`/`visibilitychange`).
+  - Chuột/chạm: `pointerdown` / `pointermove` / `pointerup` trên `<canvas>`, cộng thêm bàn phím ảo cho điện thoại.
+- **Kiểm thử offline (`poc/farm/test-mods.sh`):** chạy `ModPlayTests`, `FarmTests`, `MappingTests`, `node --check` và toàn bộ 18 suite `UI*Tests.js` (bao gồm `UIPlayTests.js`, `UIModsTests.js`) ở chế độ fake/offline với build cô lập; log lưu tại `poc/farm/results/mods-last-run.txt`.
+

@@ -18,7 +18,10 @@ public final class DirectGameConnector implements ConnectorDelegate,AutoCloseabl
     private final ScheduledExecutorService timer=Executors.newSingleThreadScheduledExecutor(r->{Thread t=new Thread(r,"p5-socket-deadline");t.setDaemon(true);return t;});
     private volatile boolean closed;
     public DirectGameConnector(P5Policy policy,Path relaySocket) {
-        policy.requireApproved();this.policy=policy;relay=relaySocket.toAbsolutePath();
+        policy.requireApproved();
+        String expectedSha=System.getProperty("nso.farm.gameSha256",nso.poc.launcher.NsoPoc.PINNED.get("game.jar"));
+        if(!expectedSha.equals(policy.data().get("gameSha256")))throw new IllegalStateException("ARTIFACT_PIN_MISMATCH");
+        this.policy=policy;relay=relaySocket.toAbsolutePath();
         if(!nso.poc.common.Platform.underRuntimeRoot(relay))throw new IllegalArgumentException("INVALID_RELAY_SOCKET");
         timer.schedule(this::close,Math.max(1,Duration.between(Instant.now(),policy.deadline()).toMillis()),TimeUnit.MILLISECONDS);
     }

@@ -17,7 +17,8 @@ import nso.poc.launcher.NsoPoc;
 public final class LegacyGuardAgent {
     private static volatile boolean installed, fetchBlocked, hudHidden,observationHooked;
     public static void premain(String game, Instrumentation instrumentation) throws Exception {
-        if (!NsoPoc.PINNED.get("game.jar").equals(NsoPoc.sha256(Path.of(game))))
+        String expected = System.getProperty("nso.farm.gameSha256", NsoPoc.PINNED.get("game.jar"));
+        if (!expected.equals(NsoPoc.sha256(Path.of(game))))
             throw new IllegalStateException("UNSUPPORTED_GAME_HASH");
         boolean hideHud=Boolean.getBoolean("nso.farm.hideHud");
         instrumentation.addTransformer(new ClassFileTransformer() {

@@ -97,6 +97,7 @@ public final class NsoPoc {
         public int lines = 40;
         public boolean canary = true;
         public boolean farmGuard;
+        public String expectedGameSha256;
         public String java = Paths.get(System.getProperty("java.home"), "bin", "java").toString();
         public List<String> jvmOpts = new ArrayList<>();
         public List<String> extraProps = new ArrayList<>();
@@ -180,7 +181,9 @@ public final class NsoPoc {
                     problems.add("missing artifact " + p);
                 } else {
                     String h = sha256(p);
-                    String pin = PINNED.get(p.getFileName().toString());
+                    String pin = p.equals(c.game)
+                        ? (c.expectedGameSha256 != null ? c.expectedGameSha256 : PINNED.get("game.jar"))
+                        : PINNED.get(p.getFileName().toString());
                     a.put("sha256", h);
                     a.put("pinned_match", pin == null ? "no-pin" : String.valueOf(pin.equals(h)));
                     if (pin != null && !pin.equals(h)) problems.add("hash mismatch " + p.getFileName());

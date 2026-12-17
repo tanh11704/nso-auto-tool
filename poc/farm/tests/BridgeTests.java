@@ -54,6 +54,13 @@ public final class BridgeTests {
             check(png.length>100&&png[0]==(byte)137&&png[1]==80,"PNG");
             Files.write(c.state.resolve("frame.png"),png);
             System.out.println("PASS real bridge PNG capture");
+            call(runtime,Map.of("cmd","keyDown","key","UP"));
+            call(runtime,Map.of("cmd","keyUp","key","UP"));
+            call(runtime,Map.of("cmd","pointerDown","x",10,"y",10));
+            call(runtime,Map.of("cmd","pointerDrag","x",20,"y",20));
+            call(runtime,Map.of("cmd","pointerUp","x",20,"y",20));
+            call(runtime,Map.of("cmd","releaseAll"));
+            System.out.println("PASS real bridge keyDown/keyUp/pointerDown/pointerDrag/pointerUp/releaseAll");
             var canary=Data.object(runtime.call("canary"));
             check(canary.toString().contains("denied"),"network canary");
             var net=Data.object(runtime.call("net"));

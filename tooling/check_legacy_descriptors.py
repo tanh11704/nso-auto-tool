@@ -9,7 +9,7 @@ first). It also pins the DataInputStream read order of the two client loaders th
 Fails (exit 1) on: hash mismatch, a missing class/member, a wrong descriptor, or changed loader read order.
 References whose type cannot be read statically are listed as UNCHECKED (they stay guarded at runtime by LegacyAccess,
 which resolves by name AND type and throws MAPPING_MISMATCH). No class is loaded; nothing is downloaded or modified.
-Usage: python3 tooling/check_legacy_descriptors.py [--json]
+Usage: python3 tooling/check_legacy_descriptors.py [--json] [--emit-manifest PATH] [--check-manifest PATH]
 """
 import hashlib
 import json
@@ -201,10 +201,30 @@ def self_test():
     return 0 if verdict == expected else 1
 
 
+def build_manifest(digest, checked):
+    unique = sorted({
+        (r['owner'], '<init>' if r['kind'] == 'method' and r['name'] == r['owner'].split('.')[-1] else r['name'], r['descriptor'], r['kind'])
+        for r in checked
+    })
+    members = [{'owner': o, 'name': n, 'descriptor': d, 'kind': k} for o, n, d, k in unique]
+    return json.dumps({'gameSha256': digest, 'members': members}, ensure_ascii=False, indent=2) + '\n'
+
+
+def arg_value(flag):
+    if flag not in sys.argv:
+        return None
+    idx = sys.argv.index(flag)
+    if idx + 1 >= len(sys.argv):
+        raise SystemExit(f'Missing path after {flag}')
+    return Path(sys.argv[idx + 1])
+
+
 def main():
     if '--self-test' in sys.argv:
         return self_test()
     as_json = '--json' in sys.argv
+    emit_path = arg_value('--emit-manifest')
+    check_path = arg_value('--check-manifest')
     digest = hashlib.sha256(GAME.read_bytes()).hexdigest()
     report = {'game_sha256': digest, 'pinned': digest == PINNED, 'checked': [], 'mismatch': [], 'unchecked': [], 'loaders': {}}
     if digest != PINNED:
@@ -245,19 +265,35 @@ def main():
         if not ok:
             report['mismatch'].append({'owner': 'bH', 'name': key, 'problem': 'LOADER_READ_ORDER_CHANGED', 'available': [order.get(key)]})
     unique = {(r['owner'], r['name'], r['descriptor']) for r in report['checked']}
-    if as_json:
-        print(json.dumps(report, ensure_ascii=False, indent=1))
-    else:
-        print(f"game.jar {digest[:12]}… pinned: {report['pinned']}")
-        print(f"PASS {len(report['checked'])} references ({len(unique)} distinct members) match the pinned binary by descriptor")
-        for name, state in report['loaders'].items():
-            print(f"{'PASS' if state == 'PINNED' else 'FAIL'} loader {name}(DataInputStream) read order {state.lower()} (GameCatalog)")
-        for r in report['mismatch']:
-            print(f"FAIL {r.get('problem')} {r.get('file', '')}:{r.get('line', '')} {r['owner']}.{r['name']} {r.get('descriptor', '')} available={r.get('available', [])}")
-        for r in report['unchecked']:
-            print(f"UNCHECKED {r['file']}:{r['line']} {r['owner']}.{r['name']} type={r['expr']!r} (runtime LegacyAccess still matches by type)")
-        print(f"TOTAL checked={len(report['checked'])} mismatch={len(report['mismatch'])} unchecked={len(report['unchecked'])}")
-    return 1 if report['mismatch'] or code != 0 else 0
+    if report['mismatch'] or code != 0:
+        if as_json:
+            print(json.dumps(report, ensure_ascii=False, indent=1))
+        else:
+            for r in report['mismatch']:
+                print(f"FAIL {r.get('problem')} {r.get('file', '')}:{r.get('line', '')} {r['owner']}.{r['name']} {r.get('descriptor', '')} available={r.get('available', [])}")
+        return 1
+    manifest_text = build_manifest(digest, report['checked'])
+    if emit_path is not None:
+        emit_path.parent.mkdir(parents=True, exist_ok=True)
+        emit_path.write_text(manifest_text, encoding='utf-8')
+        print(f"EMITTED {emit_path} ({len(unique)} distinct members)")
+    if check_path is not None:
+        if not check_path.is_file() or check_path.read_text(encoding='utf-8') != manifest_text:
+            print(f"FAIL manifest mismatch: {check_path}")
+            return 1
+        print(f"PASS manifest matches ({len(unique)} distinct members): {check_path}")
+    if emit_path is None and check_path is None:
+        if as_json:
+            print(json.dumps(report, ensure_ascii=False, indent=1))
+        else:
+            print(f"game.jar {digest[:12]}… pinned: {report['pinned']}")
+            print(f"PASS {len(report['checked'])} references ({len(unique)} distinct members) match the pinned binary by descriptor")
+            for name, state in report['loaders'].items():
+                print(f"{'PASS' if state == 'PINNED' else 'FAIL'} loader {name}(DataInputStream) read order {state.lower()} (GameCatalog)")
+            for r in report['unchecked']:
+                print(f"UNCHECKED {r['file']}:{r['line']} {r['owner']}.{r['name']} type={r['expr']!r} (runtime LegacyAccess still matches by type)")
+            print(f"TOTAL checked={len(report['checked'])} mismatch={len(report['mismatch'])} unchecked={len(report['unchecked'])}")
+    return 0
 
 
 if __name__ == '__main__':

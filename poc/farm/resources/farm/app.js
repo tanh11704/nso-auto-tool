@@ -1,5 +1,5 @@
 'use strict';
-let token='',viewer=false,slots=[],servers=[],proxies={},current=null,tab='Tính năng',group='shared',streamController=null,frameTimer=null,frameUrl=null,loadingFrame=false;
+let token='',viewer=false,role='admin',username='',slots=[],servers=[],proxies={},mods=[],accounts=[],usersList=[],current=null,tab='Tính năng',group='shared',streamController=null,frameTimer=null,frameUrl=null,loadingFrame=false;
 let viewMode=(()=>{try{return globalThis.localStorage?.getItem('nso.farm.view')==='table'?'table':'cards';}catch{return 'cards';}})();
 let searchQuery='',attentionOnly=false,selectedPreset='kunai',presetFoodOverride='AUTO',presetNotice='',slotIsNew=false,logFilter='ALL',logEvents=[];
 const $=id=>document.getElementById(id),el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
@@ -171,6 +171,7 @@ function report(e,target='error'){
  $(target).textContent=settings.length?'Chưa chạy thật được, hãy '+settings.join(', ')+' rồi Lưu.':errorMessages[e.message]||e.message;
 }
 function clearError(){ $('error').textContent='';$('panelError').textContent=''; }
+Object.assign(errorMessages,{MOD_INCOMPATIBLE:'File mod không khớp đầy đủ hook/member với hệ thống auto.',MOD_TOO_LARGE:'File mod vượt quá giới hạn 16 MiB.',MOD_EXISTS:'File mod này đã được tải lên trước đó.',MOD_IS_BUILTIN:'Đây là bản game.jar gốc đã tích hợp sẵn; hãy bấm Chơi trực tiếp ở dòng game.jar (gốc).',MOD_IN_USE:'Đang có ô cấu hình dùng mod này; đổi mod hoặc xoá ô trước khi xoá mod.',MOD_NOT_FOUND:'Không tìm thấy bản mod đã chọn.',MOD_HASH_MISMATCH:'File mod trên ổ đĩa không khớp SHA-256.',MOD_REQUIRES_LIVE_MODE:'Chạy mod tuỳ chỉnh yêu cầu daemon ở chế độ --mode live (hoặc fake để mô phỏng).',INVALID_MOD_NAME:'Tên mod không hợp lệ (1–60 ký tự, không chứa ký tự điều khiển).',INVALID_MOD_JAR:'File tải lên không phải JAR/MIDlet hợp lệ.',ACCOUNT_IN_USE:'Đang có ô dùng tài khoản này; gỡ khỏi ô trước khi xoá.',ACCOUNT_NOT_FOUND:'Không tìm thấy tài khoản game đã chọn.',STOP_BEFORE_CHANGING_ACCOUNT:'Dừng các ô đang dùng tài khoản này trước khi chỉnh sửa.',STOP_BEFORE_CHANGING_GAME:'Dừng ô trước khi đổi bản mod.',INVALID_CREDENTIALS:'Sai tên đăng nhập hoặc mật khẩu.',LOGIN_RATE_LIMIT:'Đăng nhập sai quá nhiều lần; vui lòng chờ 1 phút.',INPUT_RATE_LIMIT:'Gửi thao tác quá nhanh (tối đa 40 lệnh/giây).',LAST_ADMIN:'Không thể xoá hoặc hạ quyền quản trị cuối cùng.',USER_EXISTS:'Tên người dùng đã tồn tại.',NO_FREE_SLOT:'Đã hết ô trống (tối đa 16 ô); hãy dừng và xoá bớt ô cũ.',SLOT_NOT_RUNNING:'Ô chưa chạy; bấm Bắt đầu trước khi điều khiển.',STREAM_LIMIT:'Đã đạt giới hạn 6 luồng xem trực tiếp cùng lúc.',FORBIDDEN:'Bạn không có quyền thực hiện thao tác này.',INVALID_USERNAME:'Tên đăng nhập web gồm 3–32 ký tự chữ thường, số, _, ., -.',INVALID_PASSWORD_LENGTH:'Mật khẩu web phải từ 8 đến 128 ký tự.'});
 const labels={CONFIGURED:'Đã cấu hình',STARTING:'Đang khởi động',LOGGING_IN:'Đang đăng nhập',IN_GAME:'Trong game',RUNNING:'Đang chạy',RECONNECTING:'Đang kết nối lại',STOPPING:'Đang dừng',ERROR:'Lỗi'};
 Object.assign(errorMessages,{BUFF_TARGET_SLOT_NOT_FOUND:'Ô mục tiêu không còn tồn tại.',BUFF_TARGET_SERVER_MISMATCH:'Các ô mục tiêu phải cùng server với Quạt.',BUFF_SELF_TARGET:'Quạt không thể chọn chính ô của mình.',BUFF_TARGET_SLOT_LIST_INVALID:'Danh sách mục tiêu không hợp lệ hoặc có ô bị lặp.',BUFF_TARGET_SLOT_IN_USE:'Bỏ tick ô này trong cấu hình các Quạt trước khi xoá.'});
 /* The food levels the client's own menu offers; it eats exactly this level and buys only up to 50. */
@@ -255,6 +256,7 @@ function slotCard(s){
  if(s.schoolWaiting&&!viewer){const select=el('select');for(let id=1;id<=6;id++){const o=el('option',(s.snapshot?.schools||[]).find(c=>c.id===id)?.name||schoolLabel(id));o.value=String(id);select.append(o);}select.value='1';const choose=el('button','Chọn phái');choose.onclick=()=>busy(choose,'Đang chọn…',async()=>{try{await api('slots/'+s.id+'/school','POST',{school:Number(select.value)});slots=await api('slots');render();}catch(e){report(e);}});actions.append(select,choose);}
  if(!viewer){const run=!!s.desired,q=el('button',run?'Dừng':'Bắt đầu',run?'secondary':'');q.onclick=()=>busy(q,run?'Đang dừng…':'Đang bật…',()=>quickSlotAction(s.id,!run).catch(e=>report(e)));actions.append(q);}
  for(const [label,game] of viewer?[['Xem game',true]]:[['Cài đặt',false],['Xem game',true]]){const key=s.id+':'+game,b=el('button',label,'secondary');b.disabled=!!opening;if(opening===key){b.classList.add('busy');b.setAttribute('aria-busy','true');b.textContent='Đang mở…';}b.onclick=()=>openFrom(b,'Đang mở…',key,()=>openSlot(s.id,game));actions.append(b);}
+ if(!viewer){const playLink=el('a','Chơi trên web','btn secondary');playLink.href='/play.html#slot='+s.id;playLink.target='_blank';playLink.rel='noopener';actions.append(playLink);}
  if(!viewer&&s.role!=='BUFFER'&&s.state==='RUNNING'&&!s.appControl){const active=s.daily?.phase&&s.daily.phase!=='IDLE',b=el('button',active?'Dừng NV ngày':'Làm NV ngày','secondary');b.title=active?'Dừng nhiệm vụ, về map up rồi đánh quái tiếp':'Làm nhiệm vụ hằng ngày bây giờ, xong tự về map up';b.onclick=()=>busy(b,active?'Đang dừng…':'Đang gửi…',()=>dailyAction(s.id,active?'stop':'start').catch(e=>report(e)));actions.append(b);}
  if(!viewer&&s.role!=='BUFFER'&&s.state==='RUNNING'&&!s.appControl){const active=s.taThu?.phase&&s.taThu.phase!=='IDLE',other=s.daily?.phase&&s.daily.phase!=='IDLE',b=el('button',active?'Dừng Tà Thú':'Làm Tà Thú','secondary');b.disabled=!active&&other;b.title=active?'Dừng Tà Thú, về map up rồi đánh quái tiếp':other?'Đang làm nhiệm vụ hằng ngày':'Nhận và truy bắt Tà Thú tới khi hết lượt, xong tự về map up';b.onclick=()=>busy(b,active?'Đang dừng…':'Đang gửi…',()=>taThuAction(s.id,active?'stop':'start').catch(e=>report(e)));actions.append(b);}
  if(!viewer&&s.grindStopped&&!s.appControl){const b=el('button','Bắt đầu lại','secondary');b.title='Dừng và khởi động lại ô để xoá giới hạn chết đang giữ';b.onclick=()=>busy(b,'Đang bắt đầu lại…',()=>restartStoppedGrind(s.id).catch(e=>report(e)));actions.append(b);}
@@ -307,6 +309,7 @@ function renderTable(shown){
   const ops=el('td'),bar=el('div',undefined,'table-actions');
   if(!viewer){const run=!!s.desired,q=el('button',run?'Dừng':'Bắt đầu',run?'secondary':'');q.onclick=()=>busy(q,'…',()=>quickSlotAction(s.id,!run).catch(e=>report(e)));bar.append(q);}
   for(const [label,game] of viewer?[['Xem game',true]]:[['Cài đặt',false],['Xem game',true]]){const key=s.id+':'+game,b=el('button',label,'secondary');b.disabled=!!opening;b.onclick=()=>openFrom(b,'…',key,()=>openSlot(s.id,game));bar.append(b);}
+  if(!viewer){const playLink=el('a','Chơi trên web','btn secondary');playLink.href='/play.html#slot='+s.id;playLink.target='_blank';playLink.rel='noopener';bar.append(playLink);}
   ops.append(bar);tr.append(ops);tbody.append(tr);
  }
  table.append(thead,tbody);wrap.append(table);
@@ -364,12 +367,59 @@ async function panelAction(button,label,fn){
 }
 /* A viewer token (daemon --viewer) is read-only: the daemon refuses every change; the UI hides the controls (body.viewer). */
 function setViewer(on){viewer=on;$('notifyOpen').hidden=on;if(on)$('notify').close?.();document.body?.classList.toggle('viewer',on);}
+function setRole(r,uname=''){
+ role=r||'admin';username=uname||'';
+ setViewer(role==='viewer');
+ document.body?.classList?.toggle('player',role==='player');
+ if($('userBadge')){$('userBadge').hidden=!username&&role==='admin';$('userBadge').textContent=username?username+' ('+role+')':role==='viewer'?'Chỉ xem':'';}
+ if($('logoutBtn'))$('logoutBtn').hidden=false;
+}
+function renderMods(){
+ const tbody=$('modRows');if(!tbody?.replaceChildren)return;
+ tbody.replaceChildren();
+ const list=mods.length?mods:[{id:'',name:'game.jar (gốc)',sha256:'',size:0,midletName:'nsotien',uploadedBy:'',uploadedAt:'',builtin:true}];
+ for(const m of list){
+  const tr=el('tr');
+  tr.append(el('td',m.name+(m.builtin?' · mặc định':'')),el('td',m.sha256?m.sha256.slice(0,12)+'…':'—'),el('td',m.builtin?'—':Math.max(1,Math.round((m.size||0)/1024))+' KB'),el('td',m.midletName||'—'),el('td',m.builtin?'Tích hợp sẵn':(m.uploadedBy||'admin')+(m.uploadedAt?' · '+m.uploadedAt.slice(0,10):'')));
+  const actTd=el('td'),cell=el('div',undefined,'mod-play-cell');
+  const accSel=el('select');
+  if(!accounts.length){const o=el('option','Mô phỏng / mặc định');o.value='';accSel.append(o);}
+  else{
+   const emptyOpt=el('option','Chọn tài khoản…');emptyOpt.value='';accSel.append(emptyOpt);
+   for(const a of accounts){const o=el('option',a.label+' ('+a.server+')');o.value=a.id;accSel.append(o);}
+   accSel.value=accounts[0].id;
+  }
+  const playBtn=el('button','Chơi');playBtn.type='button';
+  playBtn.onclick=()=>busy(playBtn,'Đang mở…',async()=>{
+   clearError();if($('modError'))$('modError').textContent='';if($('modMissing'))$('modMissing').hidden=true;
+   try{
+    const res=await api('play','POST',{mod:m.id||'',accountRef:accSel.value||''});
+    slots=await api('slots');render();
+    const banner=$('playLinkBanner');
+    if(banner){
+     banner.replaceChildren(el('span','Đã mở Ô '+res.slot+' với '+m.name+' · '));
+     const link=el('a','Mở tab chơi Ô '+res.slot);link.href='/play.html#slot='+res.slot;link.target='_blank';link.rel='noopener';
+     banner.append(link);banner.hidden=false;
+    }
+   }catch(e){if($('modError'))$('modError').textContent=errorMessages[e.message]||e.message;else report(e);}
+  });
+  cell.append(accSel,playBtn);
+  if(role==='admin'&&!m.builtin){
+   const delBtn=el('button','Xoá','danger');delBtn.type='button';
+   delBtn.onclick=()=>{if(!confirm('Xoá mod '+m.name+'?'))return;busy(delBtn,'Đang xoá…',async()=>{try{await api('mods/'+m.id,'DELETE');mods=await api('mods');renderMods();}catch(e){if($('modError'))$('modError').textContent=errorMessages[e.message]||e.message;else report(e);}});};
+   cell.append(delBtn);
+  }
+  actTd.append(cell);tr.append(actTd);tbody.append(tr);
+ }
+}
 /* Sign in with a token: typed, from the daemon's login link (#token=…), or remembered from the last sign-in. The
    daemon makes a new token on every start, so a remembered one simply fails after a restart and the form shows again. */
 const TOKEN_KEY='nso.farm.token';
 function rememberToken(value){try{if(value)globalThis.localStorage?.setItem(TOKEN_KEY,value);else globalThis.localStorage?.removeItem(TOKEN_KEY);}catch{}}
-async function signIn(value,silent=false){token=value;try{const info=await api('info');daemonTime={...info,receivedAt:Date.now()};setViewer(info.role==='viewer');unsupported=new Set(info.unsupported||[]);appCatalog=info.appEntries||[];grinderRequired=new Set(info.grinderRequired||[]);[servers,proxies,slots]=await Promise.all([api('servers'),api('proxies'),api('slots')]);$('token').value='';$('auth').hidden=true;$('workspace').hidden=false;$('prepareP5').hidden=info.mode==='live'||info.mode==='p5'&&!info.profileApprovalRequired;$('p5Review').hidden=$('prepareP5').hidden;$('prepareP5').parentElement.hidden=$('prepareP5').hidden;$('banner').textContent=(viewer?'CHỈ XEM · ':'')+(info.mode==='fake'?'MÔ PHỎNG OFFLINE · ':info.mode==='live'?'CHẠY THẬT · ':info.mode==='p5'?'P5 · ':'OFFLINE · ')+info.message+(viewer?' Bạn chỉ xem được trạng thái, tiến độ và màn hình game.':' Ô mới được cài sẵn thông số Cày chay tối ưu theo phái.');render();events();rememberToken(token);return true;}catch(err){token='';setViewer(false);rememberToken('');if(!silent)report(err);return false;}}
+async function signIn(value,silent=false){token=value;try{const info=await api('info');daemonTime={...info,receivedAt:Date.now()};setRole(info.role||'admin',info.username||'');unsupported=new Set(info.unsupported||[]);appCatalog=info.appEntries||[];grinderRequired=new Set(info.grinderRequired||[]);const reqs=[api('servers'),role==='player'?Promise.resolve({}):api('proxies'),api('slots')];if(role!=='viewer'){reqs.push(api('mods').catch(()=>[]),api('accounts').catch(()=>[]));}if(role==='admin'){reqs.push(api('users').catch(()=>[]));}const res=await Promise.all(reqs);[servers,proxies,slots]=res;mods=res[3]||[];accounts=res[4]||[];usersList=res[5]||[];$('token').value='';$('auth').hidden=true;$('workspace').hidden=false;$('prepareP5').hidden=info.mode==='live'||info.mode==='p5'&&!info.profileApprovalRequired;$('p5Review').hidden=$('prepareP5').hidden;$('prepareP5').parentElement.hidden=$('prepareP5').hidden;$('banner').textContent=(viewer?'CHỈ XEM · ':role==='player'?'NGƯỜI CHƠI ('+username+') · ':'')+(info.mode==='fake'?'MÔ PHỎNG OFFLINE · ':info.mode==='live'?'CHẠY THẬT · ':info.mode==='p5'?'P5 · ':'OFFLINE · ')+info.message+(viewer?' Bạn chỉ xem được trạng thái, tiến độ và màn hình game.':' Ô mới được cài sẵn thông số Cày chay tối ưu theo phái.');render();renderMods();events();rememberToken(token);return true;}catch(err){token='';setRole('admin','');rememberToken('');if(!silent)report(err);return false;}}
 $('login').onsubmit=e=>{e.preventDefault();clearError();busy(e.submitter||$('login').querySelector('button'),'Đang kết nối…',()=>signIn($('token').value.trim()));};
+if($('userLogin'))$('userLogin').onsubmit=e=>{e.preventDefault();clearError();const u=$('loginUser').value.trim(),p=$('loginPass').value;busy(e.submitter||$('userLogin').querySelector('button'),'Đang đăng nhập…',async()=>{try{const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:u,password:p})});const data=await r.json().catch(()=>({}));if(!r.ok)throw Error(data.error||('HTTP '+r.status));$('loginPass').value='';await signIn(data.token,false);}catch(err){report(err);}});};
+if($('logoutBtn'))$('logoutBtn').onclick=async()=>{try{if(role!=='viewer')await api('logout','POST',{});}catch{}streamController?.abort();token='';rememberToken('');setRole('admin','');if($('logoutBtn'))$('logoutBtn').hidden=true;if($('userBadge'))$('userBadge').hidden=true;$('workspace').hidden=true;$('auth').hidden=false;$('connection').textContent='Chưa kết nối';$('connection').className='badge';};
 /* The token rides in the URL fragment, which the browser never sends to the daemon; it is removed from the address bar at once. */
 function autoSignIn(){
  const loc=globalThis.location,m=/^#token=([0-9a-f]{64})$/i.exec(loc?.hash||'');let value='';
@@ -469,12 +519,40 @@ function renderPresetBox(){
 }
 function accountFields(){
  const a=$('account');if(!a?.replaceChildren)return;
- a.replaceChildren();const g=grid(section(a,'Tài khoản & mạng','Nhập Tên đăng nhập và Mật khẩu game (mật khẩu lưu riêng trong kho bảo mật Keychain/AES, không nằm trong JSON).'));
- field(g,'Vai trò','role','text',[['GRINDER','Đánh quái'],['BUFFER','Quạt buff']]);field(g,'Server','account.server','text',servers.map(s=>[s.name,s.name+(s.verified?'':' · chưa xác minh')]));
- field(g,'Tài khoản','account.username').placeholder='Tên đăng nhập hoặc SĐT/Email tài khoản game';
- field(g,'Tên nhân vật','account.characterName').placeholder='Bắt buộc nếu tài khoản có nhiều nhân vật';
- const label=el('label','Mật khẩu'),password=el('input');password.id='password';password.type='password';password.autocomplete='new-password';password.placeholder='Để trống để giữ nguyên';label.append(password);g.append(label);
- field(g,'Nhóm mạng','network.group','text',[['shared','Chung IP'],['auto','Tự gán proxy còn chỗ'],...Object.keys(proxies)]);
+ current.game??={mod:''};
+ current.account.accountRef??='';
+ a.replaceChildren();const g=grid(section(a,'Tài khoản & mạng','Chọn bản mod, chọn tài khoản game có sẵn hoặc nhập riêng cho ô này (mật khẩu lưu riêng trong kho bảo mật Keychain/AES, không nằm trong JSON).'));
+ field(g,'Vai trò','role','text',[['GRINDER','Đánh quái'],['BUFFER','Quạt buff']]);
+ const modOpts=(mods.length?mods:[{id:'',name:'game.jar (gốc)'}]).map(m=>[m.id,m.name]);
+ if(current.game.mod&&!modOpts.some(([id])=>id===current.game.mod))modOpts.push([current.game.mod,'Mod '+current.game.mod.slice(0,12)+'…']);
+ field(g,'Bản mod','game.mod','text',modOpts);
+ const accOpts=[['','Nhập riêng cho ô này'],...accounts.map(ac=>[ac.id,ac.label+' ('+ac.server+')'])];
+ if(current.account.accountRef&&!accOpts.some(([id])=>id===current.account.accountRef))accOpts.push([current.account.accountRef,current.account.accountRef]);
+ const accSel=field(g,'Tài khoản game có sẵn','account.accountRef','text',accOpts);
+ const locked=!!current.account.accountRef;
+ accSel.onchange=()=>{
+  const v=accSel.value;
+  current.account.accountRef=v;
+  if(v){
+   const ac=accounts.find(x=>x.id===v);
+   current.account.passwordRef='keychain:nso/account-'+v;
+   if(ac){
+    current.account.server=ac.server;
+    if(ac.username!==undefined)current.account.username=ac.username;
+    if(ac.characterName!==undefined)current.account.characterName=ac.characterName;
+   }
+  }else{
+   current.account.passwordRef='keychain:nso/slot-'+current.slot;
+  }
+  accountFields();featureFields();
+ };
+ const srvSel=field(g,'Server','account.server','text',servers.map(s=>[s.name,s.name+(s.verified?'':' · chưa xác minh')]));
+ const userIn=field(g,'Tài khoản','account.username');userIn.placeholder='Tên đăng nhập hoặc SĐT/Email tài khoản game';
+ const charIn=field(g,'Tên nhân vật','account.characterName');charIn.placeholder='Bắt buộc nếu tài khoản có nhiều nhân vật';
+ const label=el('label','Mật khẩu'),password=el('input');password.id='password';password.type='password';password.autocomplete='new-password';password.placeholder=locked?'Dùng mật khẩu của tài khoản đã chọn':'Để trống để giữ nguyên';label.append(password);g.append(label);
+ srvSel.disabled=locked;userIn.disabled=locked;charIn.disabled=locked;password.disabled=locked;
+ const netOpts=role==='player'?[['shared','Chung IP']]:[['shared','Chung IP'],['auto','Tự gán proxy còn chỗ'],...Object.keys(proxies)];
+ field(g,'Nhóm mạng','network.group','text',netOpts);
 }
 async function openSlot(id,game=false){clearError();if(viewer)game=true;$('p5Review').textContent='';
  slotIsNew=!viewer&&!slots.some(s=>s.id===id);
@@ -790,8 +868,8 @@ if($('cloneSlot'))$('cloneSlot').onclick=()=>{
  if(n>99){$('panelError').textContent='Đã đạt giới hạn 99 ô.';return;}
  const newId=String(n).padStart(2,'0'),srcId=current.slot;
  const copy=JSON.parse(JSON.stringify(current));
- copy.slot=newId;
- copy.account={...copy.account,username:'',characterName:'',passwordRef:'keychain:nso/slot-'+newId};
+ copy.slot=newId;copy.owner='';
+ copy.account={...copy.account,accountRef:'',username:'',characterName:'',passwordRef:'keychain:nso/slot-'+newId};
  if(Array.isArray(copy.buff?.targetSlots))copy.buff.targetSlots=copy.buff.targetSlots.filter(id=>id!==newId);
  clearError();$('p5Review').textContent='';
  current=copy;slotIsNew=true;selectedPreset=inferPresetForProfile(current,null);
@@ -1065,3 +1143,93 @@ $('notifyOpen').onclick=()=>busy($('notifyOpen'),'Đang tải…',()=>openNotify
 $('notifyClose').onclick=()=>{$('notifySecret').value='';$('notify').close();};
 $('notifyForm').onsubmit=e=>{e.preventDefault();return busy($('notifySave'),'Đang lưu…',async()=>{try{const cfg=notifyConfig(),secret=$('notifySecret').value;if(secret){await api('notify','PUT',{...cfg,enabled:false});await api('notify/credentials','PUT',{secret});$('notifySecret').value='';}const saved=await api('notify','PUT',cfg);$('notifyStatus').textContent=notifyStatusText(saved);$('notifyError').textContent='';}catch(err){report(err,'notifyError');}});};
 $('notifyTest').onclick=()=>busy($('notifyTest'),'Đang gửi…',async()=>{try{await api('notify/test','POST',{});$('notifyStatus').textContent='Đã xếp hàng gửi thử; đóng và mở lại để xem kết quả.';$('notifyError').textContent='';}catch(err){report(err,'notifyError');}});
+
+if($('modUploadForm'))$('modUploadForm').onsubmit=e=>{
+ e.preventDefault();
+ const file=$('modFile')?.files?.[0],name=$('modName')?.value?.trim();
+ if(!file||!name){if($('modError'))$('modError').textContent='Chọn file .jar và nhập tên mod.';return;}
+ if($('modError'))$('modError').textContent='';
+ if($('modMissing')){$('modMissing').hidden=true;$('modMissing').textContent='';}
+ busy($('modUploadBtn'),'Đang kiểm tra & tải lên…',async()=>{
+  try{
+   const r=await fetch('/api/mods',{method:'POST',headers:{Authorization:authHeader(),'Content-Type':'application/java-archive','X-Mod-Name':encodeURIComponent(name)},body:file});
+   const data=await r.json().catch(()=>({error:'HTTP '+r.status}));
+   if(r.status===401)rememberToken('');
+   if(!r.ok){
+    if($('modError'))$('modError').textContent=errorMessages[data.error]||data.error;
+    if(Array.isArray(data.missing)&&data.missing.length&&$('modMissing')){
+     $('modMissing').textContent='Thiếu hoặc sai descriptor:\n'+data.missing.join('\n');
+     $('modMissing').hidden=false;
+    }
+    return;
+   }
+   $('modName').value='';$('modFile').value='';
+   mods=await api('mods');renderMods();
+  }catch(err){if($('modError'))$('modError').textContent=errorMessages[err.message]||err.message;}
+ });
+};
+
+function renderAccountRows(){
+ const rows=$('accountRows');if(!rows?.replaceChildren)return;
+ rows.replaceChildren();
+ for(const a of accounts){
+  const row=el('div',undefined,'proxy-row');
+  row.append(el('span',a.label+' · '+a.server+' · '+a.username+(a.characterName?' ('+a.characterName+')':'')+(a.hasPassword?' · đã có mật khẩu':' · chưa đặt mật khẩu')));
+  const editBtn=el('button','Sửa','secondary');editBtn.type='button';
+  editBtn.onclick=()=>{$('accEditId').value=a.id;$('accLabel').value=a.label;$('accServer').value=a.server;$('accUsername').value=a.username;$('accChar').value=a.characterName||'';$('accPassword').value='';$('accReset').hidden=false;};
+  const delBtn=el('button','Xoá','danger');delBtn.type='button';
+  delBtn.onclick=()=>{if(!confirm('Xoá tài khoản '+a.label+'?'))return;busy(delBtn,'Đang xoá…',async()=>{try{await api('accounts/'+a.id,'DELETE');accounts=await api('accounts');renderAccountRows();renderMods();}catch(e){report(e,'accountError');}});};
+  row.append(editBtn,delBtn);rows.append(row);
+ }
+}
+function resetAccountForm(){if($('accEditId'))$('accEditId').value='';if($('accLabel'))$('accLabel').value='';if($('accUsername'))$('accUsername').value='';if($('accChar'))$('accChar').value='';if($('accPassword'))$('accPassword').value='';if($('accReset'))$('accReset').hidden=true;}
+if($('accReset'))$('accReset').onclick=resetAccountForm;
+if($('accountsOpen'))$('accountsOpen').onclick=()=>busy($('accountsOpen'),'Đang tải…',async()=>{
+ try{
+  accounts=await api('accounts');
+  const sel=$('accServer');sel.replaceChildren();
+  for(const s of servers){const o=el('option',s.name);o.value=s.name;sel.append(o);}
+  resetAccountForm();renderAccountRows();$('accountError').textContent='';$('accountsDialog').showModal();
+ }catch(e){report(e);}
+});
+if($('accountsClose'))$('accountsClose').onclick=()=>$('accountsDialog').close();
+if($('accountForm'))$('accountForm').onsubmit=e=>{
+ e.preventDefault();$('accountError').textContent='';
+ const id=$('accEditId').value,payload={label:$('accLabel').value.trim(),server:$('accServer').value,username:$('accUsername').value.trim(),characterName:$('accChar').value.trim()},pw=$('accPassword').value;
+ busy(e.submitter||$('accountForm').querySelector('button[type=submit]'),'Đang lưu…',async()=>{
+  try{
+   const saved=id?await api('accounts/'+id,'PUT',payload):await api('accounts','POST',payload);
+   if(pw)await api('accounts/'+saved.id+'/credentials','PUT',{password:pw});
+   accounts=await api('accounts');resetAccountForm();renderAccountRows();renderMods();
+  }catch(err){report(err,'accountError');}
+ });
+};
+
+function renderUserRows(){
+ const rows=$('userRows');if(!rows?.replaceChildren)return;
+ rows.replaceChildren();
+ for(const u of usersList){
+  const row=el('div',undefined,'user-row');
+  row.append(el('strong',u.username));
+  const roleSel=el('select');
+  for(const [v,lbl] of [['player','player'],['admin','admin'],['viewer','viewer']]){const o=el('option',lbl);o.value=v;roleSel.append(o);}
+  roleSel.value=u.role;
+  roleSel.onchange=async()=>{try{await api('users/'+encodeURIComponent(u.username),'PUT',{role:roleSel.value});usersList=await api('users');renderUserRows();}catch(e){report(e,'userError');renderUserRows();}};
+  const pwBtn=el('button','Đổi mật khẩu','secondary');pwBtn.type='button';
+  pwBtn.onclick=()=>{const np=prompt('Nhập mật khẩu mới cho '+u.username+' (8–128 ký tự):');if(!np)return;busy(pwBtn,'Đang lưu…',async()=>{try{await api('users/'+encodeURIComponent(u.username),'PUT',{password:np});$('userError').textContent='Đã đổi mật khẩu cho '+u.username+'.';}catch(e){report(e,'userError');}});};
+  const delBtn=el('button','Xoá','danger');delBtn.type='button';
+  delBtn.onclick=()=>{if(!confirm('Xoá người dùng '+u.username+'?'))return;busy(delBtn,'Đang xoá…',async()=>{try{await api('users/'+encodeURIComponent(u.username),'DELETE');usersList=await api('users');renderUserRows();}catch(e){report(e,'userError');}});};
+  row.append(roleSel,pwBtn,delBtn);rows.append(row);
+ }
+}
+if($('usersOpen'))$('usersOpen').onclick=()=>busy($('usersOpen'),'Đang tải…',async()=>{
+ try{usersList=await api('users');renderUserRows();$('userError').textContent='';$('usersDialog').showModal();}catch(e){report(e);}
+});
+if($('usersClose'))$('usersClose').onclick=()=>$('usersDialog').close();
+if($('userForm'))$('userForm').onsubmit=e=>{
+ e.preventDefault();$('userError').textContent='';
+ const payload={username:$('userNewName').value.trim(),role:$('userNewRole').value,password:$('userNewPass').value};
+ busy(e.submitter||$('userForm').querySelector('button[type=submit]'),'Đang tạo…',async()=>{
+  try{await api('users','POST',payload);$('userNewName').value='';$('userNewPass').value='';usersList=await api('users');renderUserRows();}catch(err){report(err,'userError');}
+ });
+};

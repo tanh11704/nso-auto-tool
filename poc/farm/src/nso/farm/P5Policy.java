@@ -32,11 +32,14 @@ public final class P5Policy {
      * daemon to one literal IPv4 that the relay alone may reach; the worker keeps its OS INET deny and never does DNS.
      */
     public static P5Policy live(String slot,Map<String,Object> profile,Map<String,Object> server,String ip)throws Exception {
+        return live(slot,profile,server,ip,NsoPoc.PINNED.get("game.jar"));
+    }
+    public static P5Policy live(String slot,Map<String,Object> profile,Map<String,Object> server,String ip,String gameSha256)throws Exception {
         Profiles.id(slot);
         if(!"shared".equals(Data.section(profile,"network").get("group")))throw new IllegalStateException("LIVE_DIRECT_REQUIRES_SHARED_NETWORK");
         Map<String,Object> p=new LinkedHashMap<>();p.put("schemaVersion",1);p.put("kind","live");p.put("slot",slot);p.put("server",server.get("name"));
         p.put("host",server.get("host"));p.put("ip",ip);p.put("port",server.get("port"));p.put("serverIndex",server.get("index"));
-        p.put("profileSha256",hash(profile));p.put("gameSha256",NsoPoc.PINNED.get("game.jar"));p.put("profileApprovalRequired",false);
+        p.put("profileSha256",hash(profile));p.put("gameSha256",gameSha256==null?NsoPoc.PINNED.get("game.jar"):gameSha256);p.put("profileApprovalRequired",false);
         p.put("transport","DIRECT");p.put("approved",true);p.put("approvedAt",Instant.now().toString());
         return new P5Policy(p);
     }
@@ -46,11 +49,14 @@ public final class P5Policy {
      * back to, and no password: the relay reads it from Keychain when it connects.
      */
     public static P5Policy liveProxy(String slot,Map<String,Object> profile,Map<String,Object> server,String proxyId,Map<String,Object> proxy,String proxyIp)throws Exception {
+        return liveProxy(slot,profile,server,proxyId,proxy,proxyIp,NsoPoc.PINNED.get("game.jar"));
+    }
+    public static P5Policy liveProxy(String slot,Map<String,Object> profile,Map<String,Object> server,String proxyId,Map<String,Object> proxy,String proxyIp,String gameSha256)throws Exception {
         Profiles.id(slot);
         if(!proxyId.equals(Data.section(profile,"network").get("group")))throw new IllegalStateException("PROXY_NOT_ASSIGNED");
         Map<String,Object> p=new LinkedHashMap<>();p.put("schemaVersion",1);p.put("kind","live");p.put("slot",slot);p.put("server",server.get("name"));
         p.put("host",server.get("host"));p.put("port",server.get("port"));p.put("serverIndex",server.get("index"));
-        p.put("profileSha256",hash(profile));p.put("gameSha256",NsoPoc.PINNED.get("game.jar"));p.put("profileApprovalRequired",false);
+        p.put("profileSha256",hash(profile));p.put("gameSha256",gameSha256==null?NsoPoc.PINNED.get("game.jar"):gameSha256);p.put("profileApprovalRequired",false);
         p.put("transport","SOCKS5");
         p.put("proxy",new LinkedHashMap<>(Map.of("id",proxyId,"ip",proxyIp,"port",proxy.get("port"),"username",proxy.get("username"))));
         p.put("approved",true);p.put("approvedAt",Instant.now().toString());
@@ -110,7 +116,7 @@ public final class P5Policy {
         }
     }
     public void requireApproved() {
-        if(!NsoPoc.PINNED.get("game.jar").equals(Data.str(data,"gameSha256")))throw new IllegalStateException("ARTIFACT_PIN_MISMATCH");
+        if(!live()&&!NsoPoc.PINNED.get("game.jar").equals(Data.str(data,"gameSha256")))throw new IllegalStateException("ARTIFACT_PIN_MISMATCH");
         if(live())return;
         if(!host().equals(ip()))throw new IllegalStateException("P5_LITERAL_ENDPOINT_REQUIRED");
         if(!Data.bool(data,"approved"))throw new IllegalStateException("P5_NETWORK_APPROVAL_REQUIRED");
