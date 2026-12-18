@@ -119,4 +119,33 @@ vm.runInContext(fs.readFileSync(path.join(__dirname, '../resources/farm/app.js')
  await document.getElementById('userLogin').onsubmit({ preventDefault() {} });
  assert.ok(requests.some(([u, m]) => u === '/api/login' && m === 'POST'));
  console.log('PASS userLogin form authenticates against /api/login');
+
+ // 7. Live mode with empty accounts prompts to add an account and avoids empty POST /api/play
+ const playCallsBefore = requests.filter(([u]) => u === '/api/play').length;
+ vm.runInContext(`daemonTime = { mode: 'live' }; accounts = []; renderMods();`, context);
+ const liveRow0Sel = all(elements.get('modRows').children[0], n => n.tag === 'select')[0];
+ assert.match(liveRow0Sel.children[0].textContent, /Chưa có tài khoản/);
+ assert.equal(elements.get('modAction').hidden, false, 'modAction guide visible for player without accounts');
+ assert.equal(all(elements.get('modAction'), n => n.tag === 'button' && n.dataset.openAddSlot === '1').length, 1, 'player gets add-slot quick action');
+ const livePlayBtn = all(elements.get('modRows').children[0], n => n.tag === 'button' && n.textContent === 'Chơi')[0];
+ livePlayBtn.onclick();
+ assert.equal(requests.filter(([u]) => u === '/api/play').length, playCallsBefore, 'no /api/play sent without account in live mode');
+ assert.match(elements.get('modError').textContent, /Tài khoản game/);
+
+ vm.runInContext(`role = 'admin'; renderMods();`, context);
+ assert.equal(all(elements.get('modAction'), n => n.tag === 'button' && n.dataset.openAccounts === '1').length, 1, 'admin gets accounts quick action');
+
+ vm.runInContext(`accounts = [{ id: 'acc-nopw', label: 'Acc Chưa MK', server: 'Bokken', username: 'no1', hasPassword: false }]; renderMods();`, context);
+ const noPwSel = all(elements.get('modRows').children[0], n => n.tag === 'select')[0];
+ assert.ok(noPwSel.children.some(o => /chưa đặt mật khẩu/.test(o.textContent)), 'account without password is labeled clearly');
+ const noPwPlayBtn = all(elements.get('modRows').children[0], n => n.tag === 'button' && n.textContent === 'Chơi')[0];
+ noPwPlayBtn.onclick();
+ assert.equal(requests.filter(([u]) => u === '/api/play').length, playCallsBefore, 'no /api/play sent when selected account has no password');
+ assert.match(elements.get('modError').textContent, /mật khẩu/);
+ assert.equal(elements.get('modAction').hidden, false);
+
+ const html = fs.readFileSync(path.join(__dirname, '../resources/farm/index.html'), 'utf8');
+ assert.match(html, /Tên hiển thị mod.*id="modName"[^>]*name="nso_mod_display_title"[^>]*readonly/);
+ assert.match(html, /id="modAction"/);
+ console.log('PASS live mode without accounts or password prompts clearly with quick actions and autofill guard');
 })().catch(e => { console.error(e); process.exitCode = 1; });

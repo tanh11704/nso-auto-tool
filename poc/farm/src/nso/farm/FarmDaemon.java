@@ -620,6 +620,7 @@ public final class FarmDaemon implements AutoCloseable {
             json(x,409,Map.of("error",safe(e)));
         }
         catch(Exception e){
+            System.err.println("nso-farmd HTTP 500 "+x.getRequestMethod()+" "+x.getRequestURI().getPath()+": "+e.getClass().getSimpleName()+" ("+safe(e)+")");
             json(x,500,Map.of("error","INTERNAL_ERROR"));
         }
         finally{

@@ -185,6 +185,11 @@ details.unsupported-box[open] summary{margin-bottom:10px;color:var(--text-2)}
 .feature-tabs button.app-shortcut{border-style:dashed;color:#4f46e5;background:#fafaff}
 .feature-tabs button.app-shortcut.selected{background:#4f46e5;border-color:#4f46e5;color:#ffffff}
 .feature-tabs button.soon{color:var(--muted);background:transparent;border:1px dashed var(--line-2)}
+.feature-tabs button.role-off,.feature-tabs button:disabled{opacity:.45;cursor:not-allowed;background:var(--surface-2);color:var(--muted);border-style:dashed}
+fieldset.role-locked-group{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:14px;opacity:.58}
+fieldset.role-locked-group .group,fieldset.role-locked-group label{cursor:not-allowed}
+.panel-error-fix{padding:0 24px 10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.panel-error-fix[hidden]{display:none}
 
 /* Game + P5 */
 #game{text-align:center;padding-top:12px}
@@ -291,8 +296,12 @@ body.player .admin-only,body.player #notifyOpen,body.player #notify,body.player 
 /* Auth + Mods + Accounts + Users */
 .auth-user-form{display:grid;grid-template-columns:1fr 1fr auto;gap:10px;margin-top:18px}
 .mods-box{margin-top:14px;margin-bottom:4px}
-.mod-upload{display:grid;grid-template-columns:1fr 1fr auto;gap:10px;align-items:center}
+.mod-upload{display:grid;grid-template-columns:1fr 1fr auto;gap:10px;align-items:end}
+.mod-field{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--text-2);font-weight:500;min-width:0}
 .mod-error{color:var(--danger);white-space:pre-wrap;font-weight:500}.mod-error:empty{display:none}
+.mod-action{display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:13px;color:var(--warn);background:var(--warn-bg);border:1px solid var(--warn-border);border-radius:8px;padding:9px 12px}
+.mod-action[hidden]{display:none}
+.field-highlight{outline:2px solid var(--danger);outline-offset:3px;border-radius:8px;background:var(--danger-bg)}
 .mod-missing{white-space:pre-wrap;font-size:12px;background:var(--danger-bg);color:var(--danger);border:1px solid var(--danger-border);border-radius:8px;padding:10px;max-height:180px;overflow:auto;margin:0}
 .mod-table-wrap{overflow:auto}
 table.mod-table{width:100%;border-collapse:collapse;font-size:13px;min-width:740px}

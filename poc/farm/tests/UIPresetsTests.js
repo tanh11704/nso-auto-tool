@@ -131,6 +131,12 @@ console.log('PASS bright light theme CSS and viewer controls hiding');
     assert.equal(p.buff.targetSlots[0],'01','targetSlots preserved for buffer');
    }
   }
+  const sw=defaultProfile('06');
+  applyClassPreset(sw,'quat_buff',{level:38});
+  assert.equal(sw.buff.reviveSelf,true);
+  applyClassPreset(sw,'quat_farm',{level:38});
+  assert.equal(sw.role,'GRINDER');
+  assert.equal(sw.buff.reviveSelf,false,'switching from quat_buff to GRINDER preset clears reviveSelf');
   console.log('PASS all 7 F2P class presets configure optimal settings without blocked flags or data loss');
  `,context);
 

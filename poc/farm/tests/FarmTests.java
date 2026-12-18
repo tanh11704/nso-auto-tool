@@ -136,6 +136,20 @@ public final class FarmTests {
             try{noCreate.put("slot-01","x".toCharArray());throw new AssertionError("missing systemd key created");}catch(java.io.IOException e){check(e.getMessage().equals("SECRET_KEY_MISSING"),e.getMessage());}
             Files.write(root.resolve("short.key"),new byte[5]);Files.setPosixFilePermissions(root.resolve("short.key"),java.nio.file.attribute.PosixFilePermissions.fromString("r--------"));
             try{new Secrets.FileStore(root.resolve("s3"),root.resolve("short.key"),false).put("slot-01","x".toCharArray());throw new AssertionError("short key used");}catch(java.io.IOException e){check(e.getMessage().equals("SECRET_KEY_INVALID"),e.getMessage());}
+            // Systemd 255+ ImportCredential mounts keys root:root 0440 (GROUP_READ is the ACL mask); self-managed keys remain 0600-only.
+            byte[] validKey=new byte[32];for(int i=0;i<validKey.length;i++)validKey[i]=(byte)(i+1);
+            Path sysKey=root.resolve("systemd.key");Files.write(sysKey,validKey);
+            Files.setPosixFilePermissions(sysKey,java.nio.file.attribute.PosixFilePermissions.fromString("r--r-----"));
+            var sysStore=new Secrets.FileStore(root.resolve("s4"),sysKey,false);
+            sysStore.put("account-acc-12345678","pw-0440".toCharArray());
+            check(new String(sysStore.read("account-acc-12345678")).equals("pw-0440"),"0440 systemd credential accepted");
+            Files.setPosixFilePermissions(sysKey,java.nio.file.attribute.PosixFilePermissions.fromString("r--r--r--"));
+            try{sysStore.put("account-acc-12345678","x".toCharArray());throw new AssertionError("world-readable systemd key used");}catch(java.io.IOException e){check(e.getMessage().equals("SECRET_KEY_PERMISSIONS"),e.getMessage());}
+            Files.setPosixFilePermissions(sysKey,java.nio.file.attribute.PosixFilePermissions.fromString("rw-rw----"));
+            try{sysStore.put("account-acc-12345678","x".toCharArray());throw new AssertionError("group-writable systemd key used");}catch(java.io.IOException e){check(e.getMessage().equals("SECRET_KEY_PERMISSIONS"),e.getMessage());}
+            Files.setPosixFilePermissions(root.resolve("secret.key"),java.nio.file.attribute.PosixFilePermissions.fromString("rw-r-----"));
+            try{store.put("slot-03","x".toCharArray());throw new AssertionError("0640 self-managed key used");}catch(java.io.IOException e){check(e.getMessage().equals("SECRET_KEY_PERMISSIONS"),e.getMessage());}
+            Files.setPosixFilePermissions(root.resolve("secret.key"),java.nio.file.attribute.PosixFilePermissions.fromString("rw-------"));
         });
         test("frame pixels reflect subsequent repaints instead of cached first capture",()->{
             var image=new org.microemu.device.j2se.J2SEMutableImage(2,2);

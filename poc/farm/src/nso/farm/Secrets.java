@@ -108,6 +108,14 @@ public interface Secrets {
                 java.nio.file.attribute.PosixFilePermission.OTHERS_READ,java.nio.file.attribute.PosixFilePermission.OTHERS_WRITE,java.nio.file.attribute.PosixFilePermission.OTHERS_EXECUTE})
                 if(perms.contains(bad))throw new IOException(code);
         }
+        /** Systemd 255+ mounts credential files root:root 0440 with a POSIX ACL mask granting the unit user read-only access. */
+        private static void systemdCredentialPerms(java.nio.file.Path p,String code)throws IOException{
+            var perms=java.nio.file.Files.getPosixFilePermissions(p,java.nio.file.LinkOption.NOFOLLOW_LINKS);
+            for(var bad:new java.nio.file.attribute.PosixFilePermission[]{
+                java.nio.file.attribute.PosixFilePermission.GROUP_WRITE,java.nio.file.attribute.PosixFilePermission.GROUP_EXECUTE,
+                java.nio.file.attribute.PosixFilePermission.OTHERS_READ,java.nio.file.attribute.PosixFilePermission.OTHERS_WRITE,java.nio.file.attribute.PosixFilePermission.OTHERS_EXECUTE})
+                if(perms.contains(bad))throw new IOException(code);
+        }
         private javax.crypto.SecretKey key()throws IOException{
             if(!java.nio.file.Files.exists(keyFile,java.nio.file.LinkOption.NOFOLLOW_LINKS)){
                 if(!createKey)throw new IOException("SECRET_KEY_MISSING");
@@ -119,7 +127,8 @@ public interface Secrets {
                 finally{Arrays.fill(fresh,(byte)0);}
             }
             if(java.nio.file.Files.isSymbolicLink(keyFile)&&createKey)throw new IOException("SECRET_KEY_SYMLINK");
-            ownerOnly(keyFile,"SECRET_KEY_PERMISSIONS");
+            if(createKey)ownerOnly(keyFile,"SECRET_KEY_PERMISSIONS");
+            else systemdCredentialPerms(keyFile,"SECRET_KEY_PERMISSIONS");
             byte[] raw=java.nio.file.Files.readAllBytes(keyFile);
             try{
                 if(raw.length!=32)throw new IOException("SECRET_KEY_INVALID");

@@ -11,8 +11,9 @@
 <p id="banner" class="banner"></p><div id="proxySummary" class="proxy-summary"></div>
 <section id="modsSection" class="group mods-box">
  <div class="group-head"><h3>Mod &amp; Chơi trực tiếp trên web</h3><p class="hint">Chọn bản mod đã được quản trị kiểm tương thích, chọn tài khoản game và bấm <strong>Chơi</strong> để mở một ô riêng trên tab mới (vẫn bật auto song song được).</p></div>
- <form id="modUploadForm" class="mod-upload admin-only"><input id="modName" type="text" maxlength="60" placeholder="Tên mod (vd: NSO Speed v1)" required><input id="modFile" type="file" accept=".jar" required><button id="modUploadBtn" type="submit">Tải mod lên</button></form>
+ <form id="modUploadForm" class="mod-upload admin-only"><label class="mod-field"><span>Tên hiển thị mod</span><input id="modName" name="nso_mod_display_title" type="text" maxlength="60" autocomplete="off" data-lpignore="true" spellcheck="false" readonly placeholder="Tên bản mod (vd: NSO Speed v1)" required></label><label class="mod-field"><span>File mod (.jar)</span><input id="modFile" type="file" accept=".jar" required></label><button id="modUploadBtn" type="submit">Tải mod lên</button></form>
  <p id="modError" class="mod-error" role="alert"></p>
+ <div id="modAction" class="mod-action" hidden></div>
  <pre id="modMissing" class="mod-missing" hidden></pre>
  <div id="playLinkBanner" class="notice ok" hidden></div>
  <div id="modTableWrap" class="mod-table-wrap"><table class="mod-table"><thead><tr><th>Bản mod</th><th>SHA-256</th><th>Dung lượng</th><th>MIDlet</th><th>Người tải / lúc tải</th><th>Chơi trực tiếp</th></tr></thead><tbody id="modRows"></tbody></table></div>
@@ -42,6 +43,7 @@
 </div>
 </div>
 <p id="panelError" role="alert"></p>
+<div id="panelErrorFix" class="panel-error-fix" hidden></div>
 <footer class="panel-foot"><button id="save">Lưu</button><button id="start">Bắt đầu</button><button id="stop" class="secondary">Dừng</button><button id="cloneSlot" class="secondary" type="button">Nhân bản ô</button><button id="delete" class="danger">Xoá ô</button></footer>
 </aside>
 <dialog id="proxies"><div class="dialog-head"><div><h2>Proxy SOCKS5</h2><p class="muted">Cấu hình pool. Với <code>--mode live</code>, ô IP riêng kết nối game qua proxy của nó; proxy lỗi thì ô dừng, không chuyển sang IP máy.</p></div><button id="proxyClose" class="secondary icon" aria-label="Đóng">✕</button></div><div id="proxyRows" class="proxy-rows"></div><form id="proxyForm" class="fields"><label>ID<input name="id" value="proxy-01" required pattern="proxy-[a-zA-Z0-9_-]+"></label><label>Host<input name="host" required></label><label>Port<input name="port" type="number" value="1080" min="1" max="65535" required></label><label>Số ô tối đa<input name="maxSlots" type="number" value="4" min="1" max="64" required></label><label>Tên đăng nhập<input name="username" autocomplete="off"></label><label>Mật khẩu<input name="password" type="password" autocomplete="new-password"></label><div class="wide form-actions"><button>Lưu proxy</button></div></form><p id="proxyError" role="alert"></p></dialog>

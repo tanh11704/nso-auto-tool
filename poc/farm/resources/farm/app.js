@@ -10,19 +10,19 @@ function authHeader(){
  return 'Bearer '+token;
 }
 async function api(path,method='GET',body){const r=await fetch('/api/'+path,{method,headers:{Authorization:authHeader(),...(body===undefined?{}:{'Content-Type':'application/json'})},body:body===undefined?undefined:JSON.stringify(body)});if(!r.ok){if(r.status===401)rememberToken('');let e;try{e=await r.json();}catch{e={error:'HTTP '+r.status};}throw Error(e.error);}return r.json();}
-const errorMessages={VIEWER_READ_ONLY:'Bạn đang dùng link chỉ xem: không thể thay đổi cài đặt hay điều khiển ô.',UNAUTHORIZED:'Token đã hết hạn (daemon vừa khởi động lại). Mở link “Mở dashboard (tự đăng nhập)” mà daemon in ra, hoặc dán token mới.',INVALID_ACCESS_TOKEN:'Token không hợp lệ. Hãy dán đúng chuỗi 64 ký tự 0–9/a–f từ file token, không dán lệnh hoặc đường dẫn.',UNSUPPORTED_FAR_BUFF:'Bật chế độ tới buff rồi quay về trong Nhóm / Buff để dùng buff xa.',P5_WINDOW_EXPIRED:'Lượt thử P5 đã hết thời gian.',PINNED_SERVER_CHANGED:'Server đã chọn nằm ngoài lượt P5 đang mở.',PROXY_GCF_NOT_READY:'Chế độ P5 cũ chỉ chạy Chung IP; dùng --mode live để chạy qua proxy.',PROXY_DOWN:'Proxy không kết nối được hoặc đã ngắt; ô đã dừng, không chuyển sang IP máy.',PROXY_AUTH_FAILED:'Proxy từ chối tài khoản/mật khẩu; ô đã dừng.',PROXY_CREDENTIALS_REQUIRED:'Chưa lưu mật khẩu proxy trong Quản lý proxy.',PROXY_DNS_FAILED:'Không phân giải được địa chỉ proxy.',PROXY_NOT_FOUND:'Proxy của ô không còn trong danh sách.',SERVER_DNS_FAILED:'Không phân giải được địa chỉ server; kiểm tra mạng rồi thử lại.',SERVER_NOT_IN_CATALOG:'Server không có trong danh sách đã ghim.',CREDENTIALS_REQUIRED:'Chưa lưu mật khẩu cho ô này.',NETWORK_GATE_P5:'Daemon đang chạy offline; khởi động lại với --mode live để chạy thật.',UNSUPPORTED_SETTING:'Đang bật tính năng chưa hỗ trợ; mở Cài đặt và tắt các mục gắn nhãn “chưa hỗ trợ”.',UNSUPPORTED_FOOD_SETTING:'“Tự ăn thức ăn” chưa hỗ trợ; tắt trong Cài đặt.',UNSUPPORTED_COMBAT_SETTING:'Đang bật mục Tàn sát chưa hỗ trợ; mở Cài đặt → Tàn sát.',UNSUPPORTED_LOOT_FILTER:'Lọc item chưa hỗ trợ; xoá “ID item lọc” trong Nhặt / Lọc.',UNSUPPORTED_POINTS_SETTING:'Cấu hình cộng điểm chưa được client hỗ trợ.',UNSUPPORTED_MOB_FILTER:'Ô đánh quái phải bật đủ Quái thường, Tinh anh, Thủ lĩnh.',LEGACY_RECOVERY_CANNOT_BE_DISABLED:'Ô đánh quái phải bật Tự hồi HP và MP.',DAILY_GRINDER_ONLY:'Nhiệm vụ hằng ngày chỉ dành cho ô Đánh quái.',UNSUPPORTED_FOOD_LEVEL:'Cấp thức ăn phải là một trong 1, 10, 20, 30, 40, 50, 60, 70, 90 (như menu trong game).',SUPPORT_SKILL_GRINDER_ONLY:'“Dùng skill hỗ trợ” chỉ dành cho ô Đánh quái; Quạt buff dùng lịch buff riêng. Tắt mục này trong Cài đặt → Tính năng.',REMAP_GRINDER_ONLY:'“Remap” chỉ dành cho ô Đánh quái; Quạt buff không chạy auto đánh quái của game. Tắt mục này trong Cài đặt → Tính năng.',FOOD_LEVEL_NOT_BUYABLE:'Game chỉ tự mua thức ăn cấp 50 trở xuống; chọn cấp thấp hơn hoặc tắt Tự mua thức ăn.',DAILY_REQUIRES_RUNNING_SLOT:'Ô cần đang chạy và ở trong game để làm nhiệm vụ.',DAILY_TIME_REQUIRED:'Chọn giờ tự chạy nhiệm vụ hằng ngày.',INVALID_DAILY_TIME:'Giờ nhiệm vụ phải có dạng HH:MM (00:00–23:59).',TA_THU_GRINDER_ONLY:'Tà Thú chỉ dành cho ô Đánh quái.',TA_THU_REQUIRES_RUNNING_SLOT:'Ô cần đang chạy và ở trong game để làm Tà Thú.',TA_THU_TIME_REQUIRED:'Chọn giờ tự chạy Tà Thú.',INVALID_TA_THU_TIME:'Giờ Tà Thú phải có dạng HH:MM (00:00–23:59).',TA_THU_ALREADY_RUNNING:'Ô này đang làm Tà Thú.',TA_THU_NO_TURNS:'Hết lượt Truy bắt Tà Thú hôm nay.',QUEST_ALREADY_RUNNING:'Ô đang làm nhiệm vụ khác; chờ xong hoặc dừng nhiệm vụ đó trước.',UNSUPPORTED_TA_THU_ACTION:'Thao tác Tà Thú không được hỗ trợ.',DAILY_ALREADY_RUNNING:'Ô này đang làm nhiệm vụ hằng ngày.'};
+const errorMessages={VIEWER_READ_ONLY:'Bạn đang dùng link chỉ xem: không thể thay đổi cài đặt hay điều khiển ô.',UNAUTHORIZED:'Token đã hết hạn (daemon vừa khởi động lại). Mở link “Mở dashboard (tự đăng nhập)” mà daemon in ra, hoặc dán token mới.',INVALID_ACCESS_TOKEN:'Token không hợp lệ. Hãy dán đúng chuỗi 64 ký tự 0–9/a–f từ file token, không dán lệnh hoặc đường dẫn.',UNSUPPORTED_FAR_BUFF:'Bật chế độ tới buff rồi quay về trong Nhóm / Buff để dùng buff xa.',P5_WINDOW_EXPIRED:'Lượt thử P5 đã hết thời gian.',PINNED_SERVER_CHANGED:'Server đã chọn nằm ngoài lượt P5 đang mở.',PROXY_GCF_NOT_READY:'Chế độ P5 cũ chỉ chạy Chung IP; dùng --mode live để chạy qua proxy.',PROXY_DOWN:'Proxy không kết nối được hoặc đã ngắt; ô đã dừng, không chuyển sang IP máy.',PROXY_AUTH_FAILED:'Proxy từ chối tài khoản/mật khẩu; ô đã dừng.',PROXY_CREDENTIALS_REQUIRED:'Chưa lưu mật khẩu proxy trong Quản lý proxy.',PROXY_DNS_FAILED:'Không phân giải được địa chỉ proxy.',PROXY_NOT_FOUND:'Proxy của ô không còn trong danh sách.',SERVER_DNS_FAILED:'Không phân giải được địa chỉ server; kiểm tra mạng rồi thử lại.',SERVER_NOT_IN_CATALOG:'Server không có trong danh sách đã ghim.',CREDENTIALS_REQUIRED:'Chưa lưu mật khẩu cho ô này. Nhập vào mục “Tài khoản & mạng → Mật khẩu” (hoặc lưu mật khẩu trong nút “Tài khoản game”) rồi bấm Lưu.',NETWORK_GATE_P5:'Daemon đang chạy offline; khởi động lại với --mode live để chạy thật.',UNSUPPORTED_SETTING:'Đang bật tính năng chưa hỗ trợ; mở Cài đặt và tắt các mục gắn nhãn “chưa hỗ trợ”.',UNSUPPORTED_FOOD_SETTING:'“Tự ăn thức ăn” chưa hỗ trợ; tắt trong Cài đặt.',UNSUPPORTED_COMBAT_SETTING:'Đang bật mục Tàn sát chưa hỗ trợ; mở Cài đặt → Tàn sát.',UNSUPPORTED_LOOT_FILTER:'Lọc item chưa hỗ trợ; xoá “ID item lọc” trong Nhặt / Lọc.',UNSUPPORTED_POINTS_SETTING:'Cấu hình cộng điểm chưa được client hỗ trợ.',UNSUPPORTED_MOB_FILTER:'Ô đánh quái phải bật đủ Quái thường, Tinh anh, Thủ lĩnh.',LEGACY_RECOVERY_CANNOT_BE_DISABLED:'Ô đánh quái phải bật Tự hồi HP và MP.',DAILY_GRINDER_ONLY:'“Tự chạy mỗi ngày” (tab NV hằng ngày) chỉ dành cho vai trò Đánh quái.',UNSUPPORTED_FOOD_LEVEL:'Cấp thức ăn phải là một trong 1, 10, 20, 30, 40, 50, 60, 70, 90 (như menu trong game).',SUPPORT_SKILL_GRINDER_ONLY:'“Dùng skill hỗ trợ” (tab Tính năng → Tự động) chỉ dành cho ô Đánh quái; Quạt buff dùng lịch buff riêng.',REMAP_GRINDER_ONLY:'“Chết thì về làng rồi quay lại map/khu up (Remap)” (tab Tính năng → Tự động) chỉ dành cho ô Đánh quái.',FOOD_LEVEL_NOT_BUYABLE:'Game chỉ tự mua thức ăn cấp 50 trở xuống; chọn cấp thấp hơn hoặc tắt Tự mua thức ăn.',DAILY_REQUIRES_RUNNING_SLOT:'Ô cần đang chạy và ở trong game để làm nhiệm vụ.',DAILY_TIME_REQUIRED:'Chọn “Giờ chạy” trong tab NV hằng ngày.',INVALID_DAILY_TIME:'“Giờ chạy” trong tab NV hằng ngày phải có dạng HH:MM (00:00–23:59).',TA_THU_GRINDER_ONLY:'“Tự chạy mỗi ngày” (tab Tà Thú) chỉ dành cho vai trò Đánh quái.',TA_THU_REQUIRES_RUNNING_SLOT:'Ô cần đang chạy và ở trong game để làm Tà Thú.',TA_THU_TIME_REQUIRED:'Chọn “Giờ chạy” trong tab Tà Thú.',INVALID_TA_THU_TIME:'“Giờ chạy” trong tab Tà Thú phải có dạng HH:MM (00:00–23:59).',TA_THU_ALREADY_RUNNING:'Ô này đang làm Tà Thú.',TA_THU_NO_TURNS:'Hết lượt Truy bắt Tà Thú hôm nay.',QUEST_ALREADY_RUNNING:'Ô đang làm nhiệm vụ khác; chờ xong hoặc dừng nhiệm vụ đó trước.',UNSUPPORTED_TA_THU_ACTION:'Thao tác Tà Thú không được hỗ trợ.',DAILY_ALREADY_RUNNING:'Ô này đang làm nhiệm vụ hằng ngày.'};
 Object.assign(errorMessages,{
  PROGRESSION_BAND_INVALID:'Bảng lên cấp cần tối đa 30 dòng: cấp 1–150, từ cấp ≤ tới cấp, map 0–255, khu -1 hoặc 0–29, map lùi 0–255 nếu có.',
- PROGRESSION_BAND_OVERLAP:'Các khung cấp trong bảng không được chồng lấn.',PROGRESSION_GRINDER_ONLY:'Lên cấp và cộng điểm chỉ dành cho ô Đánh quái.',
+ PROGRESSION_BAND_OVERLAP:'Các khung cấp trong bảng không được chồng lấn.',PROGRESSION_GRINDER_ONLY:'Bảng Lên cấp, Cộng điểm, Kỹ năng và Mua bình/Mặc đồ (tab Lên cấp) chỉ dành cho ô Đánh quái.',
  PROGRESSION_REQUIRED:'Bật Lên cấp và cấu hình bảng trước khi chọn Lùi map.',PROGRESSION_TRAVEL_FAILED:'Không tới được map/khu lên cấp sau 10 phút; ô quay về map cũ và khoá khung cấp này 2 giờ.',PROGRESSION_FAILED:'Không tới được map lên cấp; đã quay về map cũ (khoá khung cấp 2 giờ) hoặc đánh tại chỗ.',
- POTENTIAL_PLAN_REQUIRED:'Nhập tỉ lệ cộng ít nhất một chỉ số (0–100 mỗi chỉ số).',INVALID_SKILL_BAR:'Nhập tối đa 5 ID skill tấn công đã học, không trùng.',SKILL_BAR_REQUIRED:'Chọn AUTO hoặc danh sách skill để tự cộng kỹ năng cho skill đầu tiên.',
+ POTENTIAL_PLAN_REQUIRED:'Nhập tỉ lệ cộng ít nhất một chỉ số (0–100) trong tab Lên cấp → Cộng điểm.',INVALID_SKILL_BAR:'Nhập tối đa 5 ID skill tấn công đã học, không trùng.',SKILL_BAR_REQUIRED:'Chọn AUTO hoặc nhập danh sách ID skill trong tab Lên cấp → Skill tấn công.',
  POINTS_ACK_TIMEOUT:'Server chưa xác nhận cộng điểm sau 30 giây; tạm dừng tự cộng điểm, vẫn đánh quái.',POTENTIAL_ACK_TIMEOUT:'Server chưa xác nhận cộng tiềm năng; tạm dừng tự cộng tiềm năng tới lần kết nối sau, vẫn đánh quái.',SKILL_ACK_TIMEOUT:'Server chưa xác nhận nâng skill; tạm dừng tự nâng skill tới lần kết nối sau, vẫn đánh quái.',
  UNSUPPORTED_POTION_SETTING:'Tự mua bình HP/MP chưa hỗ trợ: chưa xác minh được bảng giá và điều kiện cửa hàng.',
  UNSUPPORTED_AUTO_EQUIP:'Tự mặc đồ chưa hỗ trợ: chưa xác minh đầy đủ điều kiện phái và trang bị.',
  UNSUPPORTED_SKILL_LEARN:'Tự dùng sách học skill chưa hỗ trợ: chưa xác minh điều kiện sách/phái/cấp.',
- NEW_CHARACTER_REQUIRES_PROGRESSION:'Nhiệm vụ đầu game cần ô Đánh quái đã bật Lên cấp.',MAP_STATS_INVALID:'File số liệu map không hợp lệ.',
+ NEW_CHARACTER_REQUIRES_PROGRESSION:'“Nhân vật mới → Tự chạy nhiệm vụ đầu game” (tab Lên cấp) cần ô Đánh quái đã bật Lên cấp.',MAP_STATS_INVALID:'File số liệu map không hợp lệ.',
  PROGRESSION_TRAVELLING:'Đang chuyển tới map/khu của khung cấp.'});
-Object.assign(errorMessages,{ITEM_ACTION_PENDING:'Đang chờ server xác nhận dùng hoặc mua vật phẩm; chờ xong rồi thao tác tiếp.',POTION_LOW:'Sắp hết bình HP/MP; kiểm tra hành trang và lần về làng mua bổ sung.',BUYING_SUPPLIES:'Đang mua bổ sung ở làng / trường',PURCHASE_CONFIG_REQUIRED:'Chọn bình/thức ăn và đặt trần giá bằng yên trước khi bật mua.',INVALID_PURCHASE_TARGET:'Số lượng mua tới phải lớn hơn ngưỡng mua.',INVALID_BOOK_RULE:'Danh sách sách cần ID riêng biệt, cấp 1–150, phái 0–6 và giới tính 0–2.',OBSERVED_DATA_INVALID:'File dữ liệu ghi nhận không hợp lệ; kiểm tra trước khi bật tự động.',OBSERVATION_HOOK_REQUIRED:'Worker chưa có hook Ghi nhận được xác minh; cần dùng build mới.',OBSERVATION_READ_FAILED:'Đã dừng Ghi nhận do chưa đọc được model client.',OBSERVATION_AMBIGUOUS:'Các thao tác chồng nhau hoặc kết quả không rõ; không học dữ liệu này.',OBSERVATION_UNCONFIRMED:'Chưa thấy kết quả; không học quy tắc từ thao tác này.',SCHOOL_SELECTION_NOT_WAITING:'Ô không ở trạng thái chờ chọn phái.',INVALID_SCHOOL:'Chọn ID phái từ 1 tới 6.',WAITING_SCHOOL_SELECTION:'Cần chọn phái để tiếp tục nhiệm vụ đầu game.',MAP_CONTEXT_REQUIRED:'Chọn một nhóm cấu hình đã đo để so sánh map.',INVALID_MAP_PROPOSAL:'Ngưỡng gợi ý map không hợp lệ.',USERNAME_REQUIRED:'Nhập Tên tài khoản đăng nhập game trước khi lưu.',LEADER_REQUIRED:'Nhập Tên trưởng nhóm hoặc chọn Ô trưởng nhóm trong tab Nhóm / Buff.',BUFF_TARGET_NAME_REQUIRED:'Tick ít nhất một Ô mục tiêu hoặc nhập Tên mục tiêu trong tab Nhóm / Buff.',PARTY_MEMBER_LIMIT:'Danh sách thành viên mời tối đa 5 người.',INVALID_PARTY_MEMBER:'Tên thành viên mời không được để trống.',PROXY_CAPACITY:'Proxy đã đầy số ô tối đa.',FORGE_VILLAGE_REQUIRED:'Nhân vật cần đứng ở làng hoặc trường để tự đập đồ.',FORGE_DONE:'Không còn trang bị nào dưới cấp mục tiêu cần đập.',FORGE_LOCK_CONFIRM_REQUIRED:'Gặp đồ chưa khoá; bật “Cho phép khoá đồ chưa khoá” để tự đập món này.',FORGE_EXCESS_STONES:'Lượng đá vượt ngưỡng 250%; bật “Cho phép đập khi dư đá” hoặc chọn cấp đá thấp hơn.',FORGE_CHANCE_BELOW_MIN:'Tỉ lệ tối đa theo bảng server thấp hơn mức tối thiểu đã đặt (thử bật Cẩn thận).',FORGE_STONES_INSUFFICIENT:'Không đủ đá trong giới hạn cấp đá đã chọn để đạt tỉ lệ tối thiểu.',FORGE_FUNDS_REQUIRED:'Không đủ yên/xu hoặc lượng sau khoản dự trữ để đập tiếp.',FORGE_INSURANCE_REQUIRED:'Thiếu bảo hiểm trong hành trang từ mốc cấp đã cấu hình.',FORGE_TABLE_UNAVAILABLE:'Client chưa có bảng phí/tỉ lệ đập đồ cho món này.',FORGE_NO_ACK:'Server không phản hồi kết quả đập đồ sau 30 giây.',FORGE_MAX_ATTEMPTS:'Đã đạt số lần thử tối đa trong lượt.',FORGE_FAIL_STREAK:'Dừng do trượt liên tiếp quá ngưỡng an toàn.',FORGE_UNEXPECTED_DIALOG:'Xuất hiện hộp thoại lạ từ server; đã dừng để an toàn.',FORGE_ITEM_KINDS_REQUIRED:'Chọn ít nhất một loại trang bị khi bật Auto đập đồ.',FORGE_ITEM_KINDS_INVALID:'Danh sách loại trang bị đập đồ không hợp lệ.',FORGE_GRINDER_ONLY:'Tự đập đồ khi về làng chỉ dành cho ô Đánh quái.',FORGE_ACTIVE:'Auto đập đồ đang chạy; dừng trước khi chuyển điều khiển.',FORGE_ALREADY_RUNNING:'Auto đập đồ đang chạy.',FORGE_REQUIRES_RUNNING_SLOT:'Ô cần đang chạy và ở trong game để chạy Auto đập đồ.',FORGE_CLIENT_BUSY:'Client đang có hộp thoại mở; đóng trước khi chạy Auto đập đồ.',UNSUPPORTED_FORGE_ACTION:'Thao tác đập đồ không được hỗ trợ.'});
+Object.assign(errorMessages,{ITEM_ACTION_PENDING:'Đang chờ server xác nhận dùng hoặc mua vật phẩm; chờ xong rồi thao tác tiếp.',POTION_LOW:'Sắp hết bình HP/MP; kiểm tra hành trang và lần về làng mua bổ sung.',BUYING_SUPPLIES:'Đang mua bổ sung ở làng / trường',PURCHASE_CONFIG_REQUIRED:'Chọn bình/thức ăn và đặt trần giá bằng yên trước khi bật mua.',INVALID_PURCHASE_TARGET:'Số lượng mua tới phải lớn hơn ngưỡng mua.',INVALID_BOOK_RULE:'Danh sách sách cần ID riêng biệt, cấp 1–150, phái 0–6 và giới tính 0–2.',OBSERVED_DATA_INVALID:'File dữ liệu ghi nhận không hợp lệ; kiểm tra trước khi bật tự động.',OBSERVATION_HOOK_REQUIRED:'Worker chưa có hook Ghi nhận được xác minh; cần dùng build mới.',OBSERVATION_READ_FAILED:'Đã dừng Ghi nhận do chưa đọc được model client.',OBSERVATION_AMBIGUOUS:'Các thao tác chồng nhau hoặc kết quả không rõ; không học dữ liệu này.',OBSERVATION_UNCONFIRMED:'Chưa thấy kết quả; không học quy tắc từ thao tác này.',SCHOOL_SELECTION_NOT_WAITING:'Ô không ở trạng thái chờ chọn phái.',INVALID_SCHOOL:'Chọn ID phái từ 1 tới 6.',WAITING_SCHOOL_SELECTION:'Cần chọn phái để tiếp tục nhiệm vụ đầu game.',MAP_CONTEXT_REQUIRED:'Chọn một nhóm cấu hình đã đo để so sánh map.',INVALID_MAP_PROPOSAL:'Ngưỡng gợi ý map không hợp lệ.',USERNAME_REQUIRED:'Thiếu tên đăng nhập game. Nhập vào mục “Tài khoản & mạng → Tài khoản” (hoặc chọn sẵn ở “Tài khoản game có sẵn”) rồi bấm Lưu.',LEADER_REQUIRED:'Nhập “Tên trưởng nhóm” hoặc chọn “Ô trưởng nhóm” trong tab Nhóm / Buff → Auto nhóm.',BUFF_TARGET_NAME_REQUIRED:'Tick ít nhất một “Ô mục tiêu” hoặc nhập “Tên mục tiêu” trong tab Nhóm / Buff → Auto buff.',PARTY_MEMBER_LIMIT:'Danh sách thành viên mời tối đa 5 người.',INVALID_PARTY_MEMBER:'Tên thành viên mời không được để trống.',PROXY_CAPACITY:'Proxy đã đầy số ô tối đa.',FORGE_VILLAGE_REQUIRED:'Nhân vật cần đứng ở làng hoặc trường để tự đập đồ.',FORGE_DONE:'Không còn trang bị nào dưới cấp mục tiêu cần đập.',FORGE_LOCK_CONFIRM_REQUIRED:'Gặp đồ chưa khoá; bật “Cho phép khoá đồ chưa khoá” để tự đập món này.',FORGE_EXCESS_STONES:'Lượng đá vượt ngưỡng 250%; bật “Cho phép đập khi dư đá” hoặc chọn cấp đá thấp hơn.',FORGE_CHANCE_BELOW_MIN:'Tỉ lệ tối đa theo bảng server thấp hơn mức tối thiểu đã đặt (thử bật Cẩn thận).',FORGE_STONES_INSUFFICIENT:'Không đủ đá trong giới hạn cấp đá đã chọn để đạt tỉ lệ tối thiểu.',FORGE_FUNDS_REQUIRED:'Không đủ yên/xu hoặc lượng sau khoản dự trữ để đập tiếp.',FORGE_INSURANCE_REQUIRED:'Thiếu bảo hiểm trong hành trang từ mốc cấp đã cấu hình.',FORGE_TABLE_UNAVAILABLE:'Client chưa có bảng phí/tỉ lệ đập đồ cho món này.',FORGE_NO_ACK:'Server không phản hồi kết quả đập đồ sau 30 giây.',FORGE_MAX_ATTEMPTS:'Đã đạt số lần thử tối đa trong lượt.',FORGE_FAIL_STREAK:'Dừng do trượt liên tiếp quá ngưỡng an toàn.',FORGE_UNEXPECTED_DIALOG:'Xuất hiện hộp thoại lạ từ server; đã dừng để an toàn.',FORGE_ITEM_KINDS_REQUIRED:'Tick ít nhất một loại trang bị trong tab Đập đồ → Loại trang bị tự đập.',FORGE_ITEM_KINDS_INVALID:'Danh sách loại trang bị đập đồ không hợp lệ.',FORGE_GRINDER_ONLY:'“Tự chạy mỗi lần về làng / trường” (tab Đập đồ) chỉ dành cho ô Đánh quái.',FORGE_ACTIVE:'Auto đập đồ đang chạy; dừng trước khi chuyển điều khiển.',FORGE_ALREADY_RUNNING:'Auto đập đồ đang chạy.',FORGE_REQUIRES_RUNNING_SLOT:'Ô cần đang chạy và ở trong game để chạy Auto đập đồ.',FORGE_CLIENT_BUSY:'Client đang có hộp thoại mở; đóng trước khi chạy Auto đập đồ.',UNSUPPORTED_FORGE_ACTION:'Thao tác đập đồ không được hỗ trợ.'});
 const actionReasons={ITEM_LEVEL_REQUIRED:'Chưa đủ cấp hoặc giới tính không phù hợp để dùng món đã chọn',SHOP_NOT_OBSERVED:'Chưa ghi nhận cửa hàng bán item này tại map hiện tại',PURCHASE_PRICE_LIMIT:'Giá vượt trần đã đặt',PURCHASE_RESERVE:'Không đủ yên sau khoản dự trữ',NPC_NOT_VISIBLE:'NPC đã ghi nhận không hiện diện',SHOP_NOT_READY:'Chưa nhận đủ dữ liệu cửa hàng sau 30 giây',SHOP_CHANGED:'Hàng hoặc giá mới khác lần ghi nhận; đã khoá mua item',BUY_NO_ACK:'Chưa thấy đủ bình và yên trừ đúng; đã khoá mua item',BOOK_NO_ACK:'Chưa thấy skill mới sau khi dùng sách; đã khoá cuốn này',EQUIP_NO_ACK:'Trang bị chưa đổi sau khi dùng; đã khoá món này',WEAPON_NOT_OBSERVED:'Vũ khí này chưa được phái hiện tại mặc thành công trong Ghi nhận',EQUIP_CLIENT_REFUSED:'Client từ chối mặc đồ; đã khoá món này',BOOK_CLIENT_REFUSED:'Client từ chối dùng sách; đã khoá cuốn này',WAITING_SHOP:'Chờ dữ liệu mới của cửa hàng',WAITING_PURCHASE_ACK:'Chờ server xác nhận mua',WAITING_EQUIPMENT_DATA:'Chờ dữ liệu trang bị đầy đủ',WAITING_ITEM_DETAILS:'Chờ thông tin vật phẩm',WAITING_BOOK:'Chờ skill mới',WAITING_EQUIP:'Chờ trang bị đổi',IDLE:'Sẵn sàng'};
 /* Verified NSO school IDs (legacy r.java): 1=Kiếm, 2=Tiêu, 3=Kunai, 4=Cung, 5=Đao, 6=Quạt. */
 const NSO_SCHOOLS={0:'Chưa vào trường / theo client',1:'Kiếm (Hirosaki)',2:'Tiêu (Hirosaki)',3:'Kunai (Ookaza)',4:'Cung (Ookaza)',5:'Đao (Haruna)',6:'Quạt (Haruna)'};
@@ -147,7 +147,7 @@ function applyClassPreset(profile,presetId,opts={}){
   profile.points={autoPotential:true,autoSkill:true,potentialPlan:{...preset.potential}};
   profile.daily={...profile.daily,schedule:true,time:profile.daily?.time||'06:15',returnMap:profile.daily?.returnMap??-1};
   profile.taThu={...profile.taThu,schedule:true,time:profile.taThu?.time||'07:00',returnMap:profile.taThu?.returnMap??-1};
-  profile.buff={...profile.buff,followTarget:false,returnAfterBuff:false,targetSlot:'',targetSlots:[]};
+  profile.buff={...profile.buff,reviveSelf:false,followTarget:false,returnAfterBuff:false,targetSlot:'',targetSlots:[]};
  }
  return profile;
 }
@@ -166,12 +166,131 @@ function blockedSettings(){
  if(current.role!=='BUFFER')for(const p of grinderRequired)if(valueAt(p)!==true)out.push('bật “'+(FIELD_LABELS[p]||p)+'”');
  return out;
 }
+const ROLE_ERROR_CODES=new Set(['SELF_REVIVE_BUFFER_ONLY','SUPPORT_SKILL_GRINDER_ONLY','REMAP_GRINDER_ONLY','DAILY_GRINDER_ONLY','TA_THU_GRINDER_ONLY','PROGRESSION_GRINDER_ONLY','FORGE_GRINDER_ONLY','NEW_CHARACTER_REQUIRES_PROGRESSION']);
+/** Turn off every option that does not serve the profile's active role. */
+function sanitizeForRole(profile){
+ if(!profile)return profile;
+ profile.support??={};profile.combat??={};profile.points??={};profile.progression??={};profile.newCharacter??={};profile.daily??={};profile.taThu??={};profile.forge??={};profile.buff??={};
+ if(profile.role==='BUFFER'){
+  profile.support.useSupportSkill=false;
+  profile.support.remap=false;
+  profile.support.autoBuyPotion=false;
+  if(profile.support.foodPurchase)profile.support.foodPurchase.enabled=false;
+  if(profile.support.onPotionLow==='STOP_GRIND')profile.support.onPotionLow='NOTIFY';
+  if(profile.support.onDeathLimit==='LOWER_MAP')profile.support.onDeathLimit='NOTIFY';
+  profile.combat.normal=false;profile.combat.elite=false;profile.combat.leader=false;profile.combat.huntTatl=false;
+  profile.combat.attackRange=0;profile.combat.autoLearn=false;profile.combat.skillBar=[];
+  profile.points.autoPotential=false;profile.points.autoSkill=false;
+  profile.progression.enabled=false;profile.newCharacter.enabled=false;
+  if(profile.equip)profile.equip.autoEquip=false;
+  profile.daily.schedule=false;profile.taThu.schedule=false;profile.forge.runAtVillage=false;
+ }else{
+  profile.buff.reviveSelf=false;profile.buff.buff=false;profile.buff.revive=false;
+  profile.buff.farBuff=false;profile.buff.farRevive=false;profile.buff.returnAfterBuff=false;
+  profile.buff.followTarget=false;profile.buff.targetSlot='';profile.buff.targetSlots=[];
+ }
+ return profile;
+}
+/** Return human-readable Tab -> Field descriptions for settings incompatible with profile.role. */
+function roleConflicts(profile){
+ if(!profile)return [];
+ const out=[];
+ if(profile.role==='BUFFER'){
+  if(profile.support?.useSupportSkill)out.push('Tính năng → Tự động → Dùng skill hỗ trợ');
+  if(profile.support?.remap)out.push('Tính năng → Tự động → Chết thì về làng rồi quay lại map/khu up (Remap)');
+  if(profile.progression?.enabled)out.push('Lên cấp → Tự chuyển map khi lên cấp');
+  if(profile.newCharacter?.enabled)out.push('Lên cấp → Nhân vật mới → Tự chạy nhiệm vụ đầu game');
+  if(profile.points?.autoPotential)out.push('Lên cấp → Cộng điểm → Tự cộng tiềm năng');
+  if(profile.points?.autoSkill)out.push('Lên cấp → Cộng điểm → Tự nâng cấp skill đầu tiên');
+  if(profile.combat?.skillBar==='AUTO'||(Array.isArray(profile.combat?.skillBar)&&profile.combat.skillBar.length))out.push('Lên cấp → Skill tấn công');
+  if(profile.support?.autoBuyPotion)out.push('Lên cấp → Bình HP / MP → Tự mua bình HP/MP');
+  if(profile.support?.foodPurchase?.enabled)out.push('Lên cấp → Mua thức ăn từ dữ liệu đã ghi nhận');
+  if(profile.support?.onPotionLow==='STOP_GRIND')out.push('Lên cấp → Bình HP / MP → Khi ít bình');
+  if(profile.equip?.autoEquip)out.push('Lên cấp → Thay trang bị → Tự mặc trang bị tốt hơn');
+  if(profile.combat?.autoLearn)out.push('Lên cấp → Sách học skill → Tự học skill từ sách');
+  if(profile.daily?.schedule)out.push('NV hằng ngày → Tự chạy mỗi ngày');
+  if(profile.taThu?.schedule)out.push('Tà Thú → Tự chạy mỗi ngày');
+  if(profile.forge?.runAtVillage)out.push('Đập đồ → Tự chạy mỗi lần về làng / trường');
+  if(profile.combat?.normal||profile.combat?.elite||profile.combat?.leader||profile.combat?.huntTatl)out.push('Tàn sát → Đánh quái');
+ }else{
+  if(profile.buff?.reviveSelf)out.push('Nhóm / Buff → Quạt tự hồi sinh → Quạt chết thì tự về làng rồi quay lại điểm chờ');
+  if(profile.buff?.buff||profile.buff?.revive||profile.buff?.farBuff||profile.buff?.farRevive||profile.buff?.returnAfterBuff||profile.buff?.followTarget||profile.buff?.targetSlot||profile.buff?.targetSlots?.length)out.push('Nhóm / Buff → Auto buff');
+ }
+ return out;
+}
+const ERROR_LOCATIONS={
+ USERNAME_REQUIRED:{label:'Tài khoản & mạng → Tài khoản',selector:'[data-path="account.username"]'},
+ CREDENTIALS_REQUIRED:{label:'Tài khoản & mạng → Mật khẩu',selector:'#password'},
+ LEADER_REQUIRED:{label:'Tab Nhóm / Buff → Auto nhóm',tab:'Nhóm / Buff',selector:'[data-path="party.leaderName"]'},
+ BUFF_TARGET_NAME_REQUIRED:{label:'Tab Nhóm / Buff → Auto buff',tab:'Nhóm / Buff',selector:'[data-path="buff.targetName"]'},
+ UNSUPPORTED_FAR_BUFF:{label:'Tab Nhóm / Buff → Buff xa',tab:'Nhóm / Buff',selector:'[data-path="buff.returnAfterBuff"]'},
+ FOOD_LEVEL_NOT_BUYABLE:{label:'Tab Tính năng → Cấp thức ăn',tab:'Tính năng',selector:'[data-path="support.autoFood.foodLevel"]'},
+ UNSUPPORTED_FOOD_LEVEL:{label:'Tab Tính năng → Cấp thức ăn',tab:'Tính năng',selector:'[data-path="support.autoFood.foodLevel"]'},
+ DAILY_TIME_REQUIRED:{label:'Tab NV hằng ngày → Giờ chạy',tab:'NV hằng ngày',selector:'[data-path="daily.time"]'},
+ INVALID_DAILY_TIME:{label:'Tab NV hằng ngày → Giờ chạy',tab:'NV hằng ngày',selector:'[data-path="daily.time"]'},
+ TA_THU_TIME_REQUIRED:{label:'Tab Tà Thú → Giờ chạy',tab:'Tà Thú',selector:'[data-path="taThu.time"]'},
+ INVALID_TA_THU_TIME:{label:'Tab Tà Thú → Giờ chạy',tab:'Tà Thú',selector:'[data-path="taThu.time"]'},
+ PROGRESSION_REQUIRED:{label:'Tab Lên cấp → Bảng lên cấp',tab:'Lên cấp',selector:'[data-path="progression.enabled"]'},
+ PROGRESSION_BAND_INVALID:{label:'Tab Lên cấp → Bảng lên cấp',tab:'Lên cấp',selector:'[data-path="progression.enabled"]'},
+ PROGRESSION_BAND_OVERLAP:{label:'Tab Lên cấp → Bảng lên cấp',tab:'Lên cấp',selector:'[data-path="progression.enabled"]'},
+ POTENTIAL_PLAN_REQUIRED:{label:'Tab Lên cấp → Cộng điểm',tab:'Lên cấp',selector:'[data-path="points.potentialPlan.str"]'},
+ SKILL_BAR_REQUIRED:{label:'Tab Lên cấp → Skill tấn công',tab:'Lên cấp',selector:'[data-skill-mode]'},
+ INVALID_SKILL_BAR:{label:'Tab Lên cấp → Skill tấn công',tab:'Lên cấp',selector:'[data-skill-mode]'},
+ PURCHASE_CONFIG_REQUIRED:{label:'Tab Lên cấp → Bình HP / MP',tab:'Lên cấp',selector:'[data-path="support.potion.hpItem"]'},
+ INVALID_PURCHASE_TARGET:{label:'Tab Lên cấp → Bình HP / MP',tab:'Lên cấp',selector:'[data-path="support.potion.buyTo"]'},
+ FORGE_ITEM_KINDS_REQUIRED:{label:'Tab Đập đồ → Loại trang bị',tab:'Đập đồ',selector:'[data-forge-kind]'},
+ INVALID_SCREEN_SIZE:{label:'Tab Màn hình',tab:'Màn hình',selector:'[data-path="display.screen"]'},
+ HUD_PATCH_FAILED:{label:'Tab Màn hình',tab:'Màn hình',selector:'[data-path="display.hideHud"]'}
+};
+function firstBlockedTab(){
+ for(const p of unsupported){const v=valueAt(p);if(Array.isArray(v)?v.length:v===true){if(p==='loot.filter')return 'Nhặt / Lọc';if(p.startsWith('combat.'))return 'Tàn sát';if(p.startsWith('points.'))return 'Lên cấp';return 'Tính năng';}}
+ if(current?.role!=='BUFFER')for(const p of grinderRequired)if(valueAt(p)!==true)return p.startsWith('combat.')?'Tàn sát':'Tính năng';
+ return 'Tính năng';
+}
+/** Open Settings and jump/highlight the exact input or tab for a validation error. */
+function jumpToField(loc){
+ if(!current||!loc)return;
+ if($('settings')?.hidden&&typeof clearInterval==='function')showGame(false);
+ if(loc.tab&&!isTabDisabledForRole(loc.tab)){tab=loc.tab;featureTabs();featureFields();}
+ const elTarget=loc.selector?document.querySelector?.(loc.selector):null;
+ const box=elTarget?.closest?.('label')||elTarget;
+ elTarget?.scrollIntoView?.({block:'center',behavior:'smooth'});
+ elTarget?.focus?.();
+ if(box?.classList){box.classList.add('field-highlight');globalThis.setTimeout?.(()=>box.classList?.remove?.('field-highlight'),2600);}
+}
 function report(e,target='error'){
  const settings=/^UNSUPPORTED_(SETTING|FOOD_SETTING|COMBAT_SETTING|LOOT_FILTER|POINTS_SETTING|MOB_FILTER)$|^LEGACY_RECOVERY_CANNOT_BE_DISABLED$/.test(e.message)?blockedSettings():[];
+ const conflicts=target==='panelError'&&ROLE_ERROR_CODES.has(e.message)?roleConflicts(current):[];
+ const fix=$('panelErrorFix');
+ if(fix&&target==='panelError'){
+  if(fix.replaceChildren)fix.replaceChildren();
+  if(conflicts.length){
+   const b=el('button','Tắt hết mục sai vai trò','secondary');
+   b.type='button';b.dataset.fixRole='1';
+   b.onclick=()=>{sanitizeForRole(current);clearError();featureTabs();featureFields();};
+   fix.append(b);fix.hidden=false;
+  }else if(current&&ERROR_LOCATIONS[e.message]){
+   const loc=ERROR_LOCATIONS[e.message];
+   const b=el('button','Đi tới mục cần sửa ('+loc.label+')','secondary');
+   b.type='button';b.dataset.jumpError=e.message;
+   b.onclick=()=>jumpToField(loc);
+   fix.append(b);fix.hidden=false;
+  }else if(current&&settings.length){
+   const targetTab=firstBlockedTab();
+   const b=el('button','Đi tới mục cần sửa (Tab '+targetTab+')','secondary');
+   b.type='button';b.dataset.jumpError=e.message;
+   b.onclick=()=>jumpToField({tab:targetTab});
+   fix.append(b);fix.hidden=false;
+  }else fix.hidden=true;
+ }
+ if(conflicts.length){
+  $(target).textContent='Xung đột với vai trò '+(current.role==='BUFFER'?'Quạt buff':'Đánh quái')+': hãy tắt '+conflicts.join('; ')+'.';
+  return;
+ }
  $(target).textContent=settings.length?'Chưa chạy thật được, hãy '+settings.join(', ')+' rồi Lưu.':errorMessages[e.message]||e.message;
 }
-function clearError(){ $('error').textContent='';$('panelError').textContent=''; }
-Object.assign(errorMessages,{MOD_INCOMPATIBLE:'File mod không khớp đầy đủ hook/member với hệ thống auto.',MOD_TOO_LARGE:'File mod vượt quá giới hạn 16 MiB.',MOD_EXISTS:'File mod này đã được tải lên trước đó.',MOD_IS_BUILTIN:'Đây là bản game.jar gốc đã tích hợp sẵn; hãy bấm Chơi trực tiếp ở dòng game.jar (gốc).',MOD_IN_USE:'Đang có ô cấu hình dùng mod này; đổi mod hoặc xoá ô trước khi xoá mod.',MOD_NOT_FOUND:'Không tìm thấy bản mod đã chọn.',MOD_HASH_MISMATCH:'File mod trên ổ đĩa không khớp SHA-256.',MOD_REQUIRES_LIVE_MODE:'Chạy mod tuỳ chỉnh yêu cầu daemon ở chế độ --mode live (hoặc fake để mô phỏng).',INVALID_MOD_NAME:'Tên mod không hợp lệ (1–60 ký tự, không chứa ký tự điều khiển).',INVALID_MOD_JAR:'File tải lên không phải JAR/MIDlet hợp lệ.',ACCOUNT_IN_USE:'Đang có ô dùng tài khoản này; gỡ khỏi ô trước khi xoá.',ACCOUNT_NOT_FOUND:'Không tìm thấy tài khoản game đã chọn.',STOP_BEFORE_CHANGING_ACCOUNT:'Dừng các ô đang dùng tài khoản này trước khi chỉnh sửa.',STOP_BEFORE_CHANGING_GAME:'Dừng ô trước khi đổi bản mod.',INVALID_CREDENTIALS:'Sai tên đăng nhập hoặc mật khẩu.',LOGIN_RATE_LIMIT:'Đăng nhập sai quá nhiều lần; vui lòng chờ 1 phút.',INPUT_RATE_LIMIT:'Gửi thao tác quá nhanh (tối đa 40 lệnh/giây).',LAST_ADMIN:'Không thể xoá hoặc hạ quyền quản trị cuối cùng.',USER_EXISTS:'Tên người dùng đã tồn tại.',NO_FREE_SLOT:'Đã hết ô trống (tối đa 16 ô); hãy dừng và xoá bớt ô cũ.',SLOT_NOT_RUNNING:'Ô chưa chạy; bấm Bắt đầu trước khi điều khiển.',STREAM_LIMIT:'Đã đạt giới hạn 6 luồng xem trực tiếp cùng lúc.',FORBIDDEN:'Bạn không có quyền thực hiện thao tác này.',INVALID_USERNAME:'Tên đăng nhập web gồm 3–32 ký tự chữ thường, số, _, ., -.',INVALID_PASSWORD_LENGTH:'Mật khẩu web phải từ 8 đến 128 ký tự.'});
+function clearError(){ $('error').textContent='';$('panelError').textContent='';const fix=$('panelErrorFix');if(fix){if(fix.replaceChildren)fix.replaceChildren();fix.hidden=true;} }
+Object.assign(errorMessages,{MOD_INCOMPATIBLE:'File mod không khớp đầy đủ hook/member với hệ thống auto.',MOD_TOO_LARGE:'File mod vượt quá giới hạn 16 MiB.',MOD_EXISTS:'File mod này đã được tải lên trước đó.',MOD_IS_BUILTIN:'Đây là bản game.jar gốc đã tích hợp sẵn; hãy bấm Chơi trực tiếp ở dòng game.jar (gốc).',MOD_IN_USE:'Đang có ô cấu hình dùng mod này; đổi mod hoặc xoá ô trước khi xoá mod.',MOD_NOT_FOUND:'Không tìm thấy bản mod đã chọn.',MOD_HASH_MISMATCH:'File mod trên ổ đĩa không khớp SHA-256.',MOD_REQUIRES_LIVE_MODE:'Chạy mod tuỳ chỉnh yêu cầu daemon ở chế độ --mode live (hoặc fake để mô phỏng).',INVALID_MOD_NAME:'Tên mod không hợp lệ (1–60 ký tự, không chứa ký tự điều khiển).',INVALID_MOD_JAR:'File tải lên không phải JAR/MIDlet hợp lệ.',ACCOUNT_IN_USE:'Đang có ô dùng tài khoản này; gỡ khỏi ô trước khi xoá.',ACCOUNT_NOT_FOUND:'Không tìm thấy tài khoản game đã chọn.',STOP_BEFORE_CHANGING_ACCOUNT:'Dừng các ô đang dùng tài khoản này trước khi chỉnh sửa.',STOP_BEFORE_CHANGING_GAME:'Dừng ô trước khi đổi bản mod.',INVALID_CREDENTIALS:'Sai tên đăng nhập hoặc mật khẩu.',LOGIN_RATE_LIMIT:'Đăng nhập sai quá nhiều lần; vui lòng chờ 1 phút.',INPUT_RATE_LIMIT:'Gửi thao tác quá nhanh (tối đa 40 lệnh/giây).',LAST_ADMIN:'Không thể xoá hoặc hạ quyền quản trị cuối cùng.',USER_EXISTS:'Tên người dùng đã tồn tại.',NO_FREE_SLOT:'Đã hết ô trống (tối đa 16 ô); hãy dừng và xoá bớt ô cũ.',SLOT_NOT_RUNNING:'Ô chưa chạy; bấm Bắt đầu trước khi điều khiển.',STREAM_LIMIT:'Đã đạt giới hạn 6 luồng xem trực tiếp cùng lúc.',FORBIDDEN:'Bạn không có quyền thực hiện thao tác này.',INVALID_USERNAME:'Tên đăng nhập web gồm 3–32 ký tự chữ thường, số, _, ., -.',INVALID_PASSWORD_LENGTH:'Mật khẩu web phải từ 8 đến 128 ký tự.',INTERNAL_ERROR:'Lỗi nội bộ trên máy chủ (kiểm tra nhật ký dịch vụ nso-farmd).'});
 const labels={CONFIGURED:'Đã cấu hình',STARTING:'Đang khởi động',LOGGING_IN:'Đang đăng nhập',IN_GAME:'Trong game',RUNNING:'Đang chạy',RECONNECTING:'Đang kết nối lại',STOPPING:'Đang dừng',ERROR:'Lỗi'};
 Object.assign(errorMessages,{BUFF_TARGET_SLOT_NOT_FOUND:'Ô mục tiêu không còn tồn tại.',BUFF_TARGET_SERVER_MISMATCH:'Các ô mục tiêu phải cùng server với Quạt.',BUFF_SELF_TARGET:'Quạt không thể chọn chính ô của mình.',BUFF_TARGET_SLOT_LIST_INVALID:'Danh sách mục tiêu không hợp lệ hoặc có ô bị lặp.',BUFF_TARGET_SLOT_IN_USE:'Bỏ tick ô này trong cấu hình các Quạt trước khi xoá.'});
 /* The food levels the client's own menu offers; it eats exactly this level and buys only up to 50. */
@@ -181,12 +300,12 @@ const GRINDER_ONLY=new Set(['support.useSupportSkill','support.remap']);
 function foodLabel(server,level){const dishes=(catalogOf(server)?.items||[]).filter(i=>i.type===18&&i.level===level).map(i=>i.name);return 'Cấp '+level+(dishes.length?' · '+dishes.join(' / '):'')+(level>50?' · chỉ ăn, không tự mua':'');}
 const activityLabels={FORGE_RUNNING:'Đang auto đập đồ ở làng / trường',ZONE_REJECTED:'Khu không vào được; tạm bỏ chuyến và chờ thử lại',BUFF_STATION:'Buff theo điểm chờ',WAITING_ACTIVATION:'Đang bật auto buff',BUFF_HOME:'Đã về điểm chờ',BUFF_WAITING_READY:'Chờ skill / hồi MP tại điểm chờ',BUFF_RETURNING:'Đang quay về điểm chờ',BUFF_OUTBOUND:'Đang tới buff',WAITING_ZONE_POLE:'Chưa tìm thấy cột khu; hãy chọn vị trí lúc bắt đầu nếu map không có cột',WAITING_SHARED_TARGET:'Chờ vị trí mục tiêu; không dò khu',FOLLOW_SHARED_ZONE:'Đang tới đúng khu được chia sẻ',FOLLOW_MAP_COOLDOWN:'Đang chờ lượt đổi map',GRINDING:'Đang đánh quái',BUFFING:'Đang buff',WAITING_TARGET:'Đang chờ mục tiêu',RECOVERING_MP:'Đang hồi MP',FOLLOW_TARGET_MAP:'Đang tới map của mục tiêu',FOLLOW_SEARCHING_ZONE:'Đang tìm khu của mục tiêu',FOLLOW_WAITING_ZONE_ACK:'Đang chờ đổi khu',FOLLOW_TRAVELLING:'Đang di chuyển tới mục tiêu',FOLLOW_APPROACHING:'Đang tiến vào tầm buff',FOLLOW_WAITING_VISIBILITY:'Đang tìm lại mục tiêu',FOLLOW_ZONE_COOLDOWN:'Đang chờ lượt đổi khu',FOLLOW_MOVE_COOLDOWN:'Đang tiếp cận mục tiêu',FOLLOW_PATH_BLOCKED:'Chưa đi được tới mục tiêu; sẽ thử lại',FOLLOW_IN_RANGE:'Mục tiêu đã trong tầm buff',WAITING_SUPPORT_SKILL:'Chưa có skill hỗ trợ phù hợp',FAN_CLASS_REQUIRED:'Nhân vật cần thuộc phái Quạt',BUFF_WATCHDOG_DISABLED:'Auto buff đã dừng do xung đột chế độ; hãy Dừng rồi Bắt đầu lại',DAILY_STARTING:'Đang bắt đầu nhiệm vụ hằng ngày',DAILY_RESTARTING:'Kết nối lại · tiếp tục nhiệm vụ hằng ngày',DAILY_QUESTING:'Đang làm nhiệm vụ hằng ngày',DAILY_RETURNING:'Xong nhiệm vụ · đang về map up',DAILY_RETURNING_ZONE:'Đang về đúng khu up',DAILY_RETURN_FAILED:'Không về được map up; đánh quái tại chỗ',TA_THU_STARTING:'Đang nhận Tà Thú',TA_THU_RESTARTING:'Kết nối lại · tiếp tục Tà Thú',TA_THU_QUESTING:'Đang truy bắt Tà Thú',TA_THU_RETURNING:'Xong Tà Thú · đang về map up',TA_THU_RETURNING_ZONE:'Đang về đúng khu up',TA_THU_RETURN_FAILED:'Không về được map up; đánh quái tại chỗ'};
 /* Outcome of the last daily-quest run, as recorded by the daemon. */
-const dailyResults={NOTIFY_DISABLED:'Thông báo đang tắt; lưu cấu hình bật trước khi gửi thử.',INVALID_NOTIFY_CONFIG:'Cấu hình thông báo không hợp lệ.',INVALID_NOTIFY_KIND:'Chọn Telegram hoặc Discord.',INVALID_NOTIFY_CHAT:'Chat ID không hợp lệ.',NOTIFY_CHAT_REQUIRED:'Nhập Chat ID của Telegram.',INVALID_NOTIFY_EVENTS:'Danh sách sự kiện thông báo không hợp lệ.',INVALID_NOTIFY_SECRET:'Token Telegram hoặc URL webhook Discord không hợp lệ.',NOTIFY_QUEUE_FULL:'Hàng đợi thông báo đang đầy.',NOTIFY_SEND_FAILED:'Chưa gửi được thông báo; kiểm tra secret và kết nối.',SELF_HOME_UNKNOWN:'Quạt đã sống lại nhưng chưa có điểm chờ đã lưu. Chọn điểm chờ và bắt đầu lại ô khi nhân vật còn sống.',SELF_REVIVE_BUFFER_ONLY:'Tự hồi sinh về điểm chờ chỉ dành cho Quạt buff.',SELF_DEAD:'Quạt đã chết · đang chờ hồi sinh.',SELF_RETURNING:'Quạt đang quay lại điểm chờ sau hồi sinh.',REVIVE_TIMEOUT:'Chờ hồi sinh quá hạn; đã yêu cầu về làng.',REVIVE_FAILED:'Đã yêu cầu về làng nhưng sau 60 giây vẫn chưa hồi sinh.',NOT_DEAD:'Nhân vật còn sống; không gửi yêu cầu về làng.',TRAVEL_IN_PROGRESS:'Nhân vật đang chuyển map; chờ rồi thử lại.',DEATH_LIMIT:'Dừng: đạt giới hạn chết',BAG_FULL:'Dừng: hành trang đầy',DONE:'Hoàn thành',STALLED:'Dừng: 10 phút không tiến triển (đầy hành trang hoặc loại nhiệm vụ auto chưa làm được)',TIMEOUT:'Dừng: quá 3 giờ',STOPPED:'Bạn đã dừng',NOT_STARTED:'Không bắt đầu được nhiệm vụ',START_TIMEOUT:'Game không phản hồi lệnh bắt đầu'};
+const dailyResults={NOTIFY_DISABLED:'Thông báo đang tắt; lưu cấu hình bật trước khi gửi thử.',INVALID_NOTIFY_CONFIG:'Cấu hình thông báo không hợp lệ.',INVALID_NOTIFY_KIND:'Chọn Telegram hoặc Discord.',INVALID_NOTIFY_CHAT:'Chat ID không hợp lệ.',NOTIFY_CHAT_REQUIRED:'Nhập Chat ID của Telegram.',INVALID_NOTIFY_EVENTS:'Danh sách sự kiện thông báo không hợp lệ.',INVALID_NOTIFY_SECRET:'Token Telegram hoặc URL webhook Discord không hợp lệ.',NOTIFY_QUEUE_FULL:'Hàng đợi thông báo đang đầy.',NOTIFY_SEND_FAILED:'Chưa gửi được thông báo; kiểm tra secret và kết nối.',SELF_HOME_UNKNOWN:'Quạt đã sống lại nhưng chưa có điểm chờ đã lưu. Chọn điểm chờ và bắt đầu lại ô khi nhân vật còn sống.',SELF_REVIVE_BUFFER_ONLY:'“Quạt chết thì tự về làng rồi quay lại điểm chờ” (tab Nhóm / Buff → Quạt tự hồi sinh) chỉ dành cho Quạt buff.',SELF_DEAD:'Quạt đã chết · đang chờ hồi sinh.',SELF_RETURNING:'Quạt đang quay lại điểm chờ sau hồi sinh.',REVIVE_TIMEOUT:'Chờ hồi sinh quá hạn; đã yêu cầu về làng.',REVIVE_FAILED:'Đã yêu cầu về làng nhưng sau 60 giây vẫn chưa hồi sinh.',NOT_DEAD:'Nhân vật còn sống; không gửi yêu cầu về làng.',TRAVEL_IN_PROGRESS:'Nhân vật đang chuyển map; chờ rồi thử lại.',DEATH_LIMIT:'Dừng: đạt giới hạn chết',BAG_FULL:'Dừng: hành trang đầy',DONE:'Hoàn thành',STALLED:'Dừng: 10 phút không tiến triển (đầy hành trang hoặc loại nhiệm vụ auto chưa làm được)',TIMEOUT:'Dừng: quá 3 giờ',STOPPED:'Bạn đã dừng',NOT_STARTED:'Không bắt đầu được nhiệm vụ',START_TIMEOUT:'Game không phản hồi lệnh bắt đầu'};
 function dailyResult(code){if(!code)return '';const back=code.endsWith('_RETURN_FAILED'),base=back?code.slice(0,-'_RETURN_FAILED'.length):code;const t=dailyResults[base]||(base.startsWith('REFUSED_')?'Game từ chối: '+(errorMessages[base.slice(8)]||base.slice(8)):base);return back?t+' · không về được map up':t;}
 function dailyLine(s){const d=s.daily||{},live=s.snapshot?.daily||{};if(d.phase&&d.phase!=='IDLE'){const n=live.count;return 'NV hằng ngày: '+(activityLabels[s.reason]||'đang chạy')+(n>=0&&n<=20?' · lượt '+n+'/20':'');}
  const last=d.lastDate?' · lần cuối '+d.lastDate.split('-').reverse().slice(0,2).join('/')+': '+dailyResult(d.lastResult):'';return 'NV hằng ngày: '+(d.schedule&&d.time?'tự chạy lúc '+d.time:'chưa hẹn giờ')+last;}
 /* Tà Thú: the same run shape; results add NO_QUEST (the headmaster gave no quest). */
-const taThuResults={NOTIFY_DISABLED:'Thông báo đang tắt; lưu cấu hình bật trước khi gửi thử.',INVALID_NOTIFY_CONFIG:'Cấu hình thông báo không hợp lệ.',INVALID_NOTIFY_KIND:'Chọn Telegram hoặc Discord.',INVALID_NOTIFY_CHAT:'Chat ID không hợp lệ.',NOTIFY_CHAT_REQUIRED:'Nhập Chat ID của Telegram.',INVALID_NOTIFY_EVENTS:'Danh sách sự kiện thông báo không hợp lệ.',INVALID_NOTIFY_SECRET:'Token Telegram hoặc URL webhook Discord không hợp lệ.',NOTIFY_QUEUE_FULL:'Hàng đợi thông báo đang đầy.',NOTIFY_SEND_FAILED:'Chưa gửi được thông báo; kiểm tra secret và kết nối.',SELF_HOME_UNKNOWN:'Quạt đã sống lại nhưng chưa có điểm chờ đã lưu. Chọn điểm chờ và bắt đầu lại ô khi nhân vật còn sống.',SELF_REVIVE_BUFFER_ONLY:'Tự hồi sinh về điểm chờ chỉ dành cho Quạt buff.',SELF_DEAD:'Quạt đã chết · đang chờ hồi sinh.',SELF_RETURNING:'Quạt đang quay lại điểm chờ sau hồi sinh.',REVIVE_TIMEOUT:'Chờ hồi sinh quá hạn; đã yêu cầu về làng.',REVIVE_FAILED:'Đã yêu cầu về làng nhưng sau 60 giây vẫn chưa hồi sinh.',NOT_DEAD:'Nhân vật còn sống; không gửi yêu cầu về làng.',TRAVEL_IN_PROGRESS:'Nhân vật đang chuyển map; chờ rồi thử lại.',DEATH_LIMIT:'Dừng: đạt giới hạn chết',BAG_FULL:'Dừng: hành trang đầy',...dailyResults,DONE:'Hoàn thành (hết lượt hoặc đã đánh xong)',NO_QUEST:'Không nhận được nhiệm vụ Tà Thú (hết lượt hoặc chưa đủ điều kiện)',STALLED:'Dừng: 10 phút không tiến triển (không tìm thấy Tà Thú)',NOT_STARTED:'Không bắt đầu được Tà Thú'};
+const taThuResults={NOTIFY_DISABLED:'Thông báo đang tắt; lưu cấu hình bật trước khi gửi thử.',INVALID_NOTIFY_CONFIG:'Cấu hình thông báo không hợp lệ.',INVALID_NOTIFY_KIND:'Chọn Telegram hoặc Discord.',INVALID_NOTIFY_CHAT:'Chat ID không hợp lệ.',NOTIFY_CHAT_REQUIRED:'Nhập Chat ID của Telegram.',INVALID_NOTIFY_EVENTS:'Danh sách sự kiện thông báo không hợp lệ.',INVALID_NOTIFY_SECRET:'Token Telegram hoặc URL webhook Discord không hợp lệ.',NOTIFY_QUEUE_FULL:'Hàng đợi thông báo đang đầy.',NOTIFY_SEND_FAILED:'Chưa gửi được thông báo; kiểm tra secret và kết nối.',SELF_HOME_UNKNOWN:'Quạt đã sống lại nhưng chưa có điểm chờ đã lưu. Chọn điểm chờ và bắt đầu lại ô khi nhân vật còn sống.',SELF_REVIVE_BUFFER_ONLY:'“Quạt chết thì tự về làng rồi quay lại điểm chờ” (tab Nhóm / Buff → Quạt tự hồi sinh) chỉ dành cho Quạt buff.',SELF_DEAD:'Quạt đã chết · đang chờ hồi sinh.',SELF_RETURNING:'Quạt đang quay lại điểm chờ sau hồi sinh.',REVIVE_TIMEOUT:'Chờ hồi sinh quá hạn; đã yêu cầu về làng.',REVIVE_FAILED:'Đã yêu cầu về làng nhưng sau 60 giây vẫn chưa hồi sinh.',NOT_DEAD:'Nhân vật còn sống; không gửi yêu cầu về làng.',TRAVEL_IN_PROGRESS:'Nhân vật đang chuyển map; chờ rồi thử lại.',DEATH_LIMIT:'Dừng: đạt giới hạn chết',BAG_FULL:'Dừng: hành trang đầy',...dailyResults,DONE:'Hoàn thành (hết lượt hoặc đã đánh xong)',NO_QUEST:'Không nhận được nhiệm vụ Tà Thú (hết lượt hoặc chưa đủ điều kiện)',STALLED:'Dừng: 10 phút không tiến triển (không tìm thấy Tà Thú)',NOT_STARTED:'Không bắt đầu được Tà Thú'};
 function taThuResult(code){if(!code)return '';const back=code.endsWith('_RETURN_FAILED'),base=back?code.slice(0,-'_RETURN_FAILED'.length):code;const t=taThuResults[base]||(base.startsWith('REFUSED_')?'Game từ chối: '+(errorMessages[base.slice(8)]||base.slice(8)):base);return back?t+' · không về được map up':t;}
 function taThuLine(s){const d=s.taThu||{},live=s.snapshot?.taThu||{},left=live.remaining>=0?' · còn '+live.remaining+' lượt':'';if(d.phase&&d.phase!=='IDLE')return 'Tà Thú: '+(activityLabels[s.reason]||'đang chạy')+(d.rounds>0?' · lần '+d.rounds:'')+left;
  const last=d.lastDate?' · lần cuối '+d.lastDate.split('-').reverse().slice(0,2).join('/')+': '+taThuResult(d.lastResult):'';return 'Tà Thú: '+(d.schedule&&d.time?'tự chạy lúc '+d.time:'chưa hẹn giờ')+left+last;}
@@ -196,7 +315,7 @@ async function dailyAction(id,action){await api('slots/'+id+'/daily','POST',{act
 async function forgeAction(id,action){await api('slots/'+id+'/forge','POST',{action});slots=await api('slots');render();}
 async function quickSlotAction(id,start){if(viewer)throw Error('VIEWER_READ_ONLY');await api('slots/'+id+'/'+(start?'start':'stop'),'POST',{});slots=await api('slots');render();}
 Object.assign(errorMessages,{HUD_PATCH_FAILED:'Không ẩn được thông tin phụ trên màn hình game (bản game không khớp); ô đã dừng. Tắt “Ẩn thông tin phụ” trong Cài đặt → Màn hình.',INVALID_SCREEN_SIZE:'Kích thước màn hình không hợp lệ; chọn lại trong Cài đặt → Màn hình.',DISCONNECTED:'Server ngắt kết nối khi đăng nhập (sai tài khoản/mật khẩu, tài khoản đang online nơi khác, hoặc server từ chối)',LOGIN_TIMEOUT:'Hết thời gian chờ đăng nhập',LOGIN_REJECTED:'Server từ chối đăng nhập',CONNECT_FAILED:'Không kết nối được server',CHARACTER_NOT_FOUND:'Không thấy nhân vật đã chọn trong tài khoản'});
-Object.assign(errorMessages,{NOTIFY_DISABLED:'Thông báo đang tắt; lưu cấu hình bật trước khi gửi thử.',INVALID_NOTIFY_CONFIG:'Cấu hình thông báo không hợp lệ.',INVALID_NOTIFY_KIND:'Chọn Telegram hoặc Discord.',INVALID_NOTIFY_CHAT:'Chat ID không hợp lệ.',NOTIFY_CHAT_REQUIRED:'Nhập Chat ID của Telegram.',INVALID_NOTIFY_EVENTS:'Danh sách sự kiện thông báo không hợp lệ.',INVALID_NOTIFY_SECRET:'Token Telegram hoặc URL webhook Discord không hợp lệ.',NOTIFY_QUEUE_FULL:'Hàng đợi thông báo đang đầy.',NOTIFY_SEND_FAILED:'Chưa gửi được thông báo; kiểm tra secret và kết nối.',SELF_HOME_UNKNOWN:'Quạt đã sống lại nhưng chưa có điểm chờ đã lưu. Chọn điểm chờ và bắt đầu lại ô khi nhân vật còn sống.',SELF_REVIVE_BUFFER_ONLY:'Tự hồi sinh về điểm chờ chỉ dành cho Quạt buff.',SELF_DEAD:'Quạt đã chết · đang chờ hồi sinh.',SELF_RETURNING:'Quạt đang quay lại điểm chờ sau hồi sinh.',REVIVE_TIMEOUT:'Chờ hồi sinh quá hạn; đã yêu cầu về làng.',REVIVE_FAILED:'Đã yêu cầu về làng nhưng sau 60 giây vẫn chưa hồi sinh.',NOT_DEAD:'Nhân vật còn sống; không gửi yêu cầu về làng.',TRAVEL_IN_PROGRESS:'Nhân vật đang chuyển map; chờ rồi thử lại.',DEATH_LIMIT:'Đã đạt giới hạn chết trong một giờ. Bắt đầu lại ô hoặc chọn Thông báo / tiếp tục để bỏ dừng đánh quái.',BAG_FULL:'Hành trang đầy hoặc còn ít ô trống.',INVALID_EVENT_SINCE:'Mốc thời gian nhật ký không hợp lệ.',INVALID_EVENT_CODE:'Mã sự kiện không hợp lệ.',INVALID_EVENT_DETAIL:'Chi tiết sự kiện không hợp lệ.',INVALID_TIME_ZONE:'Múi giờ không hợp lệ; dùng ID IANA, ví dụ Asia/Ho_Chi_Minh.',WAITING_MAINTENANCE:'Server bảo trì · tự thử lại mỗi 5 phút',WAITING_SERVER:'Không kết nối được server (có thể đang bảo trì) · tự thử lại mỗi 5 phút, tối đa 8 giờ',SERVER_UNREACHABLE_TOO_LONG:'Không kết nối được server quá 8 giờ; ô đã dừng.',MAINTENANCE:'Server đang bảo trì',MAINTENANCE_TOO_LONG:'Server bảo trì quá 8 giờ; ô đã dừng.'});
+Object.assign(errorMessages,{NOTIFY_DISABLED:'Thông báo đang tắt; lưu cấu hình bật trước khi gửi thử.',INVALID_NOTIFY_CONFIG:'Cấu hình thông báo không hợp lệ.',INVALID_NOTIFY_KIND:'Chọn Telegram hoặc Discord.',INVALID_NOTIFY_CHAT:'Chat ID không hợp lệ.',NOTIFY_CHAT_REQUIRED:'Nhập Chat ID của Telegram.',INVALID_NOTIFY_EVENTS:'Danh sách sự kiện thông báo không hợp lệ.',INVALID_NOTIFY_SECRET:'Token Telegram hoặc URL webhook Discord không hợp lệ.',NOTIFY_QUEUE_FULL:'Hàng đợi thông báo đang đầy.',NOTIFY_SEND_FAILED:'Chưa gửi được thông báo; kiểm tra secret và kết nối.',SELF_HOME_UNKNOWN:'Quạt đã sống lại nhưng chưa có điểm chờ đã lưu. Chọn điểm chờ và bắt đầu lại ô khi nhân vật còn sống.',SELF_REVIVE_BUFFER_ONLY:'“Quạt chết thì tự về làng rồi quay lại điểm chờ” (tab Nhóm / Buff → Quạt tự hồi sinh) chỉ dành cho Quạt buff.',SELF_DEAD:'Quạt đã chết · đang chờ hồi sinh.',SELF_RETURNING:'Quạt đang quay lại điểm chờ sau hồi sinh.',REVIVE_TIMEOUT:'Chờ hồi sinh quá hạn; đã yêu cầu về làng.',REVIVE_FAILED:'Đã yêu cầu về làng nhưng sau 60 giây vẫn chưa hồi sinh.',NOT_DEAD:'Nhân vật còn sống; không gửi yêu cầu về làng.',TRAVEL_IN_PROGRESS:'Nhân vật đang chuyển map; chờ rồi thử lại.',DEATH_LIMIT:'Đã đạt giới hạn chết trong một giờ. Bắt đầu lại ô hoặc chọn Thông báo / tiếp tục để bỏ dừng đánh quái.',BAG_FULL:'Hành trang đầy hoặc còn ít ô trống.',INVALID_EVENT_SINCE:'Mốc thời gian nhật ký không hợp lệ.',INVALID_EVENT_CODE:'Mã sự kiện không hợp lệ.',INVALID_EVENT_DETAIL:'Chi tiết sự kiện không hợp lệ.',INVALID_TIME_ZONE:'Múi giờ không hợp lệ; dùng ID IANA, ví dụ Asia/Ho_Chi_Minh.',WAITING_MAINTENANCE:'Server bảo trì · tự thử lại mỗi 5 phút',WAITING_SERVER:'Không kết nối được server (có thể đang bảo trì) · tự thử lại mỗi 5 phút, tối đa 8 giờ',SERVER_UNREACHABLE_TOO_LONG:'Không kết nối được server quá 8 giờ; ô đã dừng.',MAINTENANCE:'Server đang bảo trì',MAINTENANCE_TOO_LONG:'Server bảo trì quá 8 giờ; ô đã dừng.'});
 function countdown(ms){const t=Math.max(0,Math.ceil(ms/1000)),h=Math.floor(t/3600),m=Math.floor(t%3600/60),sec=String(t%60).padStart(2,'0');return h?h+':'+String(m).padStart(2,'0')+':'+sec:m+':'+sec;}
 function pointsPausedLine(s){const p=s.snapshot?.pointsPaused;return Array.isArray(p)&&p.length?p.map(c=>errorMessages[c]||c).join(' · '):'';}
 function retryLine(s){if(s.state!=='RECONNECTING'||!s.nextRetry)return '';const at=new Date(s.nextRetry).toLocaleTimeString('vi-VN');return typeof s.retryInMs==='number'?'Thử lại sau '+countdown(s.retryInMs)+' (lúc '+at+')':'Thử lại lúc '+at;}
@@ -374,35 +493,74 @@ function setRole(r,uname=''){
  if($('userBadge')){$('userBadge').hidden=!username&&role==='admin';$('userBadge').textContent=username?username+' ('+role+')':role==='viewer'?'Chỉ xem':'';}
  if($('logoutBtn'))$('logoutBtn').hidden=false;
 }
+function renderModAction(message,mode){
+ const box=$('modAction');if(!box?.replaceChildren)return;
+ box.replaceChildren();
+ if(!message){box.hidden=true;return;}
+ box.append(el('span',message));
+ if(mode==='accounts'&&role==='admin'){
+  const b=el('button','+ Thêm / Sửa tài khoản game','secondary');b.type='button';b.dataset.openAccounts='1';
+  b.onclick=()=>$('accountsOpen')?.onclick?.();
+  box.append(b);
+ }else if(mode==='slot'){
+  const b=el('button','+ Thêm ô mới','secondary');b.type='button';b.dataset.openAddSlot='1';
+  b.onclick=()=>$('add')?.onclick?.();
+  box.append(b);
+ }
+ box.hidden=false;
+}
 function renderMods(){
  const tbody=$('modRows');if(!tbody?.replaceChildren)return;
  tbody.replaceChildren();
  const list=mods.length?mods:[{id:'',name:'game.jar (gốc)',sha256:'',size:0,midletName:'nsotien',uploadedBy:'',uploadedAt:'',builtin:true}];
+ const liveMode=daemonTime.mode!=='fake';
+ if(liveMode&&!accounts.length){
+  renderModAction(role==='admin'?'Chế độ Chạy thật cần ít nhất 1 tài khoản game (kèm mật khẩu) để bấm Chơi trực tiếp.':'Chưa có tài khoản game dùng chung. Liên hệ quản trị thêm tài khoản hoặc tự tạo ô mới.',role==='admin'?'accounts':'slot');
+ }else if(liveMode&&accounts.length&&accounts.every(a=>a.hasPassword===false)){
+  renderModAction('Các tài khoản game đã tạo chưa có mật khẩu. Bấm để bổ sung mật khẩu trước khi chơi.',role==='admin'?'accounts':'slot');
+ }else renderModAction('');
  for(const m of list){
   const tr=el('tr');
   tr.append(el('td',m.name+(m.builtin?' · mặc định':'')),el('td',m.sha256?m.sha256.slice(0,12)+'…':'—'),el('td',m.builtin?'—':Math.max(1,Math.round((m.size||0)/1024))+' KB'),el('td',m.midletName||'—'),el('td',m.builtin?'Tích hợp sẵn':(m.uploadedBy||'admin')+(m.uploadedAt?' · '+m.uploadedAt.slice(0,10):'')));
   const actTd=el('td'),cell=el('div',undefined,'mod-play-cell');
   const accSel=el('select');
-  if(!accounts.length){const o=el('option','Mô phỏng / mặc định');o.value='';accSel.append(o);}
+  if(!accounts.length){const o=el('option',liveMode?'Chưa có tài khoản — tạo ở mục Tài khoản game':'Mô phỏng / mặc định');o.value='';accSel.append(o);}
   else{
    const emptyOpt=el('option','Chọn tài khoản…');emptyOpt.value='';accSel.append(emptyOpt);
-   for(const a of accounts){const o=el('option',a.label+' ('+a.server+')');o.value=a.id;accSel.append(o);}
+   for(const a of accounts){const o=el('option',a.label+' ('+a.server+')'+(a.hasPassword===false?' · chưa đặt mật khẩu':''));o.value=a.id;accSel.append(o);}
    accSel.value=accounts[0].id;
   }
   const playBtn=el('button','Chơi');playBtn.type='button';
-  playBtn.onclick=()=>busy(playBtn,'Đang mở…',async()=>{
-   clearError();if($('modError'))$('modError').textContent='';if($('modMissing'))$('modMissing').hidden=true;
-   try{
-    const res=await api('play','POST',{mod:m.id||'',accountRef:accSel.value||''});
-    slots=await api('slots');render();
-    const banner=$('playLinkBanner');
-    if(banner){
-     banner.replaceChildren(el('span','Đã mở Ô '+res.slot+' với '+m.name+' · '));
-     const link=el('a','Mở tab chơi Ô '+res.slot);link.href='/play.html#slot='+res.slot;link.target='_blank';link.rel='noopener';
-     banner.append(link);banner.hidden=false;
+  playBtn.onclick=()=>{
+   if(daemonTime.mode!=='fake'&&!accSel.value){
+    if($('modError'))$('modError').textContent='Chưa chọn tài khoản game. Hãy bấm nút “+ Thêm / Sửa tài khoản game” bên dưới (hoặc “Tài khoản game” trên thanh công cụ) để thêm tài khoản kèm mật khẩu, rồi chọn và bấm Chơi.';
+    renderModAction('Chưa có tài khoản game được chọn để đăng nhập vào game.',role==='admin'?'accounts':'slot');
+    return;
+   }
+   const chosen=accounts.find(a=>a.id===accSel.value);
+   if(daemonTime.mode!=='fake'&&chosen&&chosen.hasPassword===false){
+    if($('modError'))$('modError').textContent='Tài khoản “'+chosen.label+'” chưa lưu mật khẩu. Hãy bấm “+ Thêm / Sửa tài khoản game” bên dưới → bấm Sửa → nhập Mật khẩu rồi Lưu.';
+    renderModAction('Tài khoản “'+chosen.label+'” đang thiếu mật khẩu.',role==='admin'?'accounts':'slot');
+    return;
+   }
+   return busy(playBtn,'Đang mở…',async()=>{
+    clearError();if($('modError'))$('modError').textContent='';if($('modMissing'))$('modMissing').hidden=true;
+    try{
+     const res=await api('play','POST',{mod:m.id||'',accountRef:accSel.value||''});
+     slots=await api('slots');render();
+     const banner=$('playLinkBanner');
+     if(banner){
+      banner.replaceChildren(el('span','Đã mở Ô '+res.slot+' với '+m.name+' · '));
+      const link=el('a','Mở tab chơi Ô '+res.slot);link.href='/play.html#slot='+res.slot;link.target='_blank';link.rel='noopener';
+      banner.append(link);banner.hidden=false;
+     }
+    }catch(e){
+     if($('modError'))$('modError').textContent=e.message==='USERNAME_REQUIRED'?'Chưa có tên tài khoản game hợp lệ. Bấm “+ Thêm / Sửa tài khoản game” bên dưới để tạo/chọn tài khoản rồi thử lại.':e.message==='CREDENTIALS_REQUIRED'?'Tài khoản đã chọn chưa có mật khẩu. Bấm “+ Thêm / Sửa tài khoản game” → Sửa → nhập Mật khẩu rồi thử lại.':errorMessages[e.message]||e.message;
+     else report(e);
+     if(e.message==='USERNAME_REQUIRED'||e.message==='CREDENTIALS_REQUIRED')renderModAction('Thiếu thông tin tài khoản game để mở phiên chơi.',role==='admin'?'accounts':'slot');
     }
-   }catch(e){if($('modError'))$('modError').textContent=errorMessages[e.message]||e.message;else report(e);}
-  });
+   });
+  };
   cell.append(accSel,playBtn);
   if(role==='admin'&&!m.builtin){
    const delBtn=el('button','Xoá','danger');delBtn.type='button';
@@ -416,7 +574,7 @@ function renderMods(){
    daemon makes a new token on every start, so a remembered one simply fails after a restart and the form shows again. */
 const TOKEN_KEY='nso.farm.token';
 function rememberToken(value){try{if(value)globalThis.localStorage?.setItem(TOKEN_KEY,value);else globalThis.localStorage?.removeItem(TOKEN_KEY);}catch{}}
-async function signIn(value,silent=false){token=value;try{const info=await api('info');daemonTime={...info,receivedAt:Date.now()};setRole(info.role||'admin',info.username||'');unsupported=new Set(info.unsupported||[]);appCatalog=info.appEntries||[];grinderRequired=new Set(info.grinderRequired||[]);const reqs=[api('servers'),role==='player'?Promise.resolve({}):api('proxies'),api('slots')];if(role!=='viewer'){reqs.push(api('mods').catch(()=>[]),api('accounts').catch(()=>[]));}if(role==='admin'){reqs.push(api('users').catch(()=>[]));}const res=await Promise.all(reqs);[servers,proxies,slots]=res;mods=res[3]||[];accounts=res[4]||[];usersList=res[5]||[];$('token').value='';$('auth').hidden=true;$('workspace').hidden=false;$('prepareP5').hidden=info.mode==='live'||info.mode==='p5'&&!info.profileApprovalRequired;$('p5Review').hidden=$('prepareP5').hidden;$('prepareP5').parentElement.hidden=$('prepareP5').hidden;$('banner').textContent=(viewer?'CHỈ XEM · ':role==='player'?'NGƯỜI CHƠI ('+username+') · ':'')+(info.mode==='fake'?'MÔ PHỎNG OFFLINE · ':info.mode==='live'?'CHẠY THẬT · ':info.mode==='p5'?'P5 · ':'OFFLINE · ')+info.message+(viewer?' Bạn chỉ xem được trạng thái, tiến độ và màn hình game.':' Ô mới được cài sẵn thông số Cày chay tối ưu theo phái.');render();renderMods();events();rememberToken(token);return true;}catch(err){token='';setRole('admin','');rememberToken('');if(!silent)report(err);return false;}}
+async function signIn(value,silent=false){token=value;try{const info=await api('info');daemonTime={...info,receivedAt:Date.now()};setRole(info.role||'admin',info.username||'');unsupported=new Set(info.unsupported||[]);appCatalog=info.appEntries||[];grinderRequired=new Set(info.grinderRequired||[]);const reqs=[api('servers'),role==='player'?Promise.resolve({}):api('proxies'),api('slots')];if(role!=='viewer'){reqs.push(api('mods').catch(()=>[]),api('accounts').catch(()=>[]));}if(role==='admin'){reqs.push(api('users').catch(()=>[]));}const res=await Promise.all(reqs);[servers,proxies,slots]=res;mods=res[3]||[];accounts=res[4]||[];usersList=res[5]||[];$('token').value='';if($('modName')){$('modName').value='';$('modName').readOnly=true;}$('auth').hidden=true;$('workspace').hidden=false;$('prepareP5').hidden=info.mode==='live'||info.mode==='p5'&&!info.profileApprovalRequired;$('p5Review').hidden=$('prepareP5').hidden;$('prepareP5').parentElement.hidden=$('prepareP5').hidden;$('banner').textContent=(viewer?'CHỈ XEM · ':role==='player'?'NGƯỜI CHƠI ('+username+') · ':'')+(info.mode==='fake'?'MÔ PHỎNG OFFLINE · ':info.mode==='live'?'CHẠY THẬT · ':info.mode==='p5'?'P5 · ':'OFFLINE · ')+info.message+(viewer?' Bạn chỉ xem được trạng thái, tiến độ và màn hình game.':' Ô mới được cài sẵn thông số Cày chay tối ưu theo phái.');render();renderMods();events();rememberToken(token);return true;}catch(err){token='';setRole('admin','');rememberToken('');if(!silent)report(err);return false;}}
 $('login').onsubmit=e=>{e.preventDefault();clearError();busy(e.submitter||$('login').querySelector('button'),'Đang kết nối…',()=>signIn($('token').value.trim()));};
 if($('userLogin'))$('userLogin').onsubmit=e=>{e.preventDefault();clearError();const u=$('loginUser').value.trim(),p=$('loginPass').value;busy(e.submitter||$('userLogin').querySelector('button'),'Đang đăng nhập…',async()=>{try{const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:u,password:p})});const data=await r.json().catch(()=>({}));if(!r.ok)throw Error(data.error||('HTTP '+r.status));$('loginPass').value='';await signIn(data.token,false);}catch(err){report(err);}});};
 if($('logoutBtn'))$('logoutBtn').onclick=async()=>{try{if(role!=='viewer')await api('logout','POST',{});}catch{}streamController?.abort();token='';rememberToken('');setRole('admin','');if($('logoutBtn'))$('logoutBtn').hidden=true;if($('userBadge'))$('userBadge').hidden=true;$('workspace').hidden=true;$('auth').hidden=false;$('connection').textContent='Chưa kết nối';$('connection').className='badge';};
@@ -460,7 +618,7 @@ function field(parent,title,path,type='text',options){
   if(off||req){input.disabled=off?!input.checked:input.checked;label.classList.toggle('locked',input.disabled);label.classList.toggle('invalid',!input.disabled);if(input.disabled)label.title=roleOff?'Quạt buff dùng lịch buff riêng; game tự buff sẽ chen ngang':off?'Chưa hỗ trợ khi chạy thật':'Bắt buộc với ô đánh quái';}
  }
  else{const t=el('span',title);if(off)t.append(el('span','chưa hỗ trợ','tag'));label.append(t,input);if(off){input.disabled=!input.value;input.placeholder='Chưa hỗ trợ';label.classList.toggle('locked',input.disabled);label.classList.toggle('invalid',!input.disabled);}}
- input.dataset.path=path;input.onchange=()=>{let v=type==='checkbox'?input.checked:type==='number'?Number(input.value):input.value;if(Array.isArray(value))v=input.value.split(',').map(s=>s.trim()).filter(Boolean);set(current,path,v);if(['account.server','role'].includes(path)||off||req)featureFields();if(['buff.farBuff','buff.farRevive'].includes(path)&&v){current.buff.returnAfterBuff=true;featureFields();}if(path==='buff.returnAfterBuff'&&!v){current.buff.farBuff=false;current.buff.farRevive=false;featureFields();}if(path.startsWith('points.potentialPlan.'))featureFields();};
+ input.dataset.path=path;input.onchange=()=>{let v=type==='checkbox'?input.checked:type==='number'?Number(input.value):input.value;if(Array.isArray(value))v=input.value.split(',').map(s=>s.trim()).filter(Boolean);set(current,path,v);if(path==='role'){sanitizeForRole(current);featureTabs();}if(['account.server','role'].includes(path)||off||req)featureFields();if(['buff.farBuff','buff.farRevive'].includes(path)&&v){current.buff.returnAfterBuff=true;featureFields();}if(path==='buff.returnAfterBuff'&&!v){current.buff.farBuff=false;current.buff.farRevive=false;featureFields();}if(path.startsWith('points.potentialPlan.'))featureFields();};
  parent.append(label);return input;}
 function section(parent,title,hint){const g=el('section',undefined,'group'),head=el('div',undefined,'group-head');head.append(el('h3',title));if(hint)head.append(el('p',hint,'hint'));g.append(head);parent.append(g);return g;}
 const grid=(g,cls='fields')=>{const d=el('div',undefined,cls);g.append(d);return d;};
@@ -489,7 +647,7 @@ function renderPresetBox(){
     const snap=slots.find(s=>s.id===current.slot)?.snapshot;
     applyClassPreset(current,p.id,{level:snap?.level,foodOverride:presetFoodOverride});
     presetNotice='Đã cài sẵn cấu hình Cày chay tối ưu cho '+p.name+'.';
-    accountFields();featureFields();
+    accountFields();featureTabs();featureFields();
    }
    renderPresetBox();
   };
@@ -512,7 +670,7 @@ function renderPresetBox(){
   const snap=slots.find(s=>s.id===current.slot)?.snapshot;
   applyClassPreset(current,selectedPreset,{level:snap?.level,foodOverride:presetFoodOverride});
   presetNotice='Đã áp cấu hình Cày chay cho '+active.name+'. Kiểm tra lại rồi bấm Lưu.';
-  accountFields();featureFields();renderPresetBox();
+  accountFields();featureTabs();featureFields();renderPresetBox();
  };
  actions.append(foodLbl,applyBtn);wrap.append(actions);
  box.append(wrap);
@@ -572,7 +730,30 @@ async function openSlot(id,game=false){clearError();if(viewer)game=true;$('p5Rev
  featureTabs();featureFields();showGame(game);render();}
 const tabs=['Tính năng','Lên cấp','Nhóm / Buff','Nhặt / Lọc','Tàn sát','NV hằng ngày','Tà Thú','Màn hình','PK âm','Đập đồ','Danh vọng','Hang động','Auto 20'];
 const APP_TABS=new Set(['PK âm','Đập đồ','Danh vọng','Hang động','Auto 20']);
-function featureTabs(){const nav=$('features');nav.replaceChildren();for(const t of tabs){const cls=(t===tab?'selected':'')+(APP_TABS.has(t)?(t===tab?' ':'')+'app-shortcut':'');const b=el('button',t,cls||undefined);b.type='button';b.onclick=()=>{tab=t;featureTabs();featureFields();};nav.append(b);}}
+const GRINDER_ONLY_TABS=new Set(['Lên cấp','NV hằng ngày','Tà Thú','Tàn sát']);
+function isTabDisabledForRole(t){return current?.role==='BUFFER'&&GRINDER_ONLY_TABS.has(t);}
+function lockContainer(root,reason){
+ if(!root)return;
+ const walk=n=>{
+  const tag=(n.tagName||n.tag||'').toUpperCase();
+  if(tag==='INPUT'||tag==='SELECT'||tag==='BUTTON')n.disabled=true;
+  if(tag==='LABEL'){n.classList?.add?.('locked');if(reason&&!n.title)n.title=reason;}
+  for(const ch of n.children||[])walk(ch);
+ };
+ walk(root);
+}
+function featureTabs(){
+ if(isTabDisabledForRole(tab))tab='Tính năng';
+ const nav=$('features');nav.replaceChildren();
+ for(const t of tabs){
+  const roleOff=isTabDisabledForRole(t);
+  const cls=(t===tab?'selected':'')+(APP_TABS.has(t)?(t===tab?' ':'')+'app-shortcut':'')+(roleOff?(t===tab||APP_TABS.has(t)?' ':'')+'role-off':'');
+  const b=el('button',t,cls||undefined);b.type='button';b.disabled=roleOff;
+  if(roleOff)b.title='Chỉ dành cho vai trò Đánh quái';
+  b.onclick=()=>{if(isTabDisabledForRole(t))return;tab=t;featureTabs();featureFields();};
+  nav.append(b);
+ }
+}
 function renderUnsupportedGroup(parent,items){
  const supportedItems=[],unsupportedItems=[];
  for(const item of items)(unsupported.has(item[2])?unsupportedItems:supportedItems).push(item);
@@ -606,7 +787,8 @@ function featureFields(){const f=$('featureFields');f.replaceChildren();const ch
   const death=grid(section(f,'Giới hạn chết','0 = tắt. Dừng đánh quái được giữ cho tới khi Bắt đầu lại ô hoặc chọn tiếp tục.'));number(death,'Số lần chết mỗi giờ (0–60)','support.deathLimitPerHour');field(death,'Khi đạt giới hạn','support.onDeathLimit','text',[['NOTIFY','Thông báo / tiếp tục'],['STOP_GRIND','Dừng đánh quái'],...(current.progression?.enabled?[['LOWER_MAP','Lùi map theo bảng lên cấp']]:current.support.onDeathLimit==='LOWER_MAP'?[['LOWER_MAP','Lùi map · cần bật Lên cấp']]:[])]);
   const bag=grid(section(f,'Hành trang','Báo khi còn ít ô trống. Tự bán/cất/vứt đồ chưa nằm trong mục này.'));
   field(bag,'Khi hành trang đầy','support.onBagFull','text',[['NOTIFY','Thông báo'],['STOP_GRIND','Dừng đánh quái'],['CONTINUE','Tiếp tục']]);number(bag,'Ngưỡng ô trống (0–10)','support.bagFullBelow');
-  number(grid(section(f,'Chiến đấu','Khoảng cách đánh tính từ chỗ bắt đầu up; 0 = đánh toàn map.')),'Khoảng cách đánh (0 = toàn map)','combat.attackRange');
+  const attackRange=number(grid(section(f,'Chiến đấu','Khoảng cách đánh tính từ chỗ bắt đầu up; 0 = đánh toàn map.')),'Khoảng cách đánh (0 = toàn map)','combat.attackRange');
+  if(current.role==='BUFFER'){attackRange.disabled=true;const lbl=attackRange.closest?.('label');lbl?.classList?.add?.('locked');if(lbl)lbl.title='Chỉ dành cho vai trò Đánh quái';const span=lbl?.children?.[0];span?.append?.(el('span','chỉ ô Đánh quái','tag'));}
  }
  else if(tab==='Lên cấp'){progressionFields(f);}
  else if(tab==='Nhóm / Buff'){
@@ -615,17 +797,20 @@ function featureFields(){const f=$('featureFields');f.replaceChildren();const ch
   const pf=grid(party);field(pf,'Vai trò nhóm','party.role','text',[['REQUEST','Xin vào nhóm'],['INVITE','Mời vào nhóm']]);
   field(pf,'Ô trưởng nhóm (tuỳ chọn)','party.leaderSlot','text',[['','Không chọn'],...slots.filter(s=>s.id!==current.slot).map(s=>[s.id,'Ô '+s.id+(s.snapshot?.characterName?' · '+s.snapshot.characterName:'')])]);
   field(pf,'Tên trưởng nhóm','party.leaderName');field(pf,'Tên thành viên mời','party.members').placeholder='Cách nhau bởi dấu phẩy';
-  if(current.role!=='BUFFER')f.append(el('p','Các mục buff bên dưới chỉ áp dụng khi vai trò là Quạt buff.','notice'));
-  const buff=section(f,'Auto buff');const bc=grid(buff,'checks');for(const [label,key] of [['Buff','buff'],['Hồi sinh','revive'],['Tới buff xa','farBuff'],['Tới hồi sinh xa','farRevive']])check(bc,label,'buff.'+key);
+  if(current.role!=='BUFFER')f.append(el('p','Các mục Auto buff bên dưới chỉ dành cho vai trò Quạt buff (đã khoá với ô Đánh quái).','notice'));
+  const buffHost=current.role==='BUFFER'?f:el('fieldset',undefined,'role-locked-group');
+  if(current.role!=='BUFFER'){buffHost.disabled=true;f.append(buffHost);}
+  const buff=section(buffHost,'Auto buff');const bc=grid(buff,'checks');for(const [label,key] of [['Buff','buff'],['Hồi sinh','revive'],['Tới buff xa','farBuff'],['Tới hồi sinh xa','farRevive']])check(bc,label,'buff.'+key);
   const bf=grid(buff);field(bf,'Mục tiêu','buff.target','text',[['BY_NAME','Theo tên'],['LEADER','Trưởng nhóm']]);field(bf,'Tên mục tiêu','buff.targetName');
-  targetCheckboxes(f);
-  const station=section(f,'Buff xa & điểm chờ','Quạt phục vụ các ô được tick. Ưu tiên hồi sinh, ô lâu chưa buff, rồi ô gần nhất; gộp các ô cùng map/khu. Với ô được tick, Quạt đọc hiệu ứng thật trên mục tiêu: sau khi nhận diện skill nào tạo hiệu ứng nào (thấy khớp 2 lần), chỉ buff lại khi hiệu ứng sắp hết; trước đó tạm tính theo lần gửi skill.');
+  targetCheckboxes(buffHost);
+  const station=section(buffHost,'Buff xa & điểm chờ','Quạt phục vụ các ô được tick. Ưu tiên hồi sinh, ô lâu chưa buff, rồi ô gần nhất; gộp các ô cùng map/khu. Với ô được tick, Quạt đọc hiệu ứng thật trên mục tiêu: sau khi nhận diện skill nào tạo hiệu ứng nào (thấy khớp 2 lần), chỉ buff lại khi hiệu ứng sắp hết; trước đó tạm tính theo lần gửi skill.');
   check(grid(station,'checks'),'Buff xa: tới buff rồi quay về điểm chờ','buff.returnAfterBuff');
   const sf=grid(station);field(sf,'Điểm chờ','buff.anchorMode','text',[['ZONE_POLE','Cột khu'],['START_POSITION','Vị trí lúc bắt đầu']]);mapField(sf,'Map điểm chờ','buff.followMap');number(sf,'MP dự trữ (%)','buff.mpReserve');
-  const legacy=section(f,'Tương thích profile cũ','Chỉ dùng khi chưa tick ô mục tiêu nào.');const lf=grid(legacy);check(lf,'Bám mục tiêu cũ khi chưa chọn ô','buff.followTarget');number(lf,'Số khu tối đa khi tìm mục tiêu','buff.followZoneCount');
-  const skills=slots.find(s=>s.id===current.slot)?.snapshot.skills||[],sk=section(f,'Skill buff',skills.length?undefined:'Danh sách skill có khi nhân vật vào game.'),list=grid(sk,'checks');
+  const legacy=section(buffHost,'Tương thích profile cũ','Chỉ dùng khi chưa tick ô mục tiêu nào.');const lf=grid(legacy);check(lf,'Bám mục tiêu cũ khi chưa chọn ô','buff.followTarget');number(lf,'Số khu tối đa khi tìm mục tiêu','buff.followZoneCount');
+  const skills=slots.find(s=>s.id===current.slot)?.snapshot.skills||[],sk=section(buffHost,'Skill buff',skills.length?undefined:'Danh sách skill có khi nhân vật vào game.'),list=grid(sk,'checks');
   const all=el('label',undefined,'check'),input=el('input');input.type='checkbox';input.checked=current.buff.skills==='ALL_BUFF';input.onchange=()=>{current.buff.skills=input.checked?'ALL_BUFF':[];featureFields();};all.append(input,el('span','Toàn bộ skill buff đã học'));list.append(all);
   for(const skill of skills){const l=el('label',undefined,'check'),c=el('input');c.type='checkbox';c.checked=current.buff.skills==='ALL_BUFF'||current.buff.skills.includes(skill.id);c.onchange=()=>{if(current.buff.skills==='ALL_BUFF')current.buff.skills=skills.map(s=>s.id);current.buff.skills=c.checked?[...new Set([...current.buff.skills,skill.id])]:current.buff.skills.filter(id=>id!==skill.id);input.checked=false;};l.append(c,el('span',skill.name+' · ID '+skill.id));list.append(l);}
+  if(current.role!=='BUFFER')lockContainer(buffHost,'Chỉ dành cho vai trò Quạt buff');
  }
  else if(tab==='Nhặt / Lọc'){const g=grid(section(f,'Nhặt đồ'));number(g,'Khoảng cách nhặt','loot.range');itemPicker(f,'loot.filter','Item lọc');}
  else if(tab==='NV hằng ngày'){
@@ -656,6 +841,7 @@ function featureFields(){const f=$('featureFields');f.replaceChildren();const ch
  }
  else if(tab==='Tàn sát'){
   const combatSection=section(f,'Đánh quái','Tự tắt với vai trò Quạt buff. Các mục chưa hỗ trợ được gom vào khối thu gọn bên dưới.');
+  if(current.role==='BUFFER')combatSection.append(el('p','Chỉ dành cho ô Đánh quái. Với Quạt buff, các mục đánh quái luôn tự tắt.','notice'));
   renderUnsupportedGroup(combatSection,[
    ['Quái thường','combat.normal','combat.normal'],
    ['Tinh anh','combat.elite','combat.elite'],
@@ -667,6 +853,7 @@ function featureFields(){const f=$('featureFields');f.replaceChildren();const ch
    ['Dùng phân thân','combat.useClone','combat.useClone'],
    ['Hồi sinh lượng','combat.autoHsl','combat.autoHsl']
   ]);
+  if(current.role==='BUFFER')lockContainer(combatSection,'Chỉ dành cho vai trò Đánh quái');
  }
  else if(tab==='Đập đồ'){
   const manual=section(f,'Đập đồ thủ công trong app','Form riêng để tự chọn từng trang bị, đá/bảo hiểm và phương pháp nâng cấp.');
@@ -1144,6 +1331,7 @@ $('notifyClose').onclick=()=>{$('notifySecret').value='';$('notify').close();};
 $('notifyForm').onsubmit=e=>{e.preventDefault();return busy($('notifySave'),'Đang lưu…',async()=>{try{const cfg=notifyConfig(),secret=$('notifySecret').value;if(secret){await api('notify','PUT',{...cfg,enabled:false});await api('notify/credentials','PUT',{secret});$('notifySecret').value='';}const saved=await api('notify','PUT',cfg);$('notifyStatus').textContent=notifyStatusText(saved);$('notifyError').textContent='';}catch(err){report(err,'notifyError');}});};
 $('notifyTest').onclick=()=>busy($('notifyTest'),'Đang gửi…',async()=>{try{await api('notify/test','POST',{});$('notifyStatus').textContent='Đã xếp hàng gửi thử; đóng và mở lại để xem kết quả.';$('notifyError').textContent='';}catch(err){report(err,'notifyError');}});
 
+if($('modName')){const unlockModName=()=>{$('modName').readOnly=false;};$('modName').addEventListener?.('focus',unlockModName);$('modName').addEventListener?.('pointerdown',unlockModName);}
 if($('modUploadForm'))$('modUploadForm').onsubmit=e=>{
  e.preventDefault();
  const file=$('modFile')?.files?.[0],name=$('modName')?.value?.trim();
