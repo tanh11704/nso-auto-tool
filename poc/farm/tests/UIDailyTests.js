@@ -51,7 +51,7 @@ card=slotCard(running);
 assert.match(text(card),/NV hằng ngày: Đang làm nhiệm vụ hằng ngày · lượt 7\\/20/);
 assert.ok(all(card,n=>n.tag==='button').some(b=>b.textContent==='Dừng NV ngày'),'stop button while questing');
 assert.equal(activity({...base,reason:'DAILY_STALLED'}),'Nhiệm vụ hằng ngày: Dừng: 10 phút không tiến triển (đầy hành trang hoặc loại nhiệm vụ auto chưa làm được) · đang bật lại đánh quái');
-assert.equal(dailyResult('REFUSED_NOT_IN_GAME'),'Game từ chối: NOT_IN_GAME');
+assert.equal(dailyResult('REFUSED_NOT_IN_GAME'),'Game từ chối: Chờ nhân vật vào game.');
 assert.equal(dailyResult('DONE_RETURN_FAILED'),'Hoàn thành · không về được map up');
 assert.ok(!all(slotCard({...base,role:'BUFFER'}),n=>n.tag==='button').some(b=>/NV ngày/.test(b.textContent)),'no daily button on a Fan');
 assert.ok(!all(slotCard({...base,state:'LOGGING_IN'}),n=>n.tag==='button').some(b=>/NV ngày/.test(b.textContent)),'no daily button before the slot runs');

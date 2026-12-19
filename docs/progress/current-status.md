@@ -1,4 +1,19 @@
-# Current status — 05/12/2026
+# Trạng thái ngày 19/12/2026
+
+Đối chiếu [review A–H](../roadmap/review-2026-12/README.md) với [mã và hướng dẫn farm](../../poc/farm/README.md).
+
+| Plan | Đã có trong mã và kiểm tra offline | Còn phải xác nhận |
+|---|---|---|
+| A | Quản lý mất kết nối, bảo trì, múi giờ, cảnh báo, hành trang và giới hạn chết | Kênh thông báo, hành vi server khi gián đoạn |
+| B | Đổi map theo cấp, cộng điểm, tự trang bị và dùng sách theo dữ liệu đã ghi nhận | Xác nhận giao dịch và điều kiện trên từng server |
+| C | Lọc nhặt, xử lý hành trang, quái, PK và phân thân | Đối chiếu vật phẩm và di chuyển thật |
+| D | Quạt tự buff, ưu tiên kỹ năng, đến nhiều mục tiêu rồi về | Hiệu ứng và vị trí thật. Đánh khi rảnh vẫn bị khóa |
+| E | Lịch ngày, Tà Thú, hang động, chuỗi Ameji và ngưỡng chặn mua | Menu, tiến độ và lượt thực tế |
+| F | SOCKS5 dự phòng tùy chọn, hạn mức nghỉ, cảnh báo IP và phiên bản | Proxy thật và lời thoại server |
+| G | Bảng, lịch sử, lô, mẫu, áp nóng, giao diện hai kích thước điện thoại | ETA và thông báo trên thiết bị thực |
+| H | Đo worker, kiểm danh mục, kiểm thử packet và checklist | Docker Linux chưa chạy lại, VPS và live còn mở |
+
+Xem [checklist](../runbooks/live-acceptance-checklist.md). Những phần từ ngày 05/12 trở về trước là lịch sử, kể cả phạm vi nền tảng cũ.
 
 ## Cập nhật 05/12/2026 — ALL_BUFF / login / activate và gate P5
 

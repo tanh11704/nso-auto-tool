@@ -181,6 +181,13 @@ public final class LegacyBridge {
             Object[] bag=(Object[])get("aM","b",cls("[LaT;"),ch);
             if(bag!=null){m.put("bagSize",bag.length);m.put("bagFree",Arrays.stream(bag).filter(Objects::isNull).count());}
             m.put("exp",get("aM","ar",long.class,ch));
+            // bP.a(JZ)V subtracts c[level] from cumulative EXP, storing the remainder in aM.at.
+            int level=((Number)m.get("level")).intValue();
+            long[] costs=(long[])get("bP","c",long[].class,null);
+            long earned=(long)get("aM","at",long.class,ch);
+            if(costs!=null&&level>=0&&level<costs.length&&earned>=0&&earned<costs[level]){
+                m.put("levelExp",earned);m.put("levelCost",costs[level]);
+            }
             List<Object> schools=new ArrayList<>();Object[] schoolRows=(Object[])access.get("bP","a",cls("[Lbe;"),null);if(schoolRows!=null)for(Object school:schoolRows)if(school!=null){int id=(int)access.get("be","E",int.class,school);String label=Objects.toString(access.get("be","n",String.class,school),"");if(id>=1&&id<=6)schools.add(Map.of("id",id,"name",label));}m.put("schools",schools);
             m.put("school",inventory.world().school());m.put("gender",inventory.world().gender());
             var world=inventory.world();m.put("hpPotions",world.bag().stream().filter(i->i.type()==16).mapToInt(LegacyInventory.Item::count).sum());m.put("mpPotions",world.bag().stream().filter(i->i.type()==17).mapToInt(LegacyInventory.Item::count).sum());

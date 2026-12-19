@@ -1,0 +1,30 @@
+soak minutes=30 workers=8 calls=18816 errors=0 warmupSeconds=300
+slot 1 avgMiB 27.68 peakMiB 35.11 cpuPct -1.000
+PASS slot 1 rssMB 35->27 slopeMBperHour -11.8 threads 32..33 fds 368..368 samples 50
+slot 2 avgMiB 28.01 peakMiB 34.23 cpuPct -1.000
+PASS slot 2 rssMB 34->27 slopeMBperHour -11.1 threads 31..32 fds 368..368 samples 50
+slot 3 avgMiB 28.40 peakMiB 44.92 cpuPct -1.000
+PASS slot 3 rssMB 34->29 slopeMBperHour -11.8 threads 31..32 fds 368..368 samples 50
+slot 4 avgMiB 28.49 peakMiB 49.06 cpuPct -1.000
+PASS slot 4 rssMB 34->27 slopeMBperHour -13.9 threads 31..32 fds 368..368 samples 50
+slot 5 avgMiB 28.77 peakMiB 44.64 cpuPct -1.000
+PASS slot 5 rssMB 38->30 slopeMBperHour -11.4 threads 31..32 fds 368..368 samples 50
+slot 6 avgMiB 28.67 peakMiB 47.58 cpuPct -1.000
+PASS slot 6 rssMB 38->29 slopeMBperHour -15.4 threads 31..32 fds 368..368 samples 50
+slot 7 avgMiB 28.91 peakMiB 47.48 cpuPct -1.000
+PASS slot 7 rssMB 37->27 slopeMBperHour -16.7 threads 31..32 fds 368..368 samples 50
+slot 8 avgMiB 28.81 peakMiB 48.11 cpuPct -1.000
+PASS slot 8 rssMB 35->30 slopeMBperHour -17.0 threads 31..32 fds 368..368 samples 50
+VERDICT PASS (offline worker only; in-game/network soak is P6)
+metrics: /private/tmp/nso-poc/soak-xhlLoi/metrics
+
+Supplement: original cpuPct=-1 unavailable, original fds includes mapped images.
+Corrected ps %cpu and numeric lsof FD only, after 300 seconds.
+slot 1 cpuPct 1.908 fds 12..12 samples 49
+slot 2 cpuPct 1.841 fds 12..12 samples 49
+slot 3 cpuPct 1.800 fds 12..12 samples 49
+slot 4 cpuPct 1.735 fds 12..12 samples 49
+slot 5 cpuPct 1.745 fds 12..12 samples 49
+slot 6 cpuPct 1.618 fds 12..12 samples 49
+slot 7 cpuPct 1.618 fds 12..13 samples 49
+slot 8 cpuPct 1.651 fds 12..14 samples 49

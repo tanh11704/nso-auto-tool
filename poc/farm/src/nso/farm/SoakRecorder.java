@@ -23,7 +23,9 @@ public final class SoakRecorder {
     public interface ProcessStats { Map<String,Object> sample(long pid); }
     public SoakRecorder(Path root){this(root,SoakRecorder::hostStats);}
     static Map<String,Object> hostStats(long pid){
-        return nso.poc.common.Platform.os()==nso.poc.common.Platform.Os.LINUX?linuxStats(Path.of("/proc"),pid):macStats(pid);
+        var result=nso.poc.common.Platform.os()==nso.poc.common.Platform.Os.LINUX?linuxStats(Path.of("/proc"),pid):macStats(pid);
+        ProcessHandle.of(pid).flatMap(p->p.info().totalCpuDuration()).ifPresent(t->result.put("cpuMs",t.toMillis()));
+        return result;
     }
     /** Linux: VmRSS and Threads from /proc/PID/status, open descriptors from /proc/PID/fd (same owner only). */
     static Map<String,Object> linuxStats(Path proc,long pid){
@@ -70,8 +72,10 @@ public final class SoakRecorder {
         if(rss!=null&&rss.trim().matches("[0-9]+"))out.put("rssKb",Long.parseLong(rss.trim()));
         String threads=run("/bin/ps","-M","-p",Long.toString(pid));
         if(threads!=null){long lines=threads.lines().filter(l->!l.isBlank()).count();if(lines>1)out.put("threads",lines-1);}
-        String fds=run("/usr/sbin/lsof","-n","-P","-p",Long.toString(pid));
-        if(fds!=null){long lines=fds.lines().filter(l->!l.isBlank()).count();if(lines>1)out.put("openFiles",lines-1);}
+        String cpu=run("/bin/ps","-o","%cpu=","-p",Long.toString(pid));
+        if(cpu!=null&&cpu.trim().matches("[0-9]+([.,][0-9]+)?"))out.put("cpuPct",Double.parseDouble(cpu.trim().replace(',','.')));
+        String fds=run("/usr/sbin/lsof","-n","-P","-p",Long.toString(pid),"-Ff");
+        if(fds!=null){long lines=fds.lines().filter(l->l.matches("f[0-9]+")).count();if(lines>0)out.put("openFiles",lines);}
         return out;
     }
     private static String run(String... command) {

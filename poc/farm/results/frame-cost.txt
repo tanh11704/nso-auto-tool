@@ -1,0 +1,7 @@
+176x220 fps=0 measured=0.00 cpuPct=5.15 avgMiB=74.96 peakMiB=112.47
+176x220 fps=2 measured=2.00 cpuPct=2.64 avgMiB=48.32 peakMiB=77.22
+176x220 fps=10 measured=10.00 cpuPct=7.77 avgMiB=51.19 peakMiB=58.20
+800x480 fps=0 measured=0.00 cpuPct=4.11 avgMiB=93.40 peakMiB=138.08
+800x480 fps=2 measured=2.00 cpuPct=4.66 avgMiB=91.15 peakMiB=110.31
+800x480 fps=10 measured=10.00 cpuPct=21.79 avgMiB=59.44 peakMiB=87.84
+metrics: /private/tmp/nso-poc/soak-t2Qpdm/metrics

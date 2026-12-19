@@ -17,6 +17,12 @@ public final class FarmDaemon implements AutoCloseable {
     private final SlotManager manager;
     private final ModStore mods;
     private final Accounts accounts;
+    private final Dashboard dashboard;
+    private final Semaphore batch=new Semaphore(1);
+    private final Set<String> pendingStarts=new HashSet<>();
+    private void stopSlot(String id)throws Exception{
+        synchronized(pendingStarts){pendingStarts.remove(id);manager.stop(id);}
+    }
     private final Users users;
     private final Notifier notifier;
     private final String token,origin;
@@ -95,6 +101,7 @@ public final class FarmDaemon implements AutoCloseable {
         this(root,port,fake,secrets,approvedPolicyFile,live,resolver,remote,java.time.ZoneId.systemDefault());
     }
     FarmDaemon(Path root,int port,boolean fake,Secrets secrets,Path approvedPolicyFile,boolean live,Resolver resolver,RemoteAccess remote,java.time.ZoneId zone)throws Exception {
+        dashboard=new Dashboard(root);
         this.remote=remote;
         this.fake=fake;
         this.live=live&&!fake;
@@ -377,6 +384,7 @@ public final class FarmDaemon implements AutoCloseable {
             }
             if(path.equals("/api/info")&&method.equals("GET")){
                 Map<String,Object> info=new LinkedHashMap<>(Map.of("role",role,"username",sessionUser,"unsupported",LegacyBridge.unsupportedPaths(),"grinderRequired",LegacyBridge.grinderRequiredPaths(),"mode",fake?"fake":live?"live":p5==null?"offline":"p5","liveEnabled",live||p5!=null,"profileApprovalRequired",!live&&(p5==null||p5.profileApprovalRequired()),"appEntries",NativeApp.entries(),"message",fake?"Mô phỏng offline; chưa kết nối game.":live?"Chạy thật: ô Chung IP kết nối trực tiếp, ô IP riêng đi qua proxy SOCKS5 của nó; worker chỉ ra mạng qua relay đã ghim, proxy lỗi thì ô dừng.":p5==null?"P5 chưa mở; cấu hình đang offline.":"P5: ô "+p5.slot()+" → "+p5.ip()+":"+p5.port()+"; hết hạn "+p5.deadline()));
+                info.put("sharedWarningThreshold",Math.max(0,Integer.getInteger("nso.farm.sharedWarningThreshold",3)));
                 info.putAll(manager.timeInfo());json(x,200,info);
                 return;
             }
@@ -455,7 +463,7 @@ public final class FarmDaemon implements AutoCloseable {
                 return;
             }
             if(path.equals("/api/proxies")&&method.equals("GET")){
-                json(x,200,manager.proxies());
+                json(x,200,manager.poolStatus());
                 return;
             }
             String[] parts=path.split("/");
@@ -479,6 +487,7 @@ public final class FarmDaemon implements AutoCloseable {
                     return;
                 }
                 if(parts.length==5&&parts[4].equals("credentials")&&method.equals("PUT")){
+                    manager.checkAccountEditable(accId);
                     accounts.credentials(accId,Data.str(body(x),"password").toCharArray());
                     ok(x);
                     return;
@@ -499,17 +508,68 @@ public final class FarmDaemon implements AutoCloseable {
                     return;
                 }
             }
+            if(admin&&path.equals("/api/templates/preview")&&method.equals("POST")){
+                var req=body(x);json(x,200,manager.preview(Data.str(req,"slot"),req));return;
+            }
+            if(admin&&path.equals("/api/templates")){
+                if(method.equals("GET")){json(x,200,dashboard.templates());return;}
+                if(method.equals("POST")){
+                    var req=body(x);
+                    dashboard.saveTemplate(Data.str(req,"name"),manager.profile(Data.str(req,"slot")));
+                    ok(x);return;
+                }
+            }
+            if(admin&&path.equals("/api/slots/bulk")&&method.equals("POST")){
+                var req=body(x);String action=Data.str(req,"action");
+                if(!Set.of("start","stop","daily","ta-thu").contains(action)||!(req.get("ids") instanceof List<?> ids)
+                    ||ids.isEmpty()||ids.size()>16||new HashSet<>(ids).size()!=ids.size())throw new IllegalArgumentException("INVALID_BATCH");
+                for(Object id:ids)Profiles.id(id instanceof String s?s:"");
+                boolean starting=action.equals("start");
+                if(starting&&!batch.tryAcquire())throw new IllegalStateException("BATCH_BUSY");
+                var results=new LinkedHashMap<String,Object>();
+                try{
+                    if(starting)synchronized(pendingStarts){for(Object raw:ids)pendingStarts.add((String)raw);}
+                    for(Object raw:ids){
+                        String id=(String)raw;
+                        if(starting&&!results.isEmpty())Thread.sleep(3000);
+                        try{
+                            switch(action){
+                                case "start"->{
+                                    synchronized(pendingStarts){
+                                        if(!pendingStarts.remove(id))throw new IllegalStateException("BATCH_CANCELLED");
+                                        manager.start(id);
+                                    }
+                                }
+                                case "stop"->stopSlot(id);
+                                case "daily"->manager.daily(id,"start");
+                                case "ta-thu"->manager.taThu(id,"start");
+                            }
+                            results.put(id,Map.of("ok",true));
+                        }catch(Exception error){results.put(id,Map.of("error",safe(error)));}
+                    }
+                }finally{
+                    if(starting){
+                        synchronized(pendingStarts){pendingStarts.clear();}
+                        batch.release();
+                    }
+                }
+                json(x,200,results);return;
+            }
             if(parts.length>=4&&parts[2].equals("slots")) {
                 String id=parts[3];
                 Profiles.id(id);
                 if(parts.length==4&&method.equals("DELETE")){
-                    manager.delete(id);
+                    synchronized(pendingStarts){pendingStarts.remove(id);manager.delete(id);}
                     ok(x);
                     return;
                 }
                 if(parts.length==5){
                     String op=parts[4];
                     if(op.equals("school")&&method.equals("POST")){json(x,200,manager.chooseSchool(id,Data.integer(body(x),"school",1,6)));return;}
+                    if(op.equals("metrics")&&method.equals("GET")){
+                        manager.profile(id);
+                        json(x,200,dashboard.metrics(id,x.getRequestURI().getRawQuery(),System.currentTimeMillis()));return;
+                    }
                     if(op.equals("events")&&method.equals("GET")) {
                         String query=x.getRequestURI().getRawQuery();long since=-1;
                         if(query!=null){if(!query.matches("since=[0-9]{1,18}"))throw new IllegalArgumentException("INVALID_EVENT_SINCE");since=Long.parseLong(query.substring(6));}
@@ -538,7 +598,7 @@ public final class FarmDaemon implements AutoCloseable {
                         return;
                     }
                     if(op.equals("stop")&&method.equals("POST")){
-                        manager.stop(id);
+                        stopSlot(id);
                         ok(x);
                         return;
                     }

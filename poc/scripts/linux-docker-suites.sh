@@ -15,7 +15,15 @@ suites)
     run "$t" java -Djava.awt.headless=true -Dnso.poc.home=$here -cp "$cp" "nso.farm.$t"
   done
   for t in PacketMappingTests NativeAppTests; do
-    run "$t" deny_network java -Djava.awt.headless=true -Duser.home="$NSO_POC_ROOT/fixture-$t" -javaagent:"$out/nso-poc.jar=$lib/game.jar" -cp "$cp" "nso.farm.$t" "$lib/game.jar"
+    count=1
+    if [ "$t" = PacketMappingTests ]; then count=${NSO_PACKET_REPEAT:-1}; fi
+    case "$count" in [1-9]|[1-4][0-9]|50) ;; *) exit 2 ;; esac
+    i=1
+    while [ "$i" -le "$count" ]; do
+      mkdir -p "$NSO_POC_ROOT/fixture-$t-$i"
+      run "$t-$i" deny_network java -Djava.awt.headless=true -Duser.home="$NSO_POC_ROOT/fixture-$t-$i" -javaagent:"$out/nso-poc.jar=$lib/game.jar" -cp "$cp" "nso.farm.$t" "$lib/game.jar"
+      i=$((i+1))
+    done
   done
   run BridgeTests java -Djava.awt.headless=true -Dnso.poc.home=$here -cp "$cp" nso.farm.BridgeTests "$out/nso-poc.jar"
   # Worker self-check: a netns with an extra (dummy) interface must make the real worker refuse to boot.

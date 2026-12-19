@@ -87,12 +87,21 @@ public final class PacketMappingTests {
             long deadline=System.currentTimeMillis()+15000;
             while(MIDletBridge.getCurrentMIDlet()==null&&System.currentTimeMillis()<deadline)Thread.sleep(10);
             var midlet=MIDletBridge.getCurrentMIDlet();check(midlet!=null,"MIDlet startup");
+            deadline=System.currentTimeMillis()+15000;
             while(System.currentTimeMillis()<deadline&&(MIDletBridge.getMIDletAccess()==null||MIDletBridge.getMIDletAccess().getDisplayAccess()==null||MIDletBridge.getMIDletAccess().getDisplayAccess().getCurrent()==null))Thread.sleep(10);
             check(MIDletBridge.getMIDletAccess()!=null&&MIDletBridge.getMIDletAccess().getDisplayAccess().getCurrent()!=null,"display startup");
             r=new LegacyAccess(midlet.getClass().getClassLoader());type("bv");LegacyGuardAgent.require();
             // Let the splash screen finish resetting the connection before installing the mock world.
+            deadline=System.currentTimeMillis()+15000;
             while(!type("bW").isInstance(r.get("a","a",type("cq"),null))&&System.currentTimeMillis()<deadline)Thread.sleep(50);
             check(type("bW").isInstance(r.get("a","a",type("cq"),null)),"login screen startup");
+            // Only in this isolated test JVM: a.run() loops on a.k:Z and returns at bytecode 577.
+            // Wait for the last update before installing coordinates on a map without real terrain.
+            Thread loop=Thread.getAllStackTraces().entrySet().stream()
+                .filter(e->Arrays.stream(e.getValue()).anyMatch(frame->frame.getClassName().equals("a")&&frame.getMethodName().equals("run")))
+                .map(Map.Entry::getKey).findFirst().orElseThrow(()->new AssertionError("no client update loop"));
+            put("a","k",boolean.class,null,false);
+            loop.join(5000);check(!loop.isAlive(),"client update loop did not finish");
             int attempts=NetAudit.attempts();Object fetched=r.invoke("bv","s",String.class,null,new Class<?>[0]);check(fetched==null&&NetAudit.attempts()==attempts,"fetch was not blocked before I/O");ok("bv.s patched in memory before HTTP/DNS, original JAR unchanged");
             var port=new LegacyGamePort(r);port.preflight();ok("login/select/buff/revive/activate descriptors resolve against real PC classes");
             var p=Profiles.defaults("02");p.put("role","BUFFER");Data.section(p,"account").put("username","fixture");Data.section(p,"buff").put("targetName","fixtureTarget");
@@ -170,7 +179,9 @@ public final class PacketMappingTests {
             put("aM","co",int.class,pole,15);check(port.zonePole()==null,"unavailable pole used");put("aM","co",int.class,pole,0);
             ok("station resolves the exact zone NPC13 and rejects unavailable NPC state15 in the real binary");
             Data.section(p,"buff").put("returnAfterBuff",true);Data.section(p,"buff").put("skills",List.of(10,67,72));port.activate(p,true);
-            long tripNow=System.currentTimeMillis();List<Object> tripPackets=capture(()->{
+            // Isolate the trip from the previous burst and use one logical clock for all ticks.
+            for(Object skill:r.list(r.get("aM","y",type("cu"),self)))put("bj","aH",long.class,skill,0L);
+            long tripNow=Math.max(now+6000,System.currentTimeMillis());List<Object> tripPackets=capture(()->{
                 for(int n=0;n<3;n++){port.tickFollow(p,tripNow+n*1000);check(port.tickBuff(p,tripNow+n*1000).containsKey("sentSkillId"),"station failed to cast selected burst: "+port.buffReason());}
                 port.tickFollow(p,tripNow+3000);check(!port.tickBuff(p,tripNow+3000).containsKey("sentSkillId"),"cast after returning");
             });

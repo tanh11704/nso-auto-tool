@@ -39,6 +39,10 @@ const labels=card=>all(card,n=>n.tag==='button').map(b=>b.textContent);
   assert.match($('banner').textContent,/^CHỈ XEM · /);
  })()`,context);
  console.log('PASS a viewer token signs in read-only: body.viewer set and the banner says CHỈ XEM');
+ for(const id of ['dashboardActions','selectionTools','browserNotify','cloneSlot','profileTools','bulkStart','bulkStop'])
+  assert.equal(document.getElementById(id).hidden,true,id);
+ vm.runInContext('renderTable(slots)',context);
+ assert.equal(all(document.getElementById('tableWrap'),n=>n.type==='checkbox').length,0);
  const viewerCard=vm.runInContext(`slotCard(slots[0])`,context);
  assert.deepEqual(labels(viewerCard),['Xem game']);
  console.log('PASS viewer cards keep progress but offer only “Xem game” (no settings, daily or Tà Thú controls)');

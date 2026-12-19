@@ -15,13 +15,16 @@ public final class SoakOffline {
     public static void main(String[] args)throws Exception {
         int minutes=Integer.parseInt(args[0]),count=Integer.parseInt(args[1]);Path state=Path.of(args[2]);
         if(!state.toString().startsWith(nso.poc.common.Platform.runtimeRoot()+"/"))throw new IllegalArgumentException("STATE_MUST_BE_UNDER_RUNTIME_ROOT "+nso.poc.common.Platform.runtimeRoot());
-        if(minutes<1||minutes>24*60||count<1||count>4)throw new IllegalArgumentException("1-1440 minutes, 1-4 workers");
+        if(minutes<1||minutes>24*60||count<1||count>16)throw new IllegalArgumentException("1-1440 minutes, 1-16 workers");
+        String heap=System.getenv("NSO_WORKER_HEAP_MIB");
+        if(heap!=null)System.out.println("heapLimitMiB="+heap);
         List<NsoPoc.Runtime> runtimes=new ArrayList<>();var recorder=new SoakRecorder(state);
         long warmup=Math.min(5,Math.max(1,minutes/6))*60_000L,end=System.currentTimeMillis()+minutes*60_000L,started=System.currentTimeMillis();
         int calls=0,errors=0;
         try {
             for(int i=1;i<=count;i++) {
                 var c=NsoPoc.Config.parse(new String[]{},0);c.farmGuard=true;c.extraProps.add("nso.farm.guard=true");
+                ProcessWorker.heapLimit(c,heap);
                 c.state=state.resolve(String.format("%02d",i));
                 if(System.getProperty("nso.soak.jar")!=null)c.pocJar=Path.of(System.getProperty("nso.soak.jar")); // isolated build, active JAR untouched
                 if(!c.sandbox)throw new IllegalStateException("OS sandbox required");
@@ -58,13 +61,19 @@ public final class SoakOffline {
             List<Map<String,Object>> rows=new ArrayList<>();
             for(String line:Files.readAllLines(state.resolve("metrics/slot-"+String.format("%02d",i)+".jsonl")))rows.add(Data.object(line));
             var after=rows.stream().filter(r->((Number)r.get("uptimeSeconds")).longValue()*1000>=warmup&&r.containsKey("rssKb")).toList();
-            if(after.size()<2){System.out.println("INCONCLUSIVE slot "+i+": fewer than 2 samples after warm-up");continue;}
+            if(after.size()<2){ok=false;System.out.println("INCONCLUSIVE slot "+i+": fewer than 2 samples after warm-up");continue;}
             double n=after.size(),sx=0,sy=0,sxx=0,sxy=0;
             for(var r:after){double x=((Number)r.get("uptimeSeconds")).doubleValue()/3600,y=((Number)r.get("rssKb")).doubleValue()/1024;sx+=x;sy+=y;sxx+=x*x;sxy+=x*y;}
             double slope=(n*sxy-sx*sy)/Math.max(1e-9,n*sxx-sx*sx);
             long tMin=after.stream().mapToLong(r->((Number)r.getOrDefault("threads",0L)).longValue()).min().orElse(0),tMax=after.stream().mapToLong(r->((Number)r.getOrDefault("threads",0L)).longValue()).max().orElse(0);
             long fMin=after.stream().mapToLong(r->((Number)r.getOrDefault("openFiles",0L)).longValue()).min().orElse(0),fMax=after.stream().mapToLong(r->((Number)r.getOrDefault("openFiles",0L)).longValue()).max().orElse(0);
             long rssFirst=((Number)after.get(0).get("rssKb")).longValue()/1024,rssLast=((Number)after.get(after.size()-1).get("rssKb")).longValue()/1024;
+            var first=after.get(0);var last=after.get(after.size()-1);
+            var memory=after.stream().mapToDouble(v->((Number)v.get("rssKb")).doubleValue()/1024).summaryStatistics();
+            double cpu=first.get("cpuMs") instanceof Number a&&last.get("cpuMs") instanceof Number b?
+                (b.doubleValue()-a.doubleValue())/10/(((Number)last.get("uptimeSeconds")).doubleValue()-((Number)first.get("uptimeSeconds")).doubleValue()):after.stream()
+                .filter(v->v.get("cpuPct") instanceof Number).mapToDouble(v->((Number)v.get("cpuPct")).doubleValue()).average().orElse(-1);
+            System.out.printf(Locale.ROOT,"slot %d avgMiB %.2f peakMiB %.2f cpuPct %.3f%n",i,memory.getAverage(),memory.getMax(),cpu);
             // Heuristic bounds; a short run cannot separate heap growth before the first full GC from a leak.
             boolean threads=tMax-tMin<=5,fds=fMax-fMin<=10,rss=minutes<30||slope<=50;
             ok&=threads&&fds&&rss;

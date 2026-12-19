@@ -10,18 +10,18 @@ function authHeader(){
  return 'Bearer '+token;
 }
 async function api(path,method='GET',body){const r=await fetch('/api/'+path,{method,headers:{Authorization:authHeader(),...(body===undefined?{}:{'Content-Type':'application/json'})},body:body===undefined?undefined:JSON.stringify(body)});if(!r.ok){if(r.status===401)rememberToken('');let e;try{e=await r.json();}catch{e={error:'HTTP '+r.status};}throw Error(e.error);}return r.json();}
-const errorMessages={UNSUPPORTED_IDLE_GRIND:"Quạt chưa hỗ trợ đánh khi rảnh.",INVALID_SKILLS:"Chọn ít nhất một skill hợp lệ trong mỗi danh sách.",SKILL_NOT_LEARNED:"Quạt chưa học skill đã chọn. Kiểm tra cả danh sách riêng.",MOB_FILTER_EMPTY:'Chọn ít nhất một loại quái trong Tàn sát.',INVENTORY_LIST_REQUIRED:'Chọn thao tác và ID được phép dọn trong Nhặt / Lọc.',FARM_TRIP_ACTIVE:'Chờ kết thúc chuyến đi hoặc dừng farm trước khi điều khiển.',VIEWER_READ_ONLY:'Bạn đang dùng link chỉ xem: không thể thay đổi cài đặt hay điều khiển ô.',UNAUTHORIZED:'Token đã hết hạn (daemon vừa khởi động lại). Mở link “Mở dashboard (tự đăng nhập)” mà daemon in ra, hoặc dán token mới.',INVALID_ACCESS_TOKEN:'Token không hợp lệ. Hãy dán đúng chuỗi 64 ký tự 0–9/a–f từ file token, không dán lệnh hoặc đường dẫn.',UNSUPPORTED_FAR_BUFF:'Bật chế độ tới buff rồi quay về trong Nhóm / Buff để dùng buff xa.',P5_WINDOW_EXPIRED:'Lượt thử P5 đã hết thời gian.',PINNED_SERVER_CHANGED:'Server đã chọn nằm ngoài lượt P5 đang mở.',PROXY_GCF_NOT_READY:'Chế độ P5 cũ chỉ chạy Chung IP; dùng --mode live để chạy qua proxy.',PROXY_DOWN:'Proxy không kết nối được hoặc đã ngắt; ô đã dừng, không chuyển sang IP máy.',PROXY_AUTH_FAILED:'Proxy từ chối tài khoản/mật khẩu; ô đã dừng.',PROXY_CREDENTIALS_REQUIRED:'Chưa lưu mật khẩu proxy trong Quản lý proxy.',PROXY_DNS_FAILED:'Không phân giải được địa chỉ proxy.',PROXY_NOT_FOUND:'Proxy của ô không còn trong danh sách.',SERVER_DNS_FAILED:'Không phân giải được địa chỉ server; kiểm tra mạng rồi thử lại.',SERVER_NOT_IN_CATALOG:'Server không có trong danh sách đã ghim.',CREDENTIALS_REQUIRED:'Chưa lưu mật khẩu cho ô này. Nhập vào mục “Tài khoản & mạng → Mật khẩu” (hoặc lưu mật khẩu trong nút “Tài khoản game”) rồi bấm Lưu.',NETWORK_GATE_P5:'Daemon đang chạy offline; khởi động lại với --mode live để chạy thật.',UNSUPPORTED_SETTING:'Đang bật tính năng chưa hỗ trợ; mở Cài đặt và tắt các mục gắn nhãn “chưa hỗ trợ”.',UNSUPPORTED_FOOD_SETTING:'“Tự ăn thức ăn” chưa hỗ trợ; tắt trong Cài đặt.',UNSUPPORTED_COMBAT_SETTING:'Đang bật mục Tàn sát chưa hỗ trợ; mở Cài đặt → Tàn sát.',UNSUPPORTED_LOOT_FILTER:'Lọc item chưa hỗ trợ; xoá “ID item lọc” trong Nhặt / Lọc.',UNSUPPORTED_POINTS_SETTING:'Cấu hình cộng điểm chưa được client hỗ trợ.',UNSUPPORTED_MOB_FILTER:'Ô đánh quái phải bật đủ Quái thường, Tinh anh, Thủ lĩnh.',LEGACY_RECOVERY_CANNOT_BE_DISABLED:'Ô đánh quái phải bật Tự hồi HP và MP.',DAILY_GRINDER_ONLY:'“Tự chạy mỗi ngày” (tab NV hằng ngày) chỉ dành cho vai trò Đánh quái.',UNSUPPORTED_FOOD_LEVEL:'Cấp thức ăn phải là một trong 1, 10, 20, 30, 40, 50, 60, 70, 90 (như menu trong game).',SUPPORT_SKILL_GRINDER_ONLY:'“Dùng skill hỗ trợ” (tab Tính năng → Tự động) chỉ dành cho ô Đánh quái; Quạt buff dùng lịch buff riêng.',REMAP_GRINDER_ONLY:'“Chết thì về làng rồi quay lại map/khu up (Remap)” (tab Tính năng → Tự động) chỉ dành cho ô Đánh quái.',FOOD_LEVEL_NOT_BUYABLE:'Game chỉ tự mua thức ăn cấp 50 trở xuống; chọn cấp thấp hơn hoặc tắt Tự mua thức ăn.',DAILY_REQUIRES_RUNNING_SLOT:'Ô cần đang chạy và ở trong game để làm nhiệm vụ.',DAILY_TIME_REQUIRED:'Chọn “Giờ chạy” trong tab NV hằng ngày.',INVALID_DAILY_TIME:'“Giờ chạy” trong tab NV hằng ngày phải có dạng HH:MM (00:00–23:59).',TA_THU_GRINDER_ONLY:'“Tự chạy mỗi ngày” (tab Tà Thú) chỉ dành cho vai trò Đánh quái.',TA_THU_REQUIRES_RUNNING_SLOT:'Ô cần đang chạy và ở trong game để làm Tà Thú.',TA_THU_TIME_REQUIRED:'Chọn “Giờ chạy” trong tab Tà Thú.',INVALID_TA_THU_TIME:'“Giờ chạy” trong tab Tà Thú phải có dạng HH:MM (00:00–23:59).',TA_THU_ALREADY_RUNNING:'Ô này đang làm Tà Thú.',TA_THU_NO_TURNS:'Hết lượt Truy bắt Tà Thú hôm nay.',QUEST_ALREADY_RUNNING:'Ô đang làm nhiệm vụ khác; chờ xong hoặc dừng nhiệm vụ đó trước.',UNSUPPORTED_TA_THU_ACTION:'Thao tác Tà Thú không được hỗ trợ.',DAILY_ALREADY_RUNNING:'Ô này đang làm nhiệm vụ hằng ngày.'};
+const errorMessages={UNSUPPORTED_IDLE_GRIND:"Quạt chưa hỗ trợ đánh khi rảnh.",INVALID_SKILLS:"Chọn ít nhất một skill hợp lệ trong mỗi danh sách.",SKILL_NOT_LEARNED:"Quạt chưa học skill đã chọn. Kiểm tra cả danh sách riêng.",MOB_FILTER_EMPTY:'Chọn ít nhất một loại quái trong Tàn sát.',INVENTORY_LIST_REQUIRED:'Chọn thao tác và ID được phép dọn trong Nhặt / Lọc.',FARM_TRIP_ACTIVE:'Chờ kết thúc chuyến đi hoặc dừng farm trước khi điều khiển.',VIEWER_READ_ONLY:'Bạn đang dùng link chỉ xem: không thể thay đổi cài đặt hay điều khiển ô.',UNAUTHORIZED:'Token đã hết hạn (daemon vừa khởi động lại). Mở link “Mở dashboard (tự đăng nhập)” mà daemon in ra, hoặc dán token mới.',INVALID_ACCESS_TOKEN:'Token không hợp lệ. Hãy dán đúng chuỗi 64 ký tự 0–9/a–f từ file token, không dán lệnh hoặc đường dẫn.',UNSUPPORTED_FAR_BUFF:'Bật chế độ tới buff rồi quay về trong Nhóm / Buff để dùng buff xa.',P5_WINDOW_EXPIRED:'Lượt thử P5 đã hết thời gian.',PINNED_SERVER_CHANGED:'Server đã chọn nằm ngoài lượt P5 đang mở.',PROXY_GCF_NOT_READY:'Chế độ P5 cũ chỉ chạy Chung IP; dùng --mode live để chạy qua proxy.',PROXY_DOWN:'Proxy không kết nối được hoặc đã ngắt; ô đã dừng, không chuyển sang IP máy.',PROXY_AUTH_FAILED:'Proxy từ chối tài khoản/mật khẩu; ô đã dừng.',PROXY_CREDENTIALS_REQUIRED:'Chưa lưu mật khẩu proxy trong Quản lý proxy.',PROXY_DNS_FAILED:'Không phân giải được địa chỉ proxy.',PROXY_NOT_FOUND:'Proxy của ô không còn trong danh sách.',SERVER_DNS_FAILED:'Không phân giải được địa chỉ server; kiểm tra mạng rồi thử lại.',SERVER_NOT_IN_CATALOG:'Server không có trong danh sách đã ghim.',CREDENTIALS_REQUIRED:'Chưa lưu mật khẩu cho ô này. Nhập vào mục “Tài khoản & mạng → Mật khẩu” (hoặc lưu mật khẩu trong nút “Tài khoản game”) rồi bấm Lưu.',NETWORK_GATE_P5:'Daemon đang chạy offline; khởi động lại với --mode live để chạy thật.',UNSUPPORTED_SETTING:'Đang bật tính năng chưa hỗ trợ; mở Cài đặt và tắt các mục gắn nhãn “chưa hỗ trợ”.',UNSUPPORTED_FOOD_SETTING:'“Tự ăn thức ăn” chưa hỗ trợ; tắt trong Cài đặt.',UNSUPPORTED_COMBAT_SETTING:'Đang bật mục Tàn sát chưa hỗ trợ; mở Cài đặt → Tàn sát.',UNSUPPORTED_LOOT_FILTER:'Lọc item chưa hỗ trợ; xoá “ID item lọc” trong Nhặt / Lọc.',UNSUPPORTED_POINTS_SETTING:'Cấu hình cộng điểm chưa được client hỗ trợ.',UNSUPPORTED_MOB_FILTER:'Ô đánh quái phải bật đủ Quái thường, Tinh anh, Thủ lĩnh.',DAILY_GRINDER_ONLY:'“Tự chạy mỗi ngày” (tab NV hằng ngày) chỉ dành cho vai trò Đánh quái.',UNSUPPORTED_FOOD_LEVEL:'Cấp thức ăn phải là một trong 1, 10, 20, 30, 40, 50, 60, 70, 90 (như menu trong game).',SUPPORT_SKILL_GRINDER_ONLY:'“Dùng skill hỗ trợ” (tab Tính năng → Tự động) chỉ dành cho ô Đánh quái; Quạt buff dùng lịch buff riêng.',REMAP_GRINDER_ONLY:'“Chết thì về làng rồi quay lại map/khu up (Remap)” (tab Tính năng → Tự động) chỉ dành cho ô Đánh quái.',FOOD_LEVEL_NOT_BUYABLE:'Game chỉ tự mua thức ăn cấp 50 trở xuống; chọn cấp thấp hơn hoặc tắt Tự mua thức ăn.',DAILY_REQUIRES_RUNNING_SLOT:'Ô cần đang chạy và ở trong game để làm nhiệm vụ.',DAILY_TIME_REQUIRED:'Chọn “Giờ chạy” trong tab NV hằng ngày.',INVALID_DAILY_TIME:'“Giờ chạy” trong tab NV hằng ngày phải có dạng HH:MM (00:00–23:59).',TA_THU_GRINDER_ONLY:'“Tự chạy mỗi ngày” (tab Tà Thú) chỉ dành cho vai trò Đánh quái.',TA_THU_REQUIRES_RUNNING_SLOT:'Ô cần đang chạy và ở trong game để làm Tà Thú.',TA_THU_TIME_REQUIRED:'Chọn “Giờ chạy” trong tab Tà Thú.',INVALID_TA_THU_TIME:'“Giờ chạy” trong tab Tà Thú phải có dạng HH:MM (00:00–23:59).',TA_THU_NO_TURNS:'Hết lượt Truy bắt Tà Thú hôm nay.',QUEST_ALREADY_RUNNING:'Ô đang làm nhiệm vụ khác; chờ xong hoặc dừng nhiệm vụ đó trước.',UNSUPPORTED_TA_THU_ACTION:'Thao tác Tà Thú không được hỗ trợ.',};
 Object.assign(errorMessages,{
  PROGRESSION_BAND_INVALID:'Bảng lên cấp cần tối đa 30 dòng: cấp 1–150, từ cấp ≤ tới cấp, map 0–255, khu -1 hoặc 0–29, map lùi 0–255 nếu có.',
  PROGRESSION_BAND_OVERLAP:'Các khung cấp trong bảng không được chồng lấn.',PROGRESSION_GRINDER_ONLY:'Bảng Lên cấp, Cộng điểm, Kỹ năng và Mua thức ăn/Mặc đồ (tab Lên cấp) chỉ dành cho ô Đánh quái.',
- PROGRESSION_REQUIRED:'Bật Lên cấp và cấu hình bảng trước khi chọn Lùi map.',PROGRESSION_TRAVEL_FAILED:'Không tới được map/khu lên cấp sau 10 phút; ô quay về map cũ và khoá khung cấp này 2 giờ.',PROGRESSION_FAILED:'Không tới được map lên cấp; đã quay về map cũ (khoá khung cấp 2 giờ) hoặc đánh tại chỗ.',
+ PROGRESSION_REQUIRED:'Bật Lên cấp và cấu hình bảng trước khi chọn Lùi map.',PROGRESSION_FAILED:'Không tới được map lên cấp; đã quay về map cũ (khoá khung cấp 2 giờ) hoặc đánh tại chỗ.',
  POTENTIAL_PLAN_REQUIRED:'Nhập tỉ lệ cộng ít nhất một chỉ số (0–100) trong tab Lên cấp → Cộng điểm.',INVALID_SKILL_BAR:'Nhập tối đa 5 ID skill tấn công đã học, không trùng.',SKILL_BAR_REQUIRED:'Chọn AUTO hoặc nhập danh sách ID skill trong tab Lên cấp → Skill tấn công.',
- POINTS_ACK_TIMEOUT:'Server chưa xác nhận cộng điểm sau 30 giây; tạm dừng tự cộng điểm, vẫn đánh quái.',POTENTIAL_ACK_TIMEOUT:'Server chưa xác nhận cộng tiềm năng; tạm dừng tự cộng tiềm năng tới lần kết nối sau, vẫn đánh quái.',SKILL_ACK_TIMEOUT:'Server chưa xác nhận nâng skill; tạm dừng tự nâng skill tới lần kết nối sau, vẫn đánh quái.',
+ POTENTIAL_ACK_TIMEOUT:'Server chưa xác nhận cộng tiềm năng; tạm dừng tự cộng tiềm năng tới lần kết nối sau, vẫn đánh quái.',SKILL_ACK_TIMEOUT:'Server chưa xác nhận nâng skill; tạm dừng tự nâng skill tới lần kết nối sau, vẫn đánh quái.',
  UNSUPPORTED_AUTO_EQUIP:'Tự mặc đồ chưa hỗ trợ: chưa xác minh đầy đủ điều kiện phái và trang bị.',
  UNSUPPORTED_SKILL_LEARN:'Tự dùng sách học skill chưa hỗ trợ: chưa xác minh điều kiện sách/phái/cấp.',
  NEW_CHARACTER_REQUIRES_PROGRESSION:'“Nhân vật mới → Tự chạy nhiệm vụ đầu game” (tab Lên cấp) cần ô Đánh quái đã bật Lên cấp.',MAP_STATS_INVALID:'File số liệu map không hợp lệ.',
  PROGRESSION_TRAVELLING:'Đang chuyển tới map/khu của khung cấp.'});
-Object.assign(errorMessages,{ITEM_ACTION_PENDING:'Đang chờ server xác nhận dùng hoặc mua vật phẩm; chờ xong rồi thao tác tiếp.',POTION_LOW:'Sắp hết bình HP/MP; kiểm tra hành trang và lần về làng mua bổ sung.',BUYING_SUPPLIES:'Đang mua bổ sung ở làng / trường',PURCHASE_CONFIG_REQUIRED:'Chọn bình/thức ăn và đặt trần giá bằng yên trước khi bật mua.',INVALID_PURCHASE_TARGET:'Số lượng mua tới phải lớn hơn ngưỡng mua.',INVALID_BOOK_RULE:'Danh sách sách cần ID riêng biệt, cấp 1–150, phái 0–6 và giới tính 0–2.',OBSERVED_DATA_INVALID:'File dữ liệu ghi nhận không hợp lệ; kiểm tra trước khi bật tự động.',OBSERVATION_HOOK_REQUIRED:'Worker chưa có hook Ghi nhận được xác minh; cần dùng build mới.',OBSERVATION_READ_FAILED:'Đã dừng Ghi nhận do chưa đọc được model client.',OBSERVATION_AMBIGUOUS:'Các thao tác chồng nhau hoặc kết quả không rõ; không học dữ liệu này.',OBSERVATION_UNCONFIRMED:'Chưa thấy kết quả; không học quy tắc từ thao tác này.',SCHOOL_SELECTION_NOT_WAITING:'Ô không ở trạng thái chờ chọn phái.',INVALID_SCHOOL:'Chọn ID phái từ 1 tới 6.',WAITING_SCHOOL_SELECTION:'Cần chọn phái để tiếp tục nhiệm vụ đầu game.',MAP_CONTEXT_REQUIRED:'Chọn một nhóm cấu hình đã đo để so sánh map.',INVALID_MAP_PROPOSAL:'Ngưỡng gợi ý map không hợp lệ.',USERNAME_REQUIRED:'Thiếu tên đăng nhập game. Nhập vào mục “Tài khoản & mạng → Tài khoản” (hoặc chọn sẵn ở “Tài khoản game có sẵn”) rồi bấm Lưu.',LEADER_REQUIRED:'Nhập “Tên trưởng nhóm” hoặc chọn “Ô trưởng nhóm” trong tab Nhóm / Buff → Auto nhóm.',BUFF_TARGET_NAME_REQUIRED:'Tick ít nhất một “Ô mục tiêu” hoặc nhập “Tên mục tiêu” trong tab Nhóm / Buff → Auto buff.',PARTY_MEMBER_LIMIT:'Danh sách thành viên mời tối đa 5 người.',INVALID_PARTY_MEMBER:'Tên thành viên mời không được để trống.',PROXY_CAPACITY:'Proxy đã đầy số ô tối đa.',FORGE_VILLAGE_REQUIRED:'Nhân vật cần đứng ở làng hoặc trường để tự đập đồ.',FORGE_DONE:'Không còn trang bị nào dưới cấp mục tiêu cần đập.',FORGE_LOCK_CONFIRM_REQUIRED:'Gặp đồ chưa khoá; bật “Cho phép khoá đồ chưa khoá” để tự đập món này.',FORGE_EXCESS_STONES:'Lượng đá vượt ngưỡng 250%; bật “Cho phép đập khi dư đá” hoặc chọn cấp đá thấp hơn.',FORGE_CHANCE_BELOW_MIN:'Tỉ lệ tối đa theo bảng server thấp hơn mức tối thiểu đã đặt (thử bật Cẩn thận).',FORGE_STONES_INSUFFICIENT:'Không đủ đá trong giới hạn cấp đá đã chọn để đạt tỉ lệ tối thiểu.',FORGE_FUNDS_REQUIRED:'Không đủ yên/xu hoặc lượng sau khoản dự trữ để đập tiếp.',FORGE_INSURANCE_REQUIRED:'Thiếu bảo hiểm trong hành trang từ mốc cấp đã cấu hình.',FORGE_TABLE_UNAVAILABLE:'Client chưa có bảng phí/tỉ lệ đập đồ cho món này.',FORGE_NO_ACK:'Server không phản hồi kết quả đập đồ sau 30 giây.',FORGE_MAX_ATTEMPTS:'Đã đạt số lần thử tối đa trong lượt.',FORGE_FAIL_STREAK:'Dừng do trượt liên tiếp quá ngưỡng an toàn.',FORGE_UNEXPECTED_DIALOG:'Xuất hiện hộp thoại lạ từ server; đã dừng để an toàn.',FORGE_ITEM_KINDS_REQUIRED:'Tick ít nhất một loại trang bị trong tab Đập đồ → Loại trang bị tự đập.',FORGE_ITEM_KINDS_INVALID:'Danh sách loại trang bị đập đồ không hợp lệ.',FORGE_GRINDER_ONLY:'“Tự chạy mỗi lần về làng / trường” (tab Đập đồ) chỉ dành cho ô Đánh quái.',FORGE_ACTIVE:'Auto đập đồ đang chạy; dừng trước khi chuyển điều khiển.',FORGE_ALREADY_RUNNING:'Auto đập đồ đang chạy.',FORGE_REQUIRES_RUNNING_SLOT:'Ô cần đang chạy và ở trong game để chạy Auto đập đồ.',FORGE_CLIENT_BUSY:'Client đang có hộp thoại mở; đóng trước khi chạy Auto đập đồ.',UNSUPPORTED_FORGE_ACTION:'Thao tác đập đồ không được hỗ trợ.'});
+Object.assign(errorMessages,{ITEM_ACTION_PENDING:'Đang chờ server xác nhận dùng hoặc mua vật phẩm; chờ xong rồi thao tác tiếp.',POTION_LOW:'Sắp hết bình HP/MP; kiểm tra hành trang và lần về làng mua bổ sung.',BUYING_SUPPLIES:'Đang mua bổ sung ở làng / trường',PURCHASE_CONFIG_REQUIRED:'Chọn bình/thức ăn và đặt trần giá bằng yên trước khi bật mua.',INVALID_BOOK_RULE:'Danh sách sách cần ID riêng biệt, cấp 1–150, phái 0–6 và giới tính 0–2.',OBSERVED_DATA_INVALID:'File dữ liệu ghi nhận không hợp lệ; kiểm tra trước khi bật tự động.',OBSERVATION_HOOK_REQUIRED:'Worker chưa có hook Ghi nhận được xác minh; cần dùng build mới.',OBSERVATION_READ_FAILED:'Đã dừng Ghi nhận do chưa đọc được model client.',OBSERVATION_AMBIGUOUS:'Các thao tác chồng nhau hoặc kết quả không rõ; không học dữ liệu này.',OBSERVATION_UNCONFIRMED:'Chưa thấy kết quả; không học quy tắc từ thao tác này.',SCHOOL_SELECTION_NOT_WAITING:'Ô không ở trạng thái chờ chọn phái.',INVALID_SCHOOL:'Chọn ID phái từ 1 tới 6.',WAITING_SCHOOL_SELECTION:'Cần chọn phái để tiếp tục nhiệm vụ đầu game.',MAP_CONTEXT_REQUIRED:'Chọn một nhóm cấu hình đã đo để so sánh map.',INVALID_MAP_PROPOSAL:'Ngưỡng gợi ý map không hợp lệ.',USERNAME_REQUIRED:'Thiếu tên đăng nhập game. Nhập vào mục “Tài khoản & mạng → Tài khoản” (hoặc chọn sẵn ở “Tài khoản game có sẵn”) rồi bấm Lưu.',LEADER_REQUIRED:'Nhập “Tên trưởng nhóm” hoặc chọn “Ô trưởng nhóm” trong tab Nhóm / Buff → Auto nhóm.',BUFF_TARGET_NAME_REQUIRED:'Tick ít nhất một “Ô mục tiêu” hoặc nhập “Tên mục tiêu” trong tab Nhóm / Buff → Auto buff.',PARTY_MEMBER_LIMIT:'Danh sách thành viên mời tối đa 5 người.',INVALID_PARTY_MEMBER:'Tên thành viên mời không được để trống.',PROXY_CAPACITY:'Proxy đã đầy số ô tối đa.',FORGE_VILLAGE_REQUIRED:'Nhân vật cần đứng ở làng hoặc trường để tự đập đồ.',FORGE_DONE:'Không còn trang bị nào dưới cấp mục tiêu cần đập.',FORGE_LOCK_CONFIRM_REQUIRED:'Gặp đồ chưa khoá; bật “Cho phép khoá đồ chưa khoá” để tự đập món này.',FORGE_EXCESS_STONES:'Lượng đá vượt ngưỡng 250%; bật “Cho phép đập khi dư đá” hoặc chọn cấp đá thấp hơn.',FORGE_STONES_INSUFFICIENT:'Không đủ đá trong giới hạn cấp đá đã chọn để đạt tỉ lệ tối thiểu.',FORGE_FUNDS_REQUIRED:'Không đủ yên/xu hoặc lượng sau khoản dự trữ để đập tiếp.',FORGE_INSURANCE_REQUIRED:'Thiếu bảo hiểm trong hành trang từ mốc cấp đã cấu hình.',FORGE_TABLE_UNAVAILABLE:'Client chưa có bảng phí/tỉ lệ đập đồ cho món này.',FORGE_NO_ACK:'Server không phản hồi kết quả đập đồ sau 30 giây.',FORGE_MAX_ATTEMPTS:'Đã đạt số lần thử tối đa trong lượt.',FORGE_FAIL_STREAK:'Dừng do trượt liên tiếp quá ngưỡng an toàn.',FORGE_UNEXPECTED_DIALOG:'Xuất hiện hộp thoại lạ từ server; đã dừng để an toàn.',FORGE_ITEM_KINDS_REQUIRED:'Tick ít nhất một loại trang bị trong tab Đập đồ → Loại trang bị tự đập.',FORGE_ITEM_KINDS_INVALID:'Danh sách loại trang bị đập đồ không hợp lệ.',FORGE_GRINDER_ONLY:'“Tự chạy mỗi lần về làng / trường” (tab Đập đồ) chỉ dành cho ô Đánh quái.',FORGE_ACTIVE:'Auto đập đồ đang chạy; dừng trước khi chuyển điều khiển.',FORGE_ALREADY_RUNNING:'Auto đập đồ đang chạy.',FORGE_REQUIRES_RUNNING_SLOT:'Ô cần đang chạy và ở trong game để chạy Auto đập đồ.',FORGE_CLIENT_BUSY:'Client đang có hộp thoại mở; đóng trước khi chạy Auto đập đồ.',UNSUPPORTED_FORGE_ACTION:'Thao tác đập đồ không được hỗ trợ.'});
 const actionReasons={ITEM_LEVEL_REQUIRED:'Chưa đủ cấp hoặc giới tính không phù hợp để dùng món đã chọn',SHOP_NOT_OBSERVED:'Chưa ghi nhận cửa hàng bán item này tại map hiện tại',PURCHASE_PRICE_LIMIT:'Giá vượt trần đã đặt',PURCHASE_RESERVE:'Không đủ yên sau khoản dự trữ',NPC_NOT_VISIBLE:'NPC đã ghi nhận không hiện diện',SHOP_NOT_READY:'Chưa nhận đủ dữ liệu cửa hàng sau 30 giây',SHOP_CHANGED:'Hàng hoặc giá mới khác lần ghi nhận; đã khoá mua item',BUY_NO_ACK:'Chưa thấy đủ bình và yên trừ đúng; đã khoá mua item',BOOK_NO_ACK:'Chưa thấy skill mới sau khi dùng sách; đã khoá cuốn này',EQUIP_NO_ACK:'Trang bị chưa đổi sau khi dùng; đã khoá món này',WEAPON_NOT_OBSERVED:'Vũ khí này chưa được phái hiện tại mặc thành công trong Ghi nhận',EQUIP_CLIENT_REFUSED:'Client từ chối mặc đồ; đã khoá món này',BOOK_CLIENT_REFUSED:'Client từ chối dùng sách; đã khoá cuốn này',WAITING_SHOP:'Chờ dữ liệu mới của cửa hàng',WAITING_PURCHASE_ACK:'Chờ server xác nhận mua',WAITING_EQUIPMENT_DATA:'Chờ dữ liệu trang bị đầy đủ',WAITING_ITEM_DETAILS:'Chờ thông tin vật phẩm',WAITING_BOOK:'Chờ skill mới',WAITING_EQUIP:'Chờ trang bị đổi',IDLE:'Sẵn sàng'};
 /* Verified NSO school IDs (legacy r.java): 1=Kiếm, 2=Tiêu, 3=Kunai, 4=Cung, 5=Đao, 6=Quạt. */
 const NSO_SCHOOLS={0:'Chưa vào trường / theo client',1:'Kiếm (Hirosaki)',2:'Tiêu (Hirosaki)',3:'Kunai (Ookaza)',4:'Cung (Ookaza)',5:'Đao (Haruna)',6:'Quạt (Haruna)'};
@@ -36,6 +36,56 @@ function smartFoodLevel(level,override){
  return 30;
 }
 const SCHOOL_ASSETS={1:'/assets/class-1-kiem.png',2:'/assets/class-2-tieu.png',3:'/assets/class-3-kunai.png',4:'/assets/class-4-cung.png',5:'/assets/class-5-dao.png',6:'/assets/class-6-quat.png'};
+Object.assign(errorMessages,{
+ BAD_PASSWORD:'Sai tài khoản hoặc mật khẩu.',ACCOUNT_LOCKED:'Tài khoản bị khóa.',CHARACTER_SELECTION_REQUIRED:'Điền tên nhân vật để chọn đúng nhân vật.',
+ NO_CHARACTER:'Tài khoản chưa có nhân vật.',MANUAL_VERIFICATION_REQUIRED:'Cần xác minh thủ công trong game.',UNSUPPORTED_POTION_SETTING:'Chưa hỗ trợ cấu hình bình này.',
+ CLIENT_VERSION_REJECTED:'Server yêu cầu bản game mới. Hệ thống chưa hỗ trợ bản này.',
+ FAILOVER_REQUIRES_PROXY:'Chọn proxy hoặc Tự gán trước khi bật proxy dự phòng.',
+ PROXY_FAILURE:'Lỗi kết nối qua proxy. Ô đã dừng.',PROXY_IN_USE:'Proxy này đang được gán cho ô.',PROXY_NOT_ASSIGNED:'Chưa gán proxy.',
+ INVALID_PROXY_ADDRESS:'Địa chỉ proxy không hợp lệ.',INVALID_PROXY_HOST:'Tên máy chủ proxy không hợp lệ.',INVALID_PROXY_FIELDS:'Cần nhập đúng thông tin proxy.',
+ INVALID_PROXY_ID:'Mã proxy không hợp lệ.',INVALID_PROXY_USERNAME:'Tên đăng nhập proxy không hợp lệ.',
+ LIMIT_STATE_ERROR:'Không lưu được thời lượng treo. Hãy kiểm tra quyền ghi và dung lượng đĩa.',
+ INVALID_REST_WINDOW:'Nhập hai giờ nghỉ khác nhau theo định dạng HH:MM, tối đa 24 khoảng.',
+ BATCH_CANCELLED:'Đã hủy yêu cầu bắt đầu theo lô.',INVALID_BATCH:'Chọn từ 1 đến 16 ô khác nhau.',BATCH_BUSY:'Đang bắt đầu một nhóm ô. Vui lòng chờ.',
+ INVALID_TEMPLATE_NAME:'Tên mẫu dài 1–40 ký tự, dùng chữ, số, khoảng trắng, dấu gạch ngang hoặc gạch dưới.',
+ INVALID_METRICS_HOURS:'Chọn lịch sử 24 giờ hoặc 7 ngày.',INVALID_WORKER_HEAP:'Giới hạn bộ nhớ worker phải từ 64 đến 4096 MiB.',
+ ACCOUNT_MISMATCH:'Tài khoản không khớp với cấu hình ô.',ACTIVITY_NOT_READY:'Hoạt động chưa sẵn sàng.',AMBIGUOUS_QUEST:'Có nhiều nhiệm vụ phù hợp, cần kiểm tra thủ công.',
+ APP_ACTION_UNAVAILABLE:'Thao tác này chưa có trong app.',ARTIFACT_PIN_MISMATCH:'Tệp game không khớp bản đã kiểm tra.',
+ BODY_TOO_LARGE:'Dữ liệu gửi lên quá lớn.',BUFFER_ROLE_REQUIRED:'Chọn vai trò Quạt buff.',BUFF_OR_REVIVE_REQUIRED:'Chọn buff hoặc hồi sinh.',
+ BUFF_TARGET_NAME_MISMATCH:'Tên nhân vật buff không khớp.',BUFF_TARGET_SLOT_NOT_SELECTED:'Chưa chọn ô nhận buff.',
+ CANNOT_DELETE_BUILTIN:'Không thể xóa bản game gốc.',CATALOG_NOT_AVAILABLE:'Chưa có dữ liệu game cho máy chủ này.',CATALOG_TOO_LARGE:'Danh mục game quá lớn.',
+ CAVE_GRINDER_ONLY:'Hang động chỉ dành cho ô Đánh quái.',CAVE_LEVEL_REQUIRED:'Chưa đủ cấp vào hang.',CAVE_NO_TOKEN:'Không có vé hang động.',
+ CAVE_NO_TURNS:'Đã hết lượt hang động.',CAVE_SOLO_ONLY:'Hãy rời nhóm trước khi đi hang một mình.',CAVE_TIME_REQUIRED:'Chọn giờ đi hang.',
+ CONFIGURE_REQUIRED:'Lưu cấu hình ô trước khi chạy.',FAN_CLASS_REQUIRED:'Nhân vật cần thuộc phái Quạt.',FOOD_REQUIRED:'Chọn thức ăn trước khi chạy.',
+ FORGE_DISCONNECTED:'Mất kết nối khi đập đồ. Kiểm tra vật liệu trước khi chạy lại.',FORGE_EXACT_TARGET_REQUIRED:'Chọn chính xác món cần đập.',
+ FORGE_NPC_NOT_VISIBLE:'Không tìm thấy NPC nâng cấp.',FORGE_REMOVE_UNSAFE:'Chưa thể tháo đồ an toàn.',FORGE_TARGET_INELIGIBLE:'Món đã chọn không thể nâng cấp.',FORGE_YEN_ONLY:'Chỉ dùng yên để nâng cấp.',
+ FRAME_UNAVAILABLE:'Chưa có hình ảnh game.',GRIND_ACTIVATION_REJECTED:'Game từ chối bật đánh quái.',
+ INVALID_ACCOUNT_FIELDS:'Kiểm tra các trường tài khoản.',INVALID_ACCOUNT_ID:'Mã tài khoản không hợp lệ.',INVALID_ACCOUNT_LABEL:'Tên gợi nhớ không hợp lệ.',
+ INVALID_ACTIVITY:'Hoạt động không hợp lệ.',INVALID_APP_ACTION:'Thao tác app không hợp lệ.',INVALID_APP_INPUT:'Dữ liệu nhập trong app không hợp lệ.',
+ INVALID_APP_KEY:'Phím điều khiển app không hợp lệ.',INVALID_APP_OPERATION:'Lệnh app không hợp lệ.',INVALID_CHARACTER_NAME:'Tên nhân vật không hợp lệ.',
+ INVALID_FPS:'Chọn tốc độ khung hình được hỗ trợ.',INVALID_HUNT:'Mục tiêu săn không hợp lệ.',INVALID_MOD_ID:'Mã bản mod không hợp lệ.',
+ INVALID_OWNER:'Người sở hữu ô không hợp lệ.',INVALID_PASSWORD_REF:'Tham chiếu mật khẩu không hợp lệ.',INVALID_PLAY_ACTION:'Thao tác chơi không hợp lệ.',INVALID_PLAY_KEY:'Phím chơi không hợp lệ.',
+ INVALID_RETURN_MAP:'Map quay về không hợp lệ.',INVALID_ROLE:'Vai trò không hợp lệ.',INVALID_SCHEDULE_ITEM:'Kiểm tra mục trong lịch.',INVALID_SECRET:'Mật khẩu không hợp lệ.',
+ INVALID_SECRET_LENGTH:'Độ dài mật khẩu không hợp lệ.',INVALID_SERVER:'Server không hợp lệ.',INVALID_SERVERS:'Danh sách server không hợp lệ.',INVALID_SLOT:'Mã ô không hợp lệ.',
+ INVALID_TARGET_MAP:'Map đích không hợp lệ.',INVALID_TARGET_ZONE:'Khu đích không hợp lệ.',INVALID_ZONE_COUNT:'Số khu không hợp lệ.',JSON_TOO_LARGE:'Tệp cấu hình quá lớn.',
+ LEADER_CYCLE:'Các ô đang theo nhau thành vòng.',LEADER_SERVER_MISMATCH:'Chủ nhóm phải cùng server.',LEADER_SLOT_IN_USE:'Ô này đang làm chủ nhóm.',LEADER_SLOT_NOT_FOUND:'Không tìm thấy ô chủ nhóm.',
+ LEGACY_FETCH_GUARD_REQUIRED:'Chưa có chặn mạng cho game.',LIVE_POLICY_NETWORK_MISMATCH:'Đường mạng khác cấu hình đã duyệt.',LOGIN_ALREADY_STARTED:'Đã bắt đầu đăng nhập.',
+ NOT_CONNECTED:'Chưa kết nối.',NOT_IN_GAME:'Chờ nhân vật vào game.',OS_NETWORK_DENY_REQUIRED:'Không thể chạy khi chưa chặn mạng của worker.',
+ P5_DIRECT_ONLY:'P5 chỉ hỗ trợ mạng chung.',P5_LITERAL_ENDPOINT_REQUIRED:'P5 yêu cầu địa chỉ IP cụ thể.',P5_NETWORK_APPROVAL_REQUIRED:'Chưa duyệt mạng P5.',
+ P5_POLICY_REQUIRED:'Chưa có chính sách P5.',P5_PREFLIGHT_BLOCKED:'Kiểm tra P5 chưa đạt.',P5_PROFILE_CHANGED:'Cấu hình đã đổi sau khi duyệt P5.',
+ P5_REVIEW_CANNOT_START_WORKER:'Không thể chạy game khi đang kiểm tra P5.',P5_SCOPE_ALREADY_APPROVED:'Phạm vi P5 đã được duyệt.',P5_SINGLE_SLOT_ONLY:'P5 chỉ chạy một ô.',
+ READBACK_FAILED:'Không đọc lại được cài đặt.',RECONFIGURE_REQUIRED:'Dừng, lưu lại cấu hình và bắt đầu lại.',REPUTATION_NOT_READY:'Chưa thể làm Danh vọng.',REPUTATION_TIME_REQUIRED:'Chọn giờ làm Danh vọng.',
+ ROLE_REQUIRED:'Chọn vai trò.',SCHEDULE_GRINDER_ONLY:'Lịch nhiệm vụ chỉ dành cho ô Đánh quái.',SCHOOL_REQUIRED:'Chọn phái nhân vật.',
+ SECONDARY_ACCOUNT_CONFIRMATION_REQUIRED:'Cần xác nhận dùng tài khoản phụ.',SECRETS_NOT_ALLOWED_IN_PROFILE:'Không lưu mật khẩu trong cấu hình.',
+ SERVER_OWNERSHIP_UNVERIFIED:'Chưa xác minh chủ sở hữu server.',SERVER_PIN_MISMATCH:'Máy chủ khác địa chỉ đã duyệt.',SERVER_REQUIRED:'Chọn server.',
+ SLOT_LIMIT_16:'Tối đa 16 ô.',SLOT_MISMATCH:'Mã ô không khớp.',SLOT_NOT_FOUND:'Không tìm thấy ô.',STOP_BEFORE_P5_REVIEW:'Dừng ô trước khi kiểm tra P5.',
+ STOP_FAILED:'Chưa dừng được ô.',STOP_GRIND_BEFORE_TRAVEL:'Dừng đánh quái trước khi di chuyển.',UNKNOWN_APP_ENTRY:'Không có mục này trong app.',UNKNOWN_SERVER:'Không tìm thấy server.',
+ UNSUPPORTED_DAILY_ACTION:'Thao tác nhiệm vụ chưa được hỗ trợ.',UNSUPPORTED_GAME_HASH:'Chưa hỗ trợ bản game này.',USER_NOT_FOUND:'Không tìm thấy người dùng.',
+ WORKER_EXITED:'Tiến trình game đã thoát.',WORKER_START_FAILED:'Không khởi động được game.',WORKER_START_TIMEOUT:'Quá thời gian khởi động game.',WORKER_STILL_ALIVE:'Tiến trình game vẫn đang chạy.'
+});
+for(const name of ['DISPLAY','NETWORK','PARTY','ROLE','OWNER','INVENTORY','EQUIP','FORGE','POINTS']){
+ errorMessages['STOP_BEFORE_CHANGING_'+name]='Dừng ô trước khi thay đổi mục này. Lưu rồi bấm Bắt đầu để áp dụng.';
+}
 function slotAvatar(slot){if(slot?.role==='BUFFER')return '/assets/class-6-quat-buff.png';const sc=Number(slot?.snapshot?.school||0);return SCHOOL_ASSETS[sc]||'/assets/brand-logo.png';}
 function imgEl(src,alt,cls){const i=el('img',undefined,cls);i.src=src;i.alt=alt||'';i.loading='lazy';i.onerror=()=>{i.hidden=true;};return i;}
 /* Veteran F2P ("cày chay") presets per class. Kept strictly inside supported, verified profile paths. */
@@ -238,7 +288,6 @@ const ERROR_LOCATIONS={
  SKILL_BAR_REQUIRED:{label:'Tab Lên cấp → Skill tấn công',tab:'Lên cấp',selector:'[data-skill-mode]'},
  INVALID_SKILL_BAR:{label:'Tab Lên cấp → Skill tấn công',tab:'Lên cấp',selector:'[data-skill-mode]'},
  PURCHASE_CONFIG_REQUIRED:{label:'Tab Lên cấp → Bình HP / MP',tab:'Lên cấp',selector:'[data-path="support.potion.hpItem"]'},
- INVALID_PURCHASE_TARGET:{label:'Tab Lên cấp → Bình HP / MP',tab:'Lên cấp',selector:'[data-path="support.potion.buyTo"]'},
  FORGE_ITEM_KINDS_REQUIRED:{label:'Tab Đập đồ → Loại trang bị',tab:'Đập đồ',selector:'[data-forge-kind]'},
  INVALID_SCREEN_SIZE:{label:'Tab Màn hình',tab:'Màn hình',selector:'[data-path="display.screen"]'},
  HUD_PATCH_FAILED:{label:'Tab Màn hình',tab:'Màn hình',selector:'[data-path="display.hideHud"]'}
@@ -260,7 +309,7 @@ function jumpToField(loc){
  if(box?.classList){box.classList.add('field-highlight');globalThis.setTimeout?.(()=>box.classList?.remove?.('field-highlight'),2600);}
 }
 function report(e,target='error'){
- const settings=/^UNSUPPORTED_(SETTING|FOOD_SETTING|COMBAT_SETTING|LOOT_FILTER|POINTS_SETTING|MOB_FILTER)$|^LEGACY_RECOVERY_CANNOT_BE_DISABLED$/.test(e.message)?blockedSettings():[];
+ const settings=/^UNSUPPORTED_(SETTING|FOOD_SETTING|COMBAT_SETTING|LOOT_FILTER|POINTS_SETTING|MOB_FILTER)$/.test(e.message)?blockedSettings():[];
  const conflicts=target==='panelError'&&ROLE_ERROR_CODES.has(e.message)?roleConflicts(current):[];
  const fix=$('panelErrorFix');
  if(fix&&target==='panelError'){
@@ -319,8 +368,8 @@ Object.assign(errorMessages,{HUD_PATCH_FAILED:'Không ẩn được thông tin p
 Object.assign(errorMessages,{NOTIFY_DISABLED:'Thông báo đang tắt; lưu cấu hình bật trước khi gửi thử.',INVALID_NOTIFY_CONFIG:'Cấu hình thông báo không hợp lệ.',INVALID_NOTIFY_KIND:'Chọn Telegram hoặc Discord.',INVALID_NOTIFY_CHAT:'Chat ID không hợp lệ.',NOTIFY_CHAT_REQUIRED:'Nhập Chat ID của Telegram.',INVALID_NOTIFY_EVENTS:'Danh sách sự kiện thông báo không hợp lệ.',INVALID_NOTIFY_SECRET:'Token Telegram hoặc URL webhook Discord không hợp lệ.',NOTIFY_QUEUE_FULL:'Hàng đợi thông báo đang đầy.',NOTIFY_SEND_FAILED:'Chưa gửi được thông báo; kiểm tra secret và kết nối.',SELF_HOME_UNKNOWN:'Quạt đã sống lại nhưng chưa có điểm chờ đã lưu. Chọn điểm chờ và bắt đầu lại ô khi nhân vật còn sống.',SELF_REVIVE_BUFFER_ONLY:'“Quạt chết thì tự về làng rồi quay lại điểm chờ” (tab Nhóm / Buff → Quạt tự hồi sinh) chỉ dành cho Quạt buff.',SELF_DEAD:'Quạt đã chết · đang chờ hồi sinh.',SELF_RETURNING:'Quạt đang quay lại điểm chờ sau hồi sinh.',REVIVE_TIMEOUT:'Chờ hồi sinh quá hạn; đã yêu cầu về làng.',REVIVE_FAILED:'Đã yêu cầu về làng nhưng sau 60 giây vẫn chưa hồi sinh.',NOT_DEAD:'Nhân vật còn sống; không gửi yêu cầu về làng.',TRAVEL_IN_PROGRESS:'Nhân vật đang chuyển map; chờ rồi thử lại.',DEATH_LIMIT:'Đã đạt giới hạn chết trong một giờ. Bắt đầu lại ô hoặc chọn Thông báo / tiếp tục để bỏ dừng đánh quái.',BAG_FULL:'Hành trang đầy hoặc còn ít ô trống.',INVALID_EVENT_SINCE:'Mốc thời gian nhật ký không hợp lệ.',INVALID_EVENT_CODE:'Mã sự kiện không hợp lệ.',INVALID_EVENT_DETAIL:'Chi tiết sự kiện không hợp lệ.',INVALID_TIME_ZONE:'Múi giờ không hợp lệ; dùng ID IANA, ví dụ Asia/Ho_Chi_Minh.',WAITING_MAINTENANCE:'Server bảo trì · tự thử lại mỗi 5 phút',WAITING_SERVER:'Không kết nối được server (có thể đang bảo trì) · tự thử lại mỗi 5 phút, tối đa 8 giờ',SERVER_UNREACHABLE_TOO_LONG:'Không kết nối được server quá 8 giờ; ô đã dừng.',MAINTENANCE:'Server đang bảo trì',MAINTENANCE_TOO_LONG:'Server bảo trì quá 8 giờ; ô đã dừng.'});
 function countdown(ms){const t=Math.max(0,Math.ceil(ms/1000)),h=Math.floor(t/3600),m=Math.floor(t%3600/60),sec=String(t%60).padStart(2,'0');return h?h+':'+String(m).padStart(2,'0')+':'+sec:m+':'+sec;}
 function pointsPausedLine(s){const p=s.snapshot?.pointsPaused;return Array.isArray(p)&&p.length?p.map(c=>errorMessages[c]||c).join(' · '):'';}
-function retryLine(s){if(s.state!=='RECONNECTING'||!s.nextRetry)return '';const at=new Date(s.nextRetry).toLocaleTimeString('vi-VN');return typeof s.retryInMs==='number'?'Thử lại sau '+countdown(s.retryInMs)+' (lúc '+at+')':'Thử lại lúc '+at;}
-function activity(s){if(s.reason==='ITEM_ACTION_PENDING'||s.reason==='WAITING_SCHOOL_SELECTION'||s.reason==='BUYING_SUPPLIES'||s.reason==='POTION_LOW')return errorMessages[s.reason];if(s.reason==='PROGRESSION_TRAVELLING')return errorMessages.PROGRESSION_TRAVELLING;if(s.reason?.startsWith('MAIN_QUEST_'))return 'Nhiệm vụ đầu game: '+(s.mainQuest?.phase==='QUESTING'?'đang chạy':'đang quay lại map lên cấp');if(s.state!=='ERROR'&&!s.error&&s.role==='BUFFER'&&['SELF_DEAD','SELF_RETURNING'].includes(s.snapshot?.buffReason))return errorMessages[s.snapshot.buffReason];if(s.reason==='DEATH_LIMIT')return errorMessages.DEATH_LIMIT;if(s.reason==='BAG_FULL')return errorMessages.BAG_FULL;if(s.reason==='WAITING_MAINTENANCE')return errorMessages.WAITING_MAINTENANCE;if(s.reason==='WAITING_SERVER')return errorMessages.WAITING_SERVER+(s.error?' · lỗi gần nhất: '+(errorMessages[s.error]||s.error):'')+(s.loginMessage?' · Game báo: “'+s.loginMessage+'”':'');if(s.error)return (errorMessages[s.error]||s.error)+(s.loginMessage?' · Game báo: “'+s.loginMessage+'”':'');if(s.appControl&&s.state==='RUNNING')return 'Điều khiển từ app · farm/buff website tạm ngưng';if(['RECOVERING_MP','BUFF_WATCHDOG_DISABLED'].includes(s.reason))return activityLabels[s.reason]||s.reason;const follow=s.snapshot.followReason;if(s.state==='RUNNING'&&s.role==='BUFFER'&&follow&&follow!=='DISABLED')return activityLabels[follow]||activityLabels[s.reason]||s.reason;if(s.reason?.startsWith('DAILY_')&&!activityLabels[s.reason])return 'Nhiệm vụ hằng ngày: '+dailyResult(s.reason.slice(6))+' · đang bật lại đánh quái';if(s.reason?.startsWith('TA_THU_')&&!activityLabels[s.reason])return 'Tà Thú: '+taThuResult(s.reason.slice(7))+' · đang bật lại đánh quái';return activityLabels[s.reason]||s.reason;}
+function retryLine(s){if(s.reason==='RESTING')return restLabel(s);if(s.state!=='RECONNECTING'||!s.nextRetry)return '';const at=new Date(s.nextRetry).toLocaleTimeString('vi-VN');return typeof s.retryInMs==='number'?'Thử lại sau '+countdown(s.retryInMs)+' (lúc '+at+')':'Thử lại lúc '+at;}
+function activity(s){if(s.reason==='RESTING')return restLabel(s);if(s.reason==='ITEM_ACTION_PENDING'||s.reason==='WAITING_SCHOOL_SELECTION'||s.reason==='BUYING_SUPPLIES'||s.reason==='POTION_LOW')return errorMessages[s.reason];if(s.reason==='PROGRESSION_TRAVELLING')return errorMessages.PROGRESSION_TRAVELLING;if(s.reason?.startsWith('MAIN_QUEST_'))return 'Nhiệm vụ đầu game: '+(s.mainQuest?.phase==='QUESTING'?'đang chạy':'đang quay lại map lên cấp');if(s.state!=='ERROR'&&!s.error&&s.role==='BUFFER'&&['SELF_DEAD','SELF_RETURNING'].includes(s.snapshot?.buffReason))return errorMessages[s.snapshot.buffReason];if(s.reason==='DEATH_LIMIT')return errorMessages.DEATH_LIMIT;if(s.reason==='BAG_FULL')return errorMessages.BAG_FULL;if(s.reason==='WAITING_MAINTENANCE')return errorMessages.WAITING_MAINTENANCE;if(s.reason==='WAITING_SERVER')return errorMessages.WAITING_SERVER+(s.error?' · lỗi gần nhất: '+(errorMessages[s.error]||s.error):'')+(s.loginMessage?' · Game báo: “'+s.loginMessage+'”':'');if(s.error)return (errorMessages[s.error]||s.error)+(s.loginMessage?' · Game báo: “'+s.loginMessage+'”':'');if(s.appControl&&s.state==='RUNNING')return 'Điều khiển từ app · farm/buff website tạm ngưng';if(['RECOVERING_MP','BUFF_WATCHDOG_DISABLED'].includes(s.reason))return activityLabels[s.reason]||s.reason;const follow=s.snapshot.followReason;if(s.state==='RUNNING'&&s.role==='BUFFER'&&follow&&follow!=='DISABLED')return activityLabels[follow]||activityLabels[s.reason]||s.reason;if(s.reason?.startsWith('DAILY_')&&!activityLabels[s.reason])return 'Nhiệm vụ hằng ngày: '+dailyResult(s.reason.slice(6))+' · đang bật lại đánh quái';if(s.reason?.startsWith('TA_THU_')&&!activityLabels[s.reason])return 'Tà Thú: '+taThuResult(s.reason.slice(7))+' · đang bật lại đánh quái';return activityLabels[s.reason]||s.reason;}
 const networkLabel=n=>n==='shared'?'Chung IP':n==='auto'?'Tự gán proxy':n;
 const uptime=sec=>{const m=Math.floor((sec||0)/60);return m<60?m+' phút':Math.floor(m/60)+' giờ '+(m%60)+' phút';};
 function needsAttention(s){return s.state==='ERROR'||!!s.error||!!s.bagFull||!!s.grindStopped||!!s.schoolWaiting||s.reason==='POTION_LOW'||s.reason==='DEATH_LIMIT';}
@@ -340,7 +389,7 @@ function slotCard(s){
  const body=el('div',undefined,'card-body'),meta=el('div',undefined,'card-meta');
  meta.append(el('span',s.role==='BUFFER'?'Quạt buff':'Đánh quái','chip'+(s.role==='BUFFER'?' buffer':'')));
  if(snap.school>=1&&snap.school<=6)meta.append(el('span',schoolName(snap.school),'chip school'));
- meta.append(el('span',s.server,'chip'),el('span',networkLabel(s.network),'chip'));
+ meta.append(el('span',s.server,'chip'),el('span',networkLabel(s.effectiveGroup||s.network),'chip'));
  if(snap.maxHp>0||snap.maxMp>0){
   const bars=el('div',undefined,'bars');
   bars.append(hpMpBar('HP','hp',snap.hp||0,snap.maxHp||0),hpMpBar('MP','mp',snap.mp||0,snap.maxMp||0));
@@ -371,7 +420,7 @@ function slotCard(s){
  if(snap.automation?.status&&snap.automation.status!=='IDLE')box.append(line('Vật phẩm: '+(actionReasons[snap.automation.status]||snap.automation.status)));
  if(s.deathsLastHour!==undefined)box.append(line('Chết trong giờ qua: '+s.deathsLastHour));
  if(snap.bagSize!==undefined){const bag=line('Hành trang: '+snap.bagFree+'/'+snap.bagSize+' ô trống');if(s.bagFull)bag.className='error';box.append(bag);}
- if(retryLine(s))box.append(line(retryLine(s)));
+ if(s.reason!=='RESTING'&&retryLine(s))box.append(line(retryLine(s)));
  if(pointsPausedLine(s))box.append(line(pointsPausedLine(s)));
  body.append(m,note,box);
  const actions=el('div',undefined,'card-actions');
@@ -420,40 +469,136 @@ function renderSummary(list){
  tile('Tổng Yên / giờ',yen>0?fmt(yen):'—');
 }
 function emptyView(){const box=el('div',undefined,'empty');box.append(imgEl('/assets/empty-slots.png','Chưa có ô treo','empty-art'),el('p',viewer?'Chưa có ô phù hợp trong nhóm này.':'Chưa có ô phù hợp trong nhóm này. Chọn “+ Thêm ô” để cấu hình.'));return box;}
+const selectedSlots=new Set();
+let sortKey='Ô',sortDir=1,browserEnabled=false;
+try{browserEnabled=globalThis.localStorage?.getItem('nso.farm.notify')==='1';}catch{}
+function sharedWarning(list,limit=daemonTime.sharedWarningThreshold??3){
+ const counts=new Map();
+ for(const s of list)if(s.network==='shared')counts.set(s.server,(counts.get(s.server)||0)+1);
+ const high=[...counts].filter(([,n])=>n>limit).map(([name,n])=>name+' ('+n+' ô)');
+ return high.length?'Nhiều ô dùng chung IP trên '+high.join(', ')+'. Ngưỡng cảnh báo là '+limit+' ô.':'';
+}
+function restLabel(s){
+ return 'Đang nghỉ tới '+new Date(s.restUntil).toLocaleTimeString('vi-VN',{timeZone:daemonTime.timeZone||undefined,hour:'2-digit',minute:'2-digit'});
+}
+function expProgress(s){
+ const {levelExp:x,levelCost:max}=s.snapshot||{};
+ if(!(max>0&&x>=0&&x<max))return '—';
+ const rate=s.rates?.expPerHour;
+ const eta=rate>0&&s.rates.windowSeconds>=600?' · ước tính '+countdown((max-x)*3600000/rate):'';
+ return (100*x/max).toFixed(1)+'%'+eta;
+}
+function columnValue(s,key){
+ const v=s.snapshot||{};
+ return ({'Ô':s.id,'Nhân vật / Phái':v.characterName,'Vai trò':s.role,'Server':s.server,'Trạng thái':s.state,
+ 'Cấp':v.level,'% EXP':v.levelCost?v.levelExp/v.levelCost:null,'HP / MP':v.hp,
+ 'Map / Khu':v.map==null?null:mapLabel(s.server,v.map)+' '+v.zone,'EXP/giờ':s.rates?.expPerHour,'Yên/giờ':s.rates?.yenPerHour,
+ 'Túi':v.bagFree,'Chết/h':s.deathsLastHour,'Kết nối':s.connectedSeconds,'Hoạt động':activity(s)})[key];
+}
+function compareRows(a,b){
+ const x=columnValue(a,sortKey),y=columnValue(b,sortKey);
+ if(x==null||y==null)return Number(x==null)-Number(y==null);
+ return sortDir*(typeof x==='number'?x-y:String(x).localeCompare(String(y),'vi',{numeric:true}));
+}
+function updateSelection(){
+ if($('selectionTools'))$('selectionTools').hidden=viewer||role!=='admin'||viewMode!=='table';
+ if($('selectedCount'))$('selectedCount').textContent='Đã chọn '+selectedSlots.size+' ô';
+ for(const id of ['batchStart','batchStop','batchDaily','batchBeast','batchClear'])if($(id)&&!$(id).dataset?.busy)$(id).disabled=!selectedSlots.size;
+}
+async function runBatch(action,ids){
+ clearError();
+ const results=await api('slots/bulk','POST',{ids,action});
+ slots=await api('slots');render();
+ $('error').textContent=Object.entries(results).filter(([,r])=>r.error).map(([id,r])=>'Ô '+id+' · '+(errorMessages[r.error]||r.error)).join('\n');
+}
+for(const [id,action] of Object.entries({batchStart:'start',batchStop:'stop',batchDaily:'daily',batchBeast:'ta-thu'})){
+ const button=$(id);if(button)button.onclick=()=>{
+  const ids=[...selectedSlots];
+  if(viewer||role!=='admin'||!ids.length||!confirm(button.textContent+' cho ô '+ids.join(', ')+'?'))return;
+  return busy(button,'Đang xử lý…',()=>runBatch(action,ids).catch(e=>report(e)));
+ };
+}
+if($('batchClear'))$('batchClear').onclick=()=>{selectedSlots.clear();render();};
+function warningCode(s){
+ if(s.state==='ERROR')return 'ERROR';
+ if(s.reason==='DEATH_LIMIT'||s.grindStopped||s.deathLimitReached)return 'DEATH_LIMIT';
+ return s.bagFull?'BAG_FULL':'';
+}
+function notifyLabel(){
+ if($('browserNotify'))$('browserNotify').textContent=(browserEnabled?'Tắt':'Bật')+' thông báo trình duyệt';
+}
+if($('browserNotify'))$('browserNotify').onclick=async()=>{
+ if(viewer)return;
+ if(!globalThis.Notification){$('error').textContent='Trình duyệt chưa hỗ trợ thông báo.';return;}
+ if(!browserEnabled&&await Notification.requestPermission()!=='granted'){$('error').textContent='Chưa cấp quyền thông báo.';return;}
+ browserEnabled=!browserEnabled;notifyLabel();
+ try{globalThis.localStorage?.setItem('nso.farm.notify',browserEnabled?'1':'0');}catch{}
+};
+function updateFromStream(next){
+ for(const row of next){
+  const prev=slots.find(s=>s.id===row.id),code=warningCode(row);
+  if(prev&&!viewer&&browserEnabled&&globalThis.Notification?.permission==='granted'){
+   const changes=[];
+   if(code==='ERROR'&&prev.state!=='ERROR')changes.push('ERROR');
+   if((row.deathLimitReached||row.grindStopped||row.reason==='DEATH_LIMIT')&&!(prev.deathLimitReached||prev.grindStopped||prev.reason==='DEATH_LIMIT'))changes.push('DEATH_LIMIT');
+   if(row.bagFull&&!prev.bagFull)changes.push('BAG_FULL');
+   for(const kind of changes){
+    try{new Notification('Ô '+row.id+' · '+EVENT_INFO[kind][0],{body:errorMessages[row.error]||row.server});}catch{}
+   }
+  }
+  if(current?.slot===row.id&&$('logs')?.hidden===false&&prev?.eventVersion!==row.eventVersion)refreshLogs(row.id);
+ }
+ slots=next;render();
+}
 function renderTable(shown){
  const wrap=$('tableWrap');if(!wrap?.replaceChildren)return;
  wrap.replaceChildren();
  if(!shown.length){wrap.append(emptyView());return;}
  const table=el('table',undefined,'slot-table'),thead=el('thead'),hr=el('tr');
- for(const h of ['Ô','Nhân vật / Phái','Server','Trạng thái','Cấp','HP / MP','Map / Khu','EXP/giờ','Yên/giờ','Túi','Chết/h','Hoạt động','Thao tác'])hr.append(el('th',h));
+ const selectable=!viewer&&role==='admin';
+ const heads=['Ô','Nhân vật / Phái','Vai trò','Server','Trạng thái','Cấp','% EXP','HP / MP','Map / Khu','EXP/giờ','Yên/giờ','Túi','Chết/h','Kết nối','Hoạt động'];
+ if(selectable)hr.append(el('th','Chọn'));
+ for(const h of heads){
+  const th=el('th'),b=el('button',h+(sortKey===h?(sortDir>0?' ↑':' ↓'):''),'sort-column');
+  b.onclick=()=>{sortDir=sortKey===h?-sortDir:1;sortKey=h;render();};th.append(b);hr.append(th);
+ }
+ hr.append(el('th','Thao tác'));
  thead.append(hr);const tbody=el('tbody');
- for(const s of shown){
+ for(const s of [...shown].sort(compareRows)){
   const snap=s.snapshot||{},tr=el('tr',undefined,s.state==='ERROR'?'row-error':needsAttention(s)?'row-warn':'');
   const td=(txt,cls)=>{const c=el('td',txt,cls);return c;};
+  if(selectable){
+   const cell=el('td'),check=el('input');check.type='checkbox';check.checked=selectedSlots.has(s.id);
+   check.setAttribute?.('aria-label','Chọn ô '+s.id);check.onchange=()=>{if(check.checked)selectedSlots.add(s.id);else selectedSlots.delete(s.id);updateSelection();};
+   cell.append(check);tr.append(cell);
+  }
   tr.append(td('Ô '+s.id));
-  const charText=(snap.characterName||'Chưa vào')+' · '+(snap.school>=1&&snap.school<=6?schoolName(snap.school):s.role==='BUFFER'?'Quạt buff':'Đánh quái');
+  const charText=(snap.characterName||'Chưa vào')+(snap.school>=1&&snap.school<=6?' · '+schoolName(snap.school):'');
   const charTd=el('td'),charWrap=el('span',undefined,'table-char');charWrap.append(imgEl(slotAvatar(s),'','table-avatar'),el('span',charText));charTd.append(charWrap);
-  tr.append(charTd,td(s.server));
+  tr.append(charTd,td(s.role==='BUFFER'?'Quạt buff':'Đánh quái'),td(s.server));
   const badgeCell=el('td');badgeCell.append(el('span',labels[s.state]||s.state,'badge'+(s.state==='RUNNING'?' running':s.state==='ERROR'?' error':'')));tr.append(badgeCell);
-  tr.append(td(String(snap.level??'—')));
+  tr.append(td(String(snap.level??'—')),td(expProgress(s)));
   tr.append(td(snap.hp===undefined?'—':fmt(snap.hp)+' / '+fmt(snap.mp)));
   tr.append(td(snap.map===undefined?'—':mapLabel(s.server,snap.map)+' / '+snap.zone));
   tr.append(td(rate(s,'expPerHour')),td(rate(s,'yenPerHour')));
   tr.append(td(snap.bagSize===undefined?'—':snap.bagFree+'/'+snap.bagSize));
   tr.append(td(s.deathsLastHour===undefined?'—':String(s.deathsLastHour)));
-  const act=td(activity(s)||'—');act.title=act.textContent;tr.append(act);
+  tr.append(td(countdown((s.connectedSeconds||0)*1000)));
+  const act=td(errorMessages[s.error]||activity(s)||'—');act.title=act.textContent;tr.append(act);
   const ops=el('td'),bar=el('div',undefined,'table-actions');
   if(!viewer){const run=!!s.desired,q=el('button',run?'Dừng':'Bắt đầu',run?'secondary':'');q.onclick=()=>busy(q,'…',()=>quickSlotAction(s.id,!run).catch(e=>report(e)));bar.append(q);}
   for(const [label,game] of viewer?[['Xem game',true]]:[['Cài đặt',false],['Xem game',true]]){const key=s.id+':'+game,b=el('button',label,'secondary');b.disabled=!!opening;b.onclick=()=>openFrom(b,'…',key,()=>openSlot(s.id,game));bar.append(b);}
   if(!viewer){const playLink=el('a','Chơi trên web','btn secondary');playLink.href='/play.html#slot='+s.id;playLink.target='_blank';playLink.rel='noopener';bar.append(playLink);}
-  ops.append(bar);tr.append(ops);tbody.append(tr);
+  ops.append(bar);tr.append(ops);
+  const titles=selectable?['Chọn',...heads,'Thao tác']:[...heads,'Thao tác'];
+  Array.from(tr.children||[]).forEach((cell,i)=>{if(cell.dataset)cell.dataset.label=titles[i];});tbody.append(tr);
  }
  table.append(thead,tbody);wrap.append(table);
 }
 function filteredSlots(){
  const q=stripText(searchQuery.trim());
  return slots.filter(s=>{
-  if(group==='shared'?s.network!=='shared':s.network==='shared')return false;
+  if(group!=='all'&&(group==='shared'?s.network!=='shared':s.network==='shared'))return false;
   if(attentionOnly&&!needsAttention(s))return false;
   if(!q)return true;
   const hay=stripText(['o '+s.id,s.id,s.server,s.snapshot?.characterName,s.role==='BUFFER'?'quat buff':'danh quai',schoolName(s.snapshot?.school)].filter(Boolean).join(' '));
@@ -461,6 +606,10 @@ function filteredSlots(){
  });
 }
 function render(){
+ const warning=sharedWarning(slots);
+ for(const id of ['sharedWarning','panelWarning'])if($(id)){$(id).textContent=warning;$(id).hidden=!warning;}
+ for(const id of selectedSlots)if(!slots.some(s=>s.id===id))selectedSlots.delete(id);
+ updateSelection();notifyLabel();
  const resume=slots.filter(s=>s.resumable).map(s=>s.id);$('resume').hidden=!resume.length;$('resume').textContent='Chạy lại '+resume.length+' ô trước đó';$('resume').title=resume.length?'Ô '+resume.join(', ')+' đang chạy khi daemon tắt. Daemon không tự chạy lại.':'';
  for(const s of slots)wantGameData(s.server,s.state==='RUNNING'||s.state==='IN_GAME');
  renderSummary(slots);
@@ -479,7 +628,7 @@ function render(){
   if(!shown.length)cards.append(emptyView());
  }
  if($('viewCards')?.classList){$('viewCards').classList.toggle('selected',viewMode!=='table');$('viewTable')?.classList.toggle('selected',viewMode==='table');}
- $('proxySummary').textContent=group==='shared'?'':Object.entries(proxies).map(([id,p])=>id+': '+slots.filter(s=>s.network===id).length+'/'+p.maxSlots+' ô · chưa kiểm tra mạng').join(' | ');
+ $('proxySummary').textContent=group==='shared'?'':Object.entries(proxies).map(([id,p])=>id+': '+slots.filter(s=>s.desired&&(s.effectiveGroup||s.network)===id).length+'/'+p.maxSlots+' ô').join(' | ');
  if(current&&!panelBusy){const s=slots.find(s=>s.id===current.slot);if(appView?.control&&s?.snapshot?.observation){appView.observation=s.snapshot.observation;$('recordStatus').textContent=recordLabel(s.snapshot.observation);$('appRecord').textContent=s.snapshot.observation.enabled?'Dừng ghi nhận':'Ghi nhận';}$('start').disabled=!!s?.desired;$('stop').disabled=!s?.desired;}
 }
 let panelBusy=false;
@@ -502,7 +651,10 @@ async function panelAction(button,label,fn){
  try{await busy(button,label,fn,['save','start','stop','cloneSlot','delete','prepareP5','close'].map($));}catch(e){report(e,'panelError');}finally{panelBusy=false;$('settings').inert=false;render();}
 }
 /* A viewer token (daemon --viewer) is read-only: the daemon refuses every change; the UI hides the controls (body.viewer). */
-function setViewer(on){viewer=on;$('notifyOpen').hidden=on;if(on)$('notify').close?.();document.body?.classList.toggle('viewer',on);}
+function setViewer(on){viewer=on;selectedSlots.clear();
+ for(const id of ['dashboardActions','browserNotify','cloneSlot','bulkStart','bulkStop'])if($(id))$(id).hidden=on;
+ if($('profileTools'))$('profileTools').hidden=on||role!=='admin';
+ updateSelection();$('notifyOpen').hidden=on;if(on)$('notify').close?.();document.body?.classList.toggle('viewer',on);}
 function setRole(r,uname=''){
  role=r||'admin';username=uname||'';
  setViewer(role==='viewer');
@@ -603,8 +755,9 @@ function autoSignIn(){
  if(!/^[0-9a-f]{64}$/i.test(value))return null;
  return signIn(value,!m); // a stale remembered token falls back to the form quietly; a stale link says why
 }
-async function events(){streamController?.abort();streamController=new AbortController();while(!streamController.signal.aborted){try{const r=await fetch('/api/events',{headers:{Authorization:authHeader()},signal:streamController.signal});if(!r.ok)throw Error('SSE '+r.status);$('connection').textContent='Daemon đã kết nối';$('connection').className='badge running';const reader=r.body.getReader(),decoder=new TextDecoder();let text='';while(true){const chunk=await reader.read();if(chunk.done)throw Error('Daemon offline');text+=decoder.decode(chunk.value,{stream:true});let end;while((end=text.indexOf('\n\n'))>=0){const event=text.slice(0,end);text=text.slice(end+2);const data=event.split('\n').find(l=>l.startsWith('data: '));if(data){slots=JSON.parse(data.slice(6));render();}}}}catch(e){$('connection').textContent='Mất kết nối · đang thử lại';$('connection').className='badge error';if(streamController.signal.aborted)return;await new Promise(r=>setTimeout(r,2000));}}}
-$('shared').onclick=()=>{group='shared';$('shared').classList?.add('selected');$('private').classList?.remove('selected');render();};$('private').onclick=()=>{group='private';$('private').classList?.add('selected');$('shared').classList?.remove('selected');render();};
+async function events(){streamController?.abort();streamController=new AbortController();while(!streamController.signal.aborted){try{const r=await fetch('/api/events',{headers:{Authorization:authHeader()},signal:streamController.signal});if(!r.ok)throw Error('SSE '+r.status);$('connection').textContent='Daemon đã kết nối';$('connection').className='badge running';const reader=r.body.getReader(),decoder=new TextDecoder();let text='';while(true){const chunk=await reader.read();if(chunk.done)throw Error('Daemon offline');text+=decoder.decode(chunk.value,{stream:true});let end;while((end=text.indexOf('\n\n'))>=0){const event=text.slice(0,end);text=text.slice(end+2);const data=event.split('\n').find(l=>l.startsWith('data: '));if(data){updateFromStream(JSON.parse(data.slice(6)));}}}}catch(e){$('connection').textContent='Mất kết nối · đang thử lại';$('connection').className='badge error';if(streamController.signal.aborted)return;await new Promise(r=>setTimeout(r,2000));}}}
+if($('allGroups'))$('allGroups').onclick=()=>{group='all';$('allGroups').classList?.add('selected');$('shared').classList?.remove('selected');$('private').classList?.remove('selected');render();};
+$('shared').onclick=()=>{$('allGroups')?.classList?.remove('selected');group='shared';$('shared').classList?.add('selected');$('private').classList?.remove('selected');render();};$('private').onclick=()=>{$('allGroups')?.classList?.remove('selected');group='private';$('private').classList?.add('selected');$('shared').classList?.remove('selected');render();};
 if($('viewCards'))$('viewCards').onclick=()=>{viewMode='cards';try{globalThis.localStorage?.setItem('nso.farm.view','cards');}catch{}render();};
 if($('viewTable'))$('viewTable').onclick=()=>{viewMode='table';try{globalThis.localStorage?.setItem('nso.farm.view','table');}catch{}render();};
 if($('slotSearch'))$('slotSearch').oninput=e=>{searchQuery=e.target.value;render();};
@@ -613,15 +766,15 @@ if($('bulkStart'))$('bulkStart').onclick=()=>{
  if(viewer)return;
  const targets=filteredSlots().filter(s=>!s.desired&&s.state!=='RUNNING');
  if(!targets.length){$('error').textContent='Không có ô nào đang dừng trong danh sách hiện tại.';return;}
- if(!confirm('Bắt đầu lần lượt '+targets.length+' ô ('+targets.map(s=>s.id).join(', ')+')? Mỗi ô cách nhau 1,5 giây để tránh dồn đăng nhập.'))return;
- busy($('bulkStart'),'Đang bật…',async()=>{clearError();const failed=[];for(let i=0;i<targets.length;i++){try{await api('slots/'+targets[i].id+'/start','POST',{});}catch(e){failed.push('Ô '+targets[i].id+': '+(errorMessages[e.message]||e.message));}if(i<targets.length-1)await new Promise(r=>setTimeout(r,1500));}slots=await api('slots');render();if(failed.length)$('error').textContent=failed.join('\n');});
+ if(!confirm('Bắt đầu lần lượt '+targets.length+' ô ('+targets.map(s=>s.id).join(', ')+')? Mỗi ô cách nhau 3 giây để tránh dồn đăng nhập.'))return;
+ busy($('bulkStart'),'Đang bật…',async()=>{if(role==='admin')return runBatch('start',targets.map(s=>s.id)).catch(e=>report(e));clearError();const failed=[];for(let i=0;i<targets.length;i++){try{await api('slots/'+targets[i].id+'/start','POST',{});}catch(e){failed.push('Ô '+targets[i].id+': '+(errorMessages[e.message]||e.message));}if(i<targets.length-1)await new Promise(r=>setTimeout(r,3000));}slots=await api('slots');render();if(failed.length)$('error').textContent=failed.join('\n');});
 };
 if($('bulkStop'))$('bulkStop').onclick=()=>{
  if(viewer)return;
- const targets=filteredSlots().filter(s=>s.desired||s.state==='RUNNING'||s.state==='RECONNECTING');
+ const targets=slots.filter(s=>role==='admin'||s.desired||s.state==='RUNNING'||s.state==='RECONNECTING');
  if(!targets.length){$('error').textContent='Không có ô nào đang chạy trong danh sách hiện tại.';return;}
- if(!confirm('Dừng '+targets.length+' ô ('+targets.map(s=>s.id).join(', ')+')?'))return;
- busy($('bulkStop'),'Đang dừng…',async()=>{clearError();const failed=[];for(const s of targets){try{await api('slots/'+s.id+'/stop','POST',{});}catch(e){failed.push('Ô '+s.id+': '+(errorMessages[e.message]||e.message));}}slots=await api('slots');render();if(failed.length)$('error').textContent=failed.join('\n');});
+ if(!confirm('Dừng tất cả '+targets.length+' ô, kể cả ô đang ẩn bởi bộ lọc ('+targets.map(s=>s.id).join(', ')+')?'))return;
+ busy($('bulkStop'),'Đang dừng…',async()=>{if(role==='admin')return runBatch('stop',targets.map(s=>s.id)).catch(e=>report(e));clearError();const failed=[];for(const s of targets){try{await api('slots/'+s.id+'/stop','POST',{});}catch(e){failed.push('Ô '+s.id+': '+(errorMessages[e.message]||e.message));}}slots=await api('slots');render();if(failed.length)$('error').textContent=failed.join('\n');});
 };
 function field(parent,title,path,type='text',options){
  const label=el('label'),value=get(current,path);let input;
@@ -692,6 +845,96 @@ function renderPresetBox(){
  actions.append(foodLbl,applyBtn);wrap.append(actions);
  box.append(wrap);
 }
+const templateSections={support:'Hỗ trợ',combat:'Đánh quái',loot:'Nhặt đồ',buff:'Buff',daily:'NV ngày',taThu:'Tà Thú',limits:'Giờ nghỉ',schedule:'Lịch',cave:'Hang động',reputation:'Danh vọng',equip:'Trang bị',inventory:'Hành trang',forge:'Đập đồ',progression:'Lên cấp',points:'Cộng điểm'};
+const templateChecks=new Map();
+let savedTemplates={};
+function portableProfile(profile){
+ const result={};
+ for(const key of Object.keys(templateSections)){
+  const section=profile?.[key];if(!section||typeof section!=='object'||Array.isArray(section))continue;
+  result[key]=JSON.parse(JSON.stringify(section));
+ }
+ if(result.buff)for(const key of ['targetName','targetSlot','targetSlots','perTarget'])delete result.buff[key];
+ return result;
+}
+function mergeTemplate(profile,source,keys){
+ const clean=portableProfile(source),result={...profile};
+ let count=0;
+ for(const key of keys)if(Object.hasOwn(clean,key)){
+  result[key]={...result[key],...clean[key]};count++;
+ }
+ if(!count)throw Error('Chọn ít nhất một nhóm có trong mẫu.');
+ return result;
+}
+async function applyTemplate(data){
+ if(viewer||role!=='admin'||!current)return;
+ const keys=[...templateChecks].filter(([key,c])=>c.checked&&data?.[key]).map(([key])=>key);
+ const previous=current,merged=mergeTemplate(current,data,keys);
+ const validated=await api('templates/preview','POST',merged);
+ if(previous!==current)return;
+ current=mergeTemplate(current,validated,keys);
+ featureTabs();featureFields();renderLimits();
+ $('templateStatus').textContent='Đã điền các nhóm đã chọn. Kiểm tra và bấm Lưu để áp dụng.';
+}
+if($('templateGroups')?.append){
+ for(const [key,name] of Object.entries(templateSections)){
+  const check=el('input'),label=el('label',undefined,'check');check.type='checkbox';
+  check.checked=['support','combat','loot'].includes(key);templateChecks.set(key,check);
+  label.append(check,el('span',name));$('templateGroups').append(label);
+ }
+}
+async function loadTemplates(){
+ if(viewer||role!=='admin')return;
+ savedTemplates=await api('templates');const select=$('templateChoice');select.replaceChildren();
+ for(const key of Object.keys(savedTemplates)){const option=el('option',key);option.value=key;select.append(option);}
+ $('templateStatus').textContent=Object.keys(savedTemplates).length+' mẫu đã lưu.';
+}
+if($('templateList'))$('templateList').onclick=()=>loadTemplates().catch(e=>report(e,'panelError'));
+if($('templateSave'))$('templateSave').onclick=async()=>{
+ if(!current||viewer||role!=='admin')return;
+ if(slotIsNew){$('panelError').textContent='Lưu ô trước khi tạo mẫu.';return;}
+ const slot=current.slot,name=prompt('Tên mẫu từ cấu hình đã lưu của ô '+slot)?.trim();if(!name)return;
+ try{
+  await loadTemplates();
+  if(Object.hasOwn(savedTemplates,name)&&!confirm('Ghi đè mẫu '+name+'?'))return;
+  await api('templates','POST',{slot,name});await loadTemplates();$('templateChoice').value=name;
+ }catch(e){report(e,'panelError');}
+};
+if($('templateApply'))$('templateApply').onclick=async()=>{
+ try{await applyTemplate(savedTemplates[$('templateChoice').value]);}catch(e){report(e,'panelError');}
+};
+if($('exportProfile'))$('exportProfile').onclick=()=>{
+ if(!current||viewer||role!=='admin')return;
+ const link=el('a');link.download='cau-hinh-'+current.slot+'.json';
+ link.href=URL.createObjectURL(new Blob([JSON.stringify(portableProfile(current),null,2)],{type:'application/json'}));
+ link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+};
+if($('importProfile'))$('importProfile').onchange=async e=>{
+ const file=e.target.files[0],original=current;e.target.value='';if(!file||viewer||role!=='admin')return;
+ try{
+  if(file.size>65536)throw Error('Tệp cấu hình vượt quá 64 KiB.');
+  const parsed=JSON.parse(await file.text());if(original===current)await applyTemplate(parsed);
+ }catch(error){report(error instanceof SyntaxError?Error('Tệp JSON không hợp lệ.'):error,'panelError');}
+};
+function renderLimits(){
+ const parent=$('limitFields');if(!parent?.replaceChildren)return;
+ parent.replaceChildren();
+ const limits=current.limits??={maxHoursPerDay:0,jitterMinutes:0,restWindows:[]};
+ const block=section(parent,'Giờ nghỉ tài khoản','Tự thoát game và đăng nhập lại khi hết giờ nghỉ. Giờ theo '+(daemonTime.timeZone||'máy chạy daemon')+'.');
+ const fields=grid(block);
+ field(fields,'Số giờ tối đa mỗi ngày (0 là không giới hạn)','limits.maxHoursPerDay','number');
+ field(fields,'Độ lệch mỗi ngày (0–30 phút)','limits.jitterMinutes','number');
+ const windows=limits.restWindows;
+ for(const [i,row] of windows.entries()){
+  const line=grid(block,'inline-actions');
+  for(const [key,title] of [['from','Từ'],['to','Đến']]){
+   const label=el('label',title),input=el('input');input.type='time';input.value=row[key];input.onchange=()=>{row[key]=input.value;};label.append(input);line.append(label);
+  }
+  const remove=el('button','Bỏ khoảng nghỉ','secondary');remove.type='button';remove.onclick=()=>{windows.splice(i,1);renderLimits();};line.append(remove);
+ }
+ const add=el('button','Thêm khoảng nghỉ','secondary');add.type='button';add.disabled=windows.length>=24;
+ add.onclick=()=>{windows.push({from:'23:00',to:'06:00'});renderLimits();};block.append(add);
+}
 function accountFields(){
  const a=$('account');if(!a?.replaceChildren)return;
  current.game??={mod:''};
@@ -727,7 +970,13 @@ function accountFields(){
  const label=el('label','Mật khẩu'),password=el('input');password.id='password';password.type='password';password.autocomplete='new-password';password.placeholder=locked?'Dùng mật khẩu của tài khoản đã chọn':'Để trống để giữ nguyên';label.append(password);g.append(label);
  srvSel.disabled=locked;userIn.disabled=locked;charIn.disabled=locked;password.disabled=locked;
  const netOpts=role==='player'?[['shared','Chung IP']]:[['shared','Chung IP'],['auto','Tự gán proxy còn chỗ'],...Object.keys(proxies)];
- field(g,'Nhóm mạng','network.group','text',netOpts);
+ current.network.failover??='NONE';
+ const groupInput=field(g,'Nhóm mạng','network.group','text',netOpts);
+ const backup=field(g,'Khi proxy mất kết nối','network.failover','text',[['NONE','Dừng ô'],['NEXT_PROXY','Đổi proxy còn chỗ (tối đa 3 lần/ngày)']]);
+ const changed=groupInput.onchange;
+ const sync=()=>{backup.disabled=groupInput.value==='shared';if(backup.disabled)backup.value=current.network.failover='NONE';};
+ groupInput.onchange=e=>{changed(e);sync();};sync();
+ renderLimits();
 }
 async function openSlot(id,game=false){clearError();if(viewer)game=true;$('p5Review').textContent='';
  slotIsNew=!viewer&&!slots.some(s=>s.id===id);
@@ -782,7 +1031,9 @@ function renderUnsupportedGroup(parent,items){
   details.append(el('summary','Tính năng chưa hỗ trợ khi chạy thật ('+unsupportedItems.length+' mục)'));
   const sub=grid(details,'checks');
   for(const [label,path] of unsupportedItems)field(sub,label,path,'checkbox');
-  parent.append(details);
+  const open=el('button','Dùng qua Chức năng app','secondary');open.type='button';
+  open.onclick=()=>showApp(unsupportedItems[0][1].startsWith('buff.')?'buff':'automation');
+  details.append(open);parent.append(details);
  }
 }
 const dayResults={CANCEL_UNAVAILABLE:'Ameji không có mục hủy',CANCEL_UNCONFIRMED:'Chưa xác nhận hủy',SKIP_LIMIT:'Đã hết lượt hủy',MANUAL_QUEST:'Cần tự làm nhiệm vụ này',BUY_DISABLED:'Đang chặn mua',BUY_LIMIT:'Vượt giới hạn mua',ITEM_UNKNOWN:'Chưa xác định được vật phẩm hoặc số lượng',SHOP_NOT_READY:'Chưa có dữ liệu cửa hàng mới',BUY_NO_ACK:'Chưa xác nhận mua',DONE:'Hoàn thành',STOPPED:'Đã dừng',NO_QUEST:'Chưa nhận được nhiệm vụ',UNSUPPORTED_QUEST_KIND:'Chưa hỗ trợ loại nhiệm vụ này',AMEJI_MENU_UNKNOWN:'Chưa xác định được menu nhận và trả ở Ameji',AMEJI_NOT_FOUND:'Chưa thấy Ameji tại trường',RETURN_UNCONFIRMED:'Chưa xác nhận trả nhiệm vụ',REFUSED_CAVE_SOLO_ONLY:'Hãy rời nhóm trước khi đi hang',REFUSED_CAVE_LEVEL_REQUIRED:'Cấp độ chưa phù hợp',REFUSED_CAVE_NO_TURNS:'Hết lượt vào hang',REFUSED_CAVE_NO_TOKEN:'Thiếu lệnh bài',REFUSED_SCHOOL_REQUIRED:'Chọn map trường có Ameji',TIMEOUT:'Hết thời gian',STALLED:'Không có tiến độ'};
@@ -794,6 +1045,12 @@ function dayRows(){
   const cfg=current[({DAILY:'daily',TA_THU:'taThu',CAVE:'cave',REPUTATION:'reputation'})[kind]];
   return cfg?.schedule?[{kind,at:cfg.time,durationMinutes:180}]:[];
  });
+}
+function offlineWindow(item){
+ if(!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(item.at)||!Number.isInteger(item.durationMinutes)||item.durationMinutes<1||item.durationMinutes>=1440)
+  throw Error('Để chuyển sang nghỉ thoát game, hãy chọn giờ và thời lượng từ 1 đến 1439 phút.');
+ const [h,m]=item.at.split(':').map(Number),end=(h*60+m+item.durationMinutes)%1440;
+ return {from:item.at,to:[Math.floor(end/60),end%60].map(n=>String(n).padStart(2,'0')).join(':')};
 }
 function dayEditor(f){
  const g=section(f,'Lịch ngày','Mục đến giờ chạy lần lượt từ trên xuống. Nghỉ ở làng đến hết khung giờ. Thời lượng nhiệm vụ là giới hạn tối đa.');
@@ -817,6 +1074,18 @@ function dayEditor(f){
   const controls=el('div',undefined,'inline-actions');
   for(const [label,fn] of [['↑',()=>move(i,i-1)],['↓',()=>move(i,i+1)],['Xóa',()=>{rows.splice(i,1);save();}]]){
    const b=el('button',label,'secondary');b.type='button';b.onclick=fn;controls.append(b);
+  }
+  if(row.kind==='REST'){
+   const convert=el('button','Chuyển sang nghỉ thoát game','secondary');convert.type='button';
+   convert.onclick=()=>{
+    try{
+     const window=offlineWindow(row);
+     current.limits??={maxHoursPerDay:0,jitterMinutes:0,restWindows:[]};
+     if(current.limits.restWindows.length>=24)throw Error('INVALID_REST_WINDOW');
+     current.limits.restWindows.push(window);rows.splice(i,1);save();renderLimits();
+     $('limitFields')?.scrollIntoView?.({block:'start'});
+    }catch(e){report(e,'panelError');}
+   };controls.append(convert);
   }
   group.append(controls);
   const last=Object.keys(results).filter(k=>k.endsWith('/'+row.kind+'@'+row.at)).sort().pop();
@@ -882,8 +1151,7 @@ function featureFields(){const f=$('featureFields');f.replaceChildren();const ch
    if(toggle.checked)buffSkillList(local,'Thứ tự ô '+id,skills,cfg.perTarget[id],v=>cfg.perTarget[id]=v,false);
   }
   const idle=section(buffHost,'Đánh khi rảnh','Chưa có cách dừng đánh ngay khi đồng đội cần buff. Quạt vẫn chờ tại điểm hẹn.');
-  const idleBox=check(grid(idle,'checks'),'Đánh khi rảnh','buff.grindWhenIdle');
-  idleBox.disabled=!cfg.grindWhenIdle;
+  renderUnsupportedGroup(idle,[['Đánh khi rảnh','buff.grindWhenIdle','buff.grindWhenIdle']]);
   if(current.role!=='BUFFER')lockContainer(buffHost,'Chỉ dành cho vai trò Quạt buff');
  }
  else if(tab==='Nhặt / Lọc'){
@@ -1193,7 +1461,7 @@ function setZoom(on){const stage=$('gameStage');if(on===isZoomed)return;isZoomed
 $('zoom').onclick=()=>setZoom(true);$('unzoom').onclick=()=>setZoom(false);$('gameFrame').ondblclick=()=>setZoom(!zoomed());
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&isZoomed){isZoomed=false;$('gameStage').classList.remove('zoomed');}});
 $('close').onclick=closePanel;$('shade').onclick=closePanel;document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(zoomed()){setZoom(false);return;}closePanel();});
-async function save(){if(!current)return;const id=current.slot,currentProfile=current;const saved=await api('slots/'+id+'/profile','PUT',currentProfile);current=saved;slotIsNew=false;const password=$('password').value;if(password){try{await api('slots/'+id+'/credentials','PUT',{password});}finally{$('password').value='';}}slots=await api('slots');render();}
+async function save(){if(!current)return;const id=current.slot,currentProfile=current;if($('password').value&&slots.some(s=>s.id===id&&s.desired))throw Error('STOP_BEFORE_CHANGING_ACCOUNT');const saved=await api('slots/'+id+'/profile','PUT',currentProfile);current=saved;slotIsNew=false;const password=$('password').value;if(password){try{await api('slots/'+id+'/credentials','PUT',{password});}finally{$('password').value='';}}slots=await api('slots');render();}
 $('prepareP5').onclick=()=>panelAction($('prepareP5'),'Đang kiểm tra…',async()=>{await save();const review=await api('slots/'+current.slot+'/prepare-p5','POST');$('p5Review').textContent=JSON.stringify(review,null,2);});
 $('save').onclick=()=>panelAction($('save'),'Đang lưu…',save);
 $('start').onclick=()=>panelAction($('start'),'Đang khởi động…',async()=>{await save();await api('slots/'+current.slot+'/start','POST');slots=await api('slots');});
@@ -1201,7 +1469,7 @@ $('stop').onclick=()=>panelAction($('stop'),'Đang dừng…',async()=>{await ap
 if($('cloneSlot'))$('cloneSlot').onclick=()=>{
  if(viewer||!current||panelBusy||appBusy)return;
  let n=1;while(slots.some(s=>s.id===String(n).padStart(2,'0')))n++;
- if(n>99){$('panelError').textContent='Đã đạt giới hạn 99 ô.';return;}
+ if(slots.length>=16){$('panelError').textContent=errorMessages.SLOT_LIMIT_16;return;}
  const newId=String(n).padStart(2,'0'),srcId=current.slot;
  const copy=JSON.parse(JSON.stringify(current));
  copy.slot=newId;copy.owner='';
@@ -1221,7 +1489,9 @@ async function updateFrame(){if(loadingFrame||!current)return;loadingFrame=true;
 $('settingsTab').onclick=()=>showGame(false);$('gameTab').onclick=()=>showGame(true);
 
 const EVENT_INFO={
- IN_GAME:['Vào game thành công','CONNECT'],DISCONNECTED:['Mất kết nối','CONNECT'],MAINTENANCE_STARTED:['Server bắt đầu bảo trì','CONNECT'],MAINTENANCE_ENDED:['Server hết bảo trì','CONNECT'],SERVER_UNREACHABLE_STARTED:['Không kết nối được server','CONNECT'],SERVER_REACHABLE:['Đã kết nối lại được server','CONNECT'],PROXY_DOWN:['Proxy bị ngắt','CONNECT'],PROXY_AUTH_FAILED:['Proxy sai tài khoản/mật khẩu','CONNECT'],ERROR:['Ô dừng do lỗi','CONNECT'],
+ PROXY_FAILOVER:['Đổi proxy dự phòng','PROXY'],PROXY_CREDENTIALS_REQUIRED:['Thiếu mật khẩu proxy','PROXY'],
+ REST_STARTED:['Bắt đầu nghỉ','CONNECT'],REST_ENDED:['Hết giờ nghỉ','CONNECT'],
+ IN_GAME:['Vào game thành công','CONNECT'],DISCONNECTED:['Mất kết nối','CONNECT'],MAINTENANCE_STARTED:['Server bắt đầu bảo trì','CONNECT'],MAINTENANCE_ENDED:['Server hết bảo trì','CONNECT'],SERVER_UNREACHABLE_STARTED:['Không kết nối được server','CONNECT'],SERVER_REACHABLE:['Đã kết nối lại được server','CONNECT'],PROXY_DOWN:['Proxy bị ngắt','PROXY'],PROXY_AUTH_FAILED:['Proxy sai tài khoản/mật khẩu','PROXY'],ERROR:['Ô dừng do lỗi','CONNECT'],
  DIED:['Nhân vật bị chết','COMBAT'],REVIVED:['Đã hồi sinh','COMBAT'],REVIVE_TIMEOUT:['Quạt hồi sinh quá hạn · về làng','COMBAT'],REVIVE_FAILED:['Hồi sinh thất bại','COMBAT'],DEATH_LIMIT:['Đạt giới hạn chết trong giờ','COMBAT'],LEVEL_UP:['Lên cấp mới','COMBAT'],POINTS_SPENT:['Đã tự cộng điểm','COMBAT'],POINTS_PAUSED:['Tạm dừng tự cộng điểm','COMBAT'],
  DAILY_STARTED:['Bắt đầu NV hằng ngày','QUEST'],DAILY_FINISHED:['Xong NV hằng ngày','QUEST'],TA_THU_STARTED:['Bắt đầu Tà Thú','QUEST'],TA_THU_FINISHED:['Xong Tà Thú','QUEST'],MAIN_QUEST_STARTED:['Bắt đầu NV đầu game','QUEST'],MAIN_QUEST_FINISHED:['Xong NV đầu game','QUEST'],MAP_PROGRESSED:['Chuyển map theo cấp','QUEST'],MAP_LOWERED:['Lùi map do chết nhiều','QUEST'],PROGRESSION_FAILED:['Không tới được map lên cấp','QUEST'],SCHOOL_SELECTION_REQUIRED:['Chờ chọn phái','QUEST'],SCHOOL_SELECTED:['Đã chọn phái','QUEST'],
  BAG_FULL:['Hành trang đầy','ITEM'],POTION_LOW:['Sắp hết bình HP/MP','ITEM'],FOOD_BOUGHT:['Đã mua thức ăn','ITEM'],BUY_OK:['Mua vật phẩm thành công','ITEM'],BUY_BLOCKED:['Tạm khoá mua vật phẩm','ITEM'],BOOK_USED:['Đã học sách kỹ năng','ITEM'],BOOK_BLOCKED:['Tạm khoá sách kỹ năng','ITEM'],EQUIP_OK:['Đã thay trang bị mới','ITEM'],EQUIP_BLOCKED:['Tạm khoá mặc trang bị','ITEM'],
@@ -1230,7 +1500,7 @@ const EVENT_INFO={
 function formatLogDetail(ev){
  const d=ev.detail||{},parts=[];
  if(d.level!==undefined)parts.push('Cấp '+d.level);
- if(d.from!==undefined&&d.to!==undefined)parts.push('Map '+d.from+' → '+d.to);
+ if(d.from!==undefined&&d.to!==undefined)parts.push((ev.code==='PROXY_FAILOVER'?'Proxy ':'Map ')+d.from+' → '+d.to);
  else if(d.map!==undefined)parts.push('Map '+d.map+(d.zone!==undefined?' khu '+d.zone:''));
  if(d.bagFree!==undefined&&d.bagSize!==undefined)parts.push('Còn '+d.bagFree+'/'+d.bagSize+' ô');
  if(d.deaths!==undefined)parts.push(d.deaths+' lần/giờ');
@@ -1262,6 +1532,54 @@ function renderLogs(){
   rows.append(row);
  }
 }
+let logRequest=0,chartRequest=0;
+async function refreshLogs(id){
+ const request=++logRequest;
+ try{
+  const rows=await api('slots/'+id+'/events');
+  if(request!==logRequest||current?.slot!==id||$('logs')?.hidden)return;
+  logEvents=rows;renderLogs();
+ }catch(e){if(request===logRequest&&current?.slot===id)report(e,'panelError');}
+}
+function seriesPoints(rows,key,start,end){
+ const points=rows.filter(row=>Number.isFinite(row[key]));
+ const values=points.map(row=>row[key]),lo=Math.min(...values),hi=Math.max(...values);
+ return points.map(row=>({time:row.at,value:row[key],x:4+312*(row.at-start)/Math.max(1,end-start),y:hi===lo?40:75-70*(row[key]-lo)/(hi-lo)}));
+}
+function renderCharts(rows,hours){
+ const host=$('charts');if(!host?.replaceChildren)return;
+ host.replaceChildren();
+ if(!rows.length){host.append(el('p','Chưa có dữ liệu trong khoảng này.','hint'));return;}
+ const end=Date.now(),start=end-hours*3600000;
+ const svgNode=(tag,attrs)=>{const node=document.createElementNS('http://www.w3.org/2000/svg',tag);
+  for(const [k,v] of Object.entries(attrs))node.setAttribute(k,String(v));return node;};
+ const stamp=at=>new Date(at).toLocaleString('vi-VN',{timeZone:daemonTime.timeZone||undefined,day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+ for(const [key,title] of [['exp','EXP'],['level','Cấp'],['yen','Yên'],['deaths','Lần chết'],['onlineSeconds','Online (phút)'],['rssKb','RAM (MiB)']]){
+  const points=seriesPoints(rows,key,start,end);if(!points.length)continue;
+  const format=v=>key==='onlineSeconds'?Math.round(v/60):key==='rssKb'?(v/1024).toFixed(1):fmt(v);
+  const box=el('div',undefined,'chart'),svg=svgNode('svg',{viewBox:'0 0 320 80',role:'img','aria-label':title});
+  const summary=['deaths','onlineSeconds'].includes(key)?points.reduce((sum,p)=>sum+p.value,0):points.at(-1).value;
+  box.append(el('strong',title+' · '+format(summary)));
+  let last=-Infinity,path='';
+  for(const p of points){
+   path+=(p.time-last>(hours===24?300000:3600000)?'M':'L')+p.x+' '+p.y;last=p.time;
+   const circle=svgNode('circle',{cx:p.x,cy:p.y,r:2}),hint=svgNode('title',{});
+   hint.textContent=stamp(p.time)+' · '+format(p.value);circle.append(hint);svg.append(circle);
+  }
+  svg.append(svgNode('path',{d:path,fill:'none',stroke:'currentColor','stroke-width':1.5}));
+  box.append(svg,el('small',stamp(start)+' — '+stamp(end),'hint'));host.append(box);
+ }
+}
+async function loadHistory(){
+ if(!current||!$('charts'))return;
+ const request=++chartRequest,id=current.slot,hours=Number($('historyHours')?.value)||24;
+ $('charts').replaceChildren(el('p','Đang tải lịch sử…'));
+ try{
+  const rows=await api('slots/'+id+'/metrics?hours='+hours);
+  if(request===chartRequest&&current?.slot===id)renderCharts(rows,hours);
+ }catch(e){if(request===chartRequest&&current?.slot===id)$('charts').replaceChildren(el('p',errorMessages[e.message]||'Không tải được lịch sử.'));}
+}
+if($('historyHours'))$('historyHours').onchange=loadHistory;
 async function showLogs(){
  if(appBusy||panelBusy||!current)return;
  setZoom(false);clearInterval(frameTimer);frameTimer=null;
@@ -1269,7 +1587,8 @@ async function showLogs(){
  if($('logs'))$('logs').hidden=false;
  $('settingsTab').classList?.remove('selected');$('gameTab').classList?.remove('selected');$('appTab').classList?.remove('selected');$('logsTab')?.classList?.add('selected');
  if($('logStatus'))$('logStatus').textContent='Đang tải nhật ký…';
- try{logEvents=await api('slots/'+current.slot+'/events');renderLogs();}catch(e){report(e,'panelError');}
+ logEvents=[];$('logRows')?.replaceChildren?.();
+ await Promise.all([refreshLogs(current.slot),loadHistory()]);
 }
 if($('logsTab'))$('logsTab').onclick=()=>showLogs();
 if($('logRefresh'))$('logRefresh').onclick=()=>showLogs();
@@ -1317,7 +1636,7 @@ function renderGuide(){
 if($('guideOpen'))$('guideOpen').onclick=()=>{renderGuide();$('guide').showModal?.();};
 if($('guideClose'))$('guideClose').onclick=()=>$('guide').close?.();
 
-async function proxyRows(){proxies=await api('proxies');const rows=$('proxyRows');rows.replaceChildren();for(const [id,p] of Object.entries(proxies)){const row=el('div',undefined,'proxy-row');row.append(el('span',id+' · '+p.host+':'+p.port+' · tối đa '+p.maxSlots+' ô'));const b=el('button','Xoá','danger');if(deletingProxies.has(id)){b.disabled=true;b.classList.add('busy');b.textContent='Đang xoá…';}b.onclick=()=>{if(deletingProxies.has(id)||!confirm('Xoá proxy '+id+'?'))return;deletingProxies.add(id);proxyTask(b,'Đang xoá…',async()=>{try{await api('proxies/'+id,'DELETE');}catch(e){report(e,'proxyError');}finally{deletingProxies.delete(id);}try{await proxyRows();render();}catch(e){report(e,'proxyError');}});};row.append(b);rows.append(row);}}
+async function proxyRows(){proxies=await api('proxies');const rows=$('proxyRows');rows.replaceChildren();for(const [id,p] of Object.entries(proxies)){const row=el('div',undefined,'proxy-row');row.append(el('span',id+' · '+p.host+':'+p.port+' · '+(p.used??0)+'/'+p.maxSlots+' ô'+(p.suspectUntil>Date.now()?' · nghi lỗi tới '+new Date(p.suspectUntil).toLocaleTimeString('vi-VN',{timeZone:daemonTime.timeZone||undefined}):'')));const b=el('button','Xoá','danger');if(deletingProxies.has(id)){b.disabled=true;b.classList.add('busy');b.textContent='Đang xoá…';}b.onclick=()=>{if(deletingProxies.has(id)||!confirm('Xoá proxy '+id+'?'))return;deletingProxies.add(id);proxyTask(b,'Đang xoá…',async()=>{try{await api('proxies/'+id,'DELETE');}catch(e){report(e,'proxyError');}finally{deletingProxies.delete(id);}try{await proxyRows();render();}catch(e){report(e,'proxyError');}});};row.append(b);rows.append(row);}}
 /* The dialog stays open while a proxy request runs, so its result and errors are never shown into a closed dialog. */
 let proxyBusy=0;const deletingProxies=new Set();
 function proxyTask(button,label,fn){proxyBusy++;$('proxyClose').disabled=true;return busy(button,label,fn).finally(()=>{if(!--proxyBusy)$('proxyClose').disabled=false;});}

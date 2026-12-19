@@ -1,0 +1,8 @@
+heapLimitMiB=128
+soak minutes=10 workers=2 calls=1720 errors=0 warmupSeconds=60
+slot 1 avgMiB 33.45 peakMiB 47.80 cpuPct 2.000
+PASS slot 1 rssMB 38->26 slopeMBperHour -115.2 (not judged under 30 min) threads 32..32 fds 12..12 samples 18
+slot 2 avgMiB 34.66 peakMiB 51.31 cpuPct 2.283
+PASS slot 2 rssMB 38->31 slopeMBperHour -110.9 (not judged under 30 min) threads 31..31 fds 12..12 samples 18
+VERDICT PASS (offline worker only; in-game/network soak is P6)
+metrics: /private/tmp/nso-poc/soak-8QiPl9/metrics

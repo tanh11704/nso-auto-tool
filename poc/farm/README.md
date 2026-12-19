@@ -117,13 +117,13 @@ Danh sách 14 server/pin nằm tại `resources/farm/servers.json` và `.sha256`
 ## Phạm vi đã có và giới hạn
 
 - Profile/schema strict, chống vòng leader/cùng server, BUFFER loại trừ Tàn sát, tối đa 16 ô, giới hạn/tự gán proxy, atomic 0600/0700 store.
-- Supervisor retry 5 lần, backoff 2–32 s, stop có xác nhận process chết; delete dọn state/ref. Desired RUNNING không tự phục hồi khi mở daemon (chỉ hiện `resumable`, chạy lại bằng `POST /api/resume` khi người dùng bấm).
+- Supervisor thử nhanh tối đa 5 lần, sau đó chờ lâu hơn với lỗi kết nối tạm thời theo Plan A. Lệnh dừng kiểm tra tiến trình đã thoát; delete dọn state/ref. Desired RUNNING không tự phục hồi khi mở daemon (chỉ hiện `resumable`, chạy lại bằng `POST /api/resume` khi người dùng bấm).
 - HTTP loopback + token/Host/Origin/CSP; SSE mỗi giây, tối đa 4 stream; card/panel/tab, PNG (tab Xem game: chọn 1/2/5/10/15 FPS, mặc định 2, trình duyệt nhớ lựa chọn; khung cao hết panel, giữ đúng tỉ lệ; nút **Phóng to** hoặc bấm đúp để xem toàn màn hình, Esc để thoát) và pool proxy.
 - Snapshot/readback, năm mảng server trùng tên khác descriptor, frame PNG và key input.
 - Plan C đã mở lọc nhặt, chọn quái, đan và phân thân cho GRINDER. Xem mục Plan C bên dưới. Mua thức ăn, dùng sách và mặc đồ đã có đường dựa trên dữ liệu ghi nhận (mặc định tắt; nghiệm thu runtime của phần bổ sung còn chờ), xem Plan B bên dưới. Buff xa cần chế độ tới buff rồi quay về.
 - Hồi HP/MP là tuỳ chọn: các hook `A.w()/A.u()` kiểm cờ `aM.bq/br`; ngưỡng theo profile. Kiểm thử packet xác nhận tắt cờ thì không dùng bình.
 - Proxy SOCKS5 đã nối vào GCF game trong `--mode live` và được kiểm bằng proxy/server giả trên loopback trong sandbox. Chưa chạy qua proxy thật tới server game (lượt proxy của gate P5 vẫn còn mở).
-- UI được kiểm tra JS/static assets/API/SSE/PNG; chưa kiểm tra trực quan do browser access host không khả dụng trong phiên trước.
+- Đã kiểm tra JS, tài nguyên, API, SSE, PNG và ảnh Chrome headless với dữ liệu giả ở 360×640 và 414×896. Chưa thử cảm ứng trên máy thật.
 
 ## Kiểm tra offline
 
@@ -144,6 +144,7 @@ poc/scripts/run-tests.sh all     # regression lifecycle/RMS/network PoC
 node --check poc/farm/resources/farm/app.js
 python3 tooling/audit_snapshot.py --check
 python3 tooling/check_docs.py --matrix
+python3 tooling/update_servers.py --check
 ```
 
 Kết quả farm/bridge/mapping/packet được lưu tại `results/`. Test packet không chứa server game giả nghe TCP: packet được kiểm trong outgoing queue và socket bộ nhớ, bên ngoài vẫn deny-all. Original game SHA-256: `aaf40eba6793fd1ad23c0acf81e73cd7b2fc5eca98ecc85b1a3677c06057d3de`.
@@ -268,7 +269,7 @@ Nguồn: [UI/handler PC](../../legacy/NST_PC_V1/game/bP.case.java), [API packet 
 Trong `--mode live`, ô có `network.group` là một proxy (`proxy-…`) được ghim policy `transport: SOCKS5` thay vì direct:
 
 - Daemon chỉ resolve **host của proxy** thành IPv4. Host server game giữ nguyên dạng tên trong catalog và được gửi cho proxy (SOCKS5 ATYP DOMAIN), để proxy tự resolve. Policy không có IP server game và không chứa mật khẩu. Relay đọc mật khẩu proxy từ Keychain mỗi lần mở kết nối.
-- Không có đường direct để fallback. Lỗi proxy đầu tiên (`PROXY_DOWN`, `PROXY_AUTH_FAILED`, `PROXY_CREDENTIALS_REQUIRED`) được chốt trong relay: relay đóng hẳn, game không kết nối lại được, và supervisor dừng ô với lỗi terminal, không retry.
+- Không có đường direct để fallback. Relay chốt lỗi và đóng. Mặc định ô dừng. Chỉ khi chọn dự phòng và relay báo `PROXY_DOWN`, supervisor mới thử một proxy khác theo Plan F. Sai hoặc thiếu thông tin xác thực luôn dừng.
 - Worker vẫn bị `sandbox-exec` chặn mọi INET và DNS, kể cả tới chính proxy. Chỉ relay trong daemon mở socket.
 - Kiểm offline (`test-p5-network.sh`): GCF trong sandbox → UDS → relay → proxy SOCKS5 giả có xác thực → server giả. Server giả chỉ nhận kết nối do proxy tunnel; proxy chỉ nhận tên host. Khi giết proxy, relay chốt `PROXY_DOWN` và server không nhận thêm kết nối nào. Sai mật khẩu proxy thì không có kết nối game.
 - Chưa thử với proxy thật. Đây là lượt "qua proxy" của gate P5 và cần người dùng quyết định.
@@ -568,7 +569,7 @@ Mẫu tiềm năng do người dùng lưu theo server/phái: GET/PUT `/api/point
 
 - **Giao diện sáng (`style.css`):** Chuyển toàn bộ dashboard sang nền sáng (`color-scheme: light`) độ tương phản cao, chữ rõ ràng để chỉnh cài đặt nhanh; giữ vùng xem game tối để nổi bật khung hình pixel. Chế độ viewer (`body.viewer`) tiếp tục ẩn toàn bộ nút ghi/chỉnh sửa.
 - **Trải nghiệm tổng quan & người mới (`index.html`, `app.js`):**
-  - Thanh KPI tổng quan trên đầu trang (đang chạy, ô cần chú ý — bấm để lọc, tổng EXP/giờ, tổng Yên/giờ), chuyển đổi **Thẻ / Bảng**, tìm kiếm nhanh theo ô/nhân vật/server/phái, nút **Bắt đầu / Dừng** trực tiếp trên thẻ và hàng loạt (**Bắt đầu tất cả / Dừng tất cả**), **Nhân bản ô**, tab **Nhật ký** đọc `/api/slots/<id>/events`, khối gập cho các mục chưa hỗ trợ, và hộp thoại **Hướng dẫn** 3 bước.
+  - Thanh KPI tổng quan trên đầu trang (đang chạy, ô cần chú ý — bấm để lọc, tổng EXP/giờ, tổng Yên/giờ), chuyển đổi **Thẻ / Bảng**, tìm kiếm nhanh theo ô/nhân vật/server/phái, nút **Bắt đầu / Dừng** trực tiếp trên thẻ và hàng loạt (**Bắt đầu danh sách / Dừng tất cả**), **Nhân bản ô**, tab **Nhật ký** đọc `/api/slots/<id>/events`, khối gập cho các mục chưa hỗ trợ, và hộp thoại **Hướng dẫn** 3 bước.
 - **Preset Cày chay theo 6 phái (`CLASS_PRESETS` trong `app.js`):**
   - Khi tạo ô mới trong dashboard, giao diện tự nạp preset Cày chay cho **Kunai (ID 3 · Ngoại công/SM)**; người dùng chọn một trong 7 preset (**Kiếm 1, Tiêu 2, Kunai 3, Cung 4, Đao 5, Quạt Chiến 6, Quạt Buff 6**) theo đúng bảng `aM.V()` (`1, 3, 5` Ngoại công · Sức mạnh; `2, 4, 6` Nội công · Chakra) để áp nhanh thông số hồi HP/MP, thức ăn mua bằng yên (tự chọn cấp ≤ 50 theo cấp nhân vật hoặc mặc định 30), Remap, giới hạn chết 10/giờ, tự cộng tiềm năng/skill (`AUTO` AREA/LEVEL), nhặt đồ và lịch NV ngày / Tà Thú.
 - **Thay trang bị theo chỉ số thực (`LegacyInventory.Option` + `EquipmentScore`):**
@@ -625,3 +626,26 @@ Tính năng bổ sung cho phép chơi game trực tiếp trên trình duyệt �
 - **Xử lý PK** dùng tín hiệu đối phương có `dh` trỏ tới ID nhân vật (thông báo 68). Né tại cửa map xét người có thể tấn công trong phạm vi 120 mỗi trục trong 5 giây đầu bãi/khu. `combat.onPk` có NONE, CHANGE_ZONE và RETURN_VILLAGE (về làng rồi tạm dừng). Giãn cách 120 giây. Không suy luận PK từ tụt HP.
 
 Kiểm thử offline qua `poc/desktop/test.sh`, FarmTests, UISettingsTests và kiểm tra descriptor. Chưa nghiệm thu live. Các điểm cần kiểm tra nằm trong [bàn giao Plan C](../../docs/roadmap/review-2026-12/C-danh-quai-con-do.md).
+
+## Plan F · Tài khoản và mạng
+
+- **Tài khoản & mạng** mặc định dừng khi proxy hỏng. Chọn proxy hoặc Tự gán rồi chọn **Đổi proxy còn chỗ** để bật `network.failover=NEXT_PROXY`. Chỉ lỗi `PROXY_DOWN` do relay chốt mới được chuyển. Worker cũ phải đóng trước khi ghi chính sách SOCKS5 mới cho đúng một đích. Không chuyển sang mạng chung. Tối đa 3 lượt trong 24 giờ mỗi ô, tránh proxy nghi lỗi trong 30 phút. Dừng rồi bắt đầu lại dùng proxy gốc. Xem số ô đang dùng và thời điểm hết nghi lỗi trong **Quản lý proxy**.
+- **Giờ nghỉ tài khoản** dùng múi giờ daemon. Tối đa 24 khoảng qua đêm hoặc trong ngày. Số giờ tối đa mỗi ngày bằng 0 là không giới hạn. Độ lệch 0–30 phút dịch cả hai đầu cùng một lượng mỗi ngày. Mặc định không có khoảng nghỉ, không dịch giờ. Hạn mức cộng thời gian worker hoạt động của các ô dùng cùng server và tài khoản, kể cả lúc đăng nhập. Lưu vào `limits.json` mỗi 30 giây và khi dừng. Nếu mất điện có thể mất phần thời gian chưa ghi. Khi nghỉ, ô đóng worker, giữ yêu cầu chạy và không tăng retry. Khởi động lại daemon vẫn cần người dùng bấm chạy. **Lịch ngày → Nghỉ** giữ nhân vật ở làng. Nút **Chuyển sang nghỉ thoát game** chuyển mục đó thành khoảng nghỉ ngoại tuyến, cần bấm Lưu.
+- Cảnh báo IP tính theo số ô đã cấu hình dùng mạng chung trên từng server. Mặc định cảnh báo từ ô thứ tư. Đặt thuộc tính JVM của daemon `-Dnso.farm.sharedWarningThreshold=3` để chọn ngưỡng. Cảnh báo không chặn chạy.
+- **VERIFIED offline** qua FarmTests, MappingTests và P5NetworkTests với máy chủ và hai proxy loopback. Đã thử hết hạn mức, khởi động lại, lỗi xác thực và giữ đường hầm. **INFERRED** nhận diện lời thoại yêu cầu nâng cấp có dấu hoặc không dấu. Khi gặp `CLIENT_VERSION_REJECTED` ô dừng, ghi sự kiện lỗi, không tự đổi version. **UNKNOWN** câu trả lời thật của server và trường hợp chỉ đóng kết nối, không suy ra đổi phiên bản từ mất kết nối.
+
+## Plan G · Dashboard
+
+Chọn **Tất cả → Bảng** để xem chung các ô, bấm tiêu đề để sắp xếp. Trình duyệt nhớ chế độ Thẻ hoặc Bảng. Quản trị viên đánh dấu các ô cần điều khiển rồi chọn Bắt đầu, Dừng, NV ngày hoặc Tà Thú. Bắt đầu theo lô cách nhau 3 giây. Lỗi hiển thị theo từng ô. **Dừng tất cả** yêu cầu xác nhận và gồm cả các ô bị ẩn bởi bộ lọc.
+
+**Nhật ký** nhận tín hiệu cập nhật từ SSE, cho lọc theo nhóm và dùng múi giờ daemon. Biểu đồ lấy mẫu 24 giờ theo 5 phút hoặc 7 ngày theo giờ. API `GET /api/slots/01/metrics?hours=24` chỉ trả số, đọc file hiện tại và một file xoay vòng, mỗi file tối đa 5 MiB. Dữ liệu có thể ngắn hơn 7 ngày. Online ước theo số mẫu trong game mỗi phút. Số lần chết tính theo thay đổi bộ đếm giữa các mẫu. Không nối đường biểu đồ qua khoảng trống. Viewer chỉ đọc, player chỉ xem lịch sử ô mình sở hữu. Thông báo trình duyệt mặc định tắt, cần cấp quyền và giữ tab mở. Chỉ báo lúc chuyển sang lỗi, đầy túi hoặc vượt giới hạn chết.
+
+**VERIFIED** qua bytecode game.jar và đối chiếu lớp bP của PC. `bP.a(JZ)V` trừ lần lượt bảng `bP.c:[J` khỏi EXP tổng rồi lưu cấp vào `aM.cw:I` và phần đã đạt vào `aM.at:J`. Ẩn % khi không có dữ liệu hợp lệ. ETA chỉ hiện khi có ít nhất 600 giây đo và EXP/giờ dương. **UNKNOWN** sai số trên server thật.
+
+**Nhân bản** xóa tên đăng nhập, nhân vật, liên kết tài khoản và không sao chép mật khẩu. Trong **Mẫu cấu hình và tệp JSON**, quản trị viên lưu mẫu từ bản đã ghi của ô. Mẫu ở `templates/*.json` với quyền 0600. Tệp xuất và mẫu loại bỏ tài khoản, vai trò, mạng, nhóm, các đích buff và mật khẩu. Chỉ áp những nhóm đã chọn. Nhập tệp tối đa 64 KiB, kiểm tra qua Profiles.validate, xem lại rồi bấm Lưu. Có thể áp nóng hỗ trợ, combat, loot, buff, lịch, giới hạn, lên cấp, nhân vật mới và nhiệm vụ. Các mục còn lại như màn hình, mạng, vai trò, tài khoản, đập đồ và điểm cần dừng ô trước khi lưu. Đổi cấu hình an toàn sẽ được gửi khi worker có thể nhận applyConfig.
+
+## Plan H · Kiểm tra và vận hành
+
+- `python3 tooling/update_servers.py --check` kiểm schema và SHA-256. Dùng `python3 tooling/update_servers.py /đường/dẫn/mới.json` để in thay đổi và cập nhật hai file. Kiểm thủ công chủ sở hữu trước khi đổi cờ verified. Công cụ không tra DNS. Build lại để đóng gói danh mục mới.
+- `bash poc/farm/repeat-packets.sh 30` đạt 30/30 trước khi sửa. Sau lượt đầu 50/50, suite tổng hợp phát hiện một lần FOLLOW_INVALID_POSITION. **VERIFIED** vòng cập nhật `a.run()` đọc `a.k:Z` và thoát tại offset 577. Test đợi màn hình đăng nhập, cho vòng đó kết thúc trong JVM test rồi mới đặt tọa độ giả, tách đồng hồ cooldown và bắt gói dưới khóa hàng đợi. Không sửa vòng game thật. Lặp lại bằng `bash poc/farm/repeat-packets.sh 50`. Xem [kết quả macOS](results/packet-repeat-50.txt). Linux cần Docker đang chạy và image đã có sẵn với `NSO_PACKET_REPEAT=50 bash poc/scripts/test-linux-docker.sh`.
+- **VERIFIED** vòng MicroEmulator vẫn vẽ. Listener đếm lần vẽ, chỉ sao chép điểm ảnh và mã hóa PNG khi có yêu cầu. Daemon không định kỳ chụp khung hình cho SoakRecorder. Bài đo tải chủ động lấy một ảnh mỗi 2 giây. Xem [đo tài nguyên](../deploy/README.md) và [checklist live](../../docs/runbooks/live-acceptance-checklist.md).

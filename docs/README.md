@@ -1,5 +1,7 @@
 # NSO Automation Platform — Research & Design
 
+**Cập nhật 19/12/2026.** Xem [dashboard và vận hành](../poc/farm/README.md), [số đo VPS](../poc/deploy/README.md) và [checklist nghiệm thu live](runbooks/live-acceptance-checklist.md). Những mốc bên dưới mô tả các giai đoạn trước.
+
 Bộ tài liệu tiếng Việt cho snapshot ngày **30/11/2026**. Bắt đầu bằng [báo cáo tổng kết](final-report.md), [trạng thái hiện tại](progress/current-status.md) và [NSO-CLI audit](discovery/nso-cli-audit.md).
 
 **Cập nhật 01/12/2026 — PoC Phase 2 đã chạy runtime thật trên macOS:** xem [PoC Phase 2](poc/README.md) và [final PoC report](poc/final-poc-report.md). Mục tiêu nền tảng hiện tại: macOS CLI → iOS (Linux de-scoped).

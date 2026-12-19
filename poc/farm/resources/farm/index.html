@@ -7,7 +7,7 @@
 <section id="workspace" hidden>
 <div class="workspace-hero"><img class="workspace-hero-img" src="/assets/workspace-banner.png" alt=""><div class="workspace-hero-overlay"><div><strong>Bảng điều khiển Ninja School Online</strong><p>Quản lý đội hình cày chay, tự ăn thức ăn, cộng điểm theo phái &amp; nâng cấp trang bị an toàn.</p></div></div></div>
 <div id="summary" class="summary" aria-label="Tổng quan ô treo"></div>
-<div class="toolbar"><div class="toolbar-filters"><nav class="segmented" aria-label="Nhóm mạng"><button id="shared" class="selected" type="button">Chung IP</button><button id="private" type="button">IP riêng</button></nav><nav class="segmented" aria-label="Kiểu hiển thị"><button id="viewCards" class="selected" type="button">Thẻ</button><button id="viewTable" type="button">Bảng</button></nav><input id="slotSearch" class="search-input" type="search" placeholder="Tìm ô, nhân vật, server, phái…" autocomplete="off" spellcheck="false"></div><div class="toolbar-actions"><button id="resume" class="secondary" type="button" hidden>Chạy lại</button><button id="bulkStart" class="secondary" type="button">Bắt đầu tất cả</button><button id="bulkStop" class="secondary" type="button">Dừng tất cả</button><button id="lookupOpen" class="secondary" type="button">Tra cứu ID</button><button id="accountsOpen" class="secondary admin-only" type="button">Tài khoản game</button><button id="usersOpen" class="secondary admin-only" type="button">Người dùng</button><button id="notifyOpen" class="secondary" type="button">Thông báo</button><button id="proxySettings" class="secondary" type="button">Quản lý proxy</button><button id="add" type="button">+ Thêm ô</button></div></div>
+<div class="toolbar"><div class="toolbar-filters"><nav class="segmented" aria-label="Nhóm mạng"><button id="allGroups" type="button">Tất cả</button><button id="shared" class="selected" type="button">Chung IP</button><button id="private" type="button">IP riêng</button></nav><nav class="segmented" aria-label="Kiểu hiển thị"><button id="viewCards" class="selected" type="button">Thẻ</button><button id="viewTable" type="button">Bảng</button></nav><input id="slotSearch" class="search-input" type="search" placeholder="Tìm ô, nhân vật, server, phái…" autocomplete="off" spellcheck="false"></div><div class="toolbar-actions"><button id="resume" class="secondary" type="button" hidden>Chạy lại</button><button id="bulkStart" class="secondary" type="button">Bắt đầu danh sách</button><button id="bulkStop" class="secondary" type="button">Dừng tất cả</button><button id="lookupOpen" class="secondary" type="button">Tra cứu ID</button><button id="accountsOpen" class="secondary admin-only" type="button">Tài khoản game</button><button id="usersOpen" class="secondary admin-only" type="button">Người dùng</button><button id="notifyOpen" class="secondary" type="button">Thông báo</button><button id="proxySettings" class="secondary" type="button">Quản lý proxy</button><button id="add" type="button">+ Thêm ô</button></div></div>
 <p id="banner" class="banner"></p><div id="proxySummary" class="proxy-summary"></div>
 <section id="modsSection" class="group mods-box">
  <div class="group-head"><h3>Mod &amp; Chơi trực tiếp trên web</h3><p class="hint">Chọn bản mod đã được quản trị kiểm tương thích, chọn tài khoản game và bấm <strong>Chơi</strong> để mở một ô riêng trên tab mới (vẫn bật auto song song được).</p></div>
@@ -18,6 +18,13 @@
  <div id="playLinkBanner" class="notice ok" hidden></div>
  <div id="modTableWrap" class="mod-table-wrap"><table class="mod-table"><thead><tr><th>Bản mod</th><th>SHA-256</th><th>Dung lượng</th><th>MIDlet</th><th>Người tải / lúc tải</th><th>Chơi trực tiếp</th></tr></thead><tbody id="modRows"></tbody></table></div>
 </section>
+<p id="sharedWarning" class="ip-warning" hidden role="status"></p>
+<div class="inline-actions" id="dashboardActions" hidden>
+<button id="browserNotify" class="secondary" type="button">Bật thông báo trình duyệt</button>
+<div id="selectionTools" hidden><span id="selectedCount"></span>
+<button id="batchStart">Bắt đầu</button><button id="batchStop" class="secondary">Dừng</button>
+<button id="batchDaily" class="secondary">Làm NV ngày</button><button id="batchBeast" class="secondary">Làm Tà Thú</button>
+<button id="batchClear" class="secondary">Bỏ chọn</button></div></div>
 <div id="cards" class="cards"></div><div id="tableWrap" class="table-wrap" hidden></div>
 </section>
 </main>
@@ -26,7 +33,15 @@
 <div class="panel-head"><div><span class="muted">Cấu hình</span><h2 id="panelTitle">Ô treo</h2></div><button id="close" class="secondary icon" aria-label="Đóng">✕</button></div>
 <nav class="panel-tabs segmented"><button id="settingsTab" class="selected" type="button">Cài đặt</button><button id="appTab" type="button">Chức năng app</button><button id="gameTab" type="button">Xem game</button><button id="logsTab" type="button">Nhật ký</button></nav>
 <div class="panel-body">
-<div id="settings"><div id="presetBox"></div><div id="account"></div><nav id="features" class="feature-tabs" aria-label="Nhóm tính năng"></nav><div id="featureFields"></div>
+<div id="settings"><div id="presetBox"></div><div id="account"></div><p id="panelWarning" class="ip-warning" hidden></p>
+<div id="limitFields"></div><p class="hint">Có thể lưu khi đang chạy với ngưỡng hồi phục, thức ăn, nhặt đồ, kỹ năng, buff và lịch. Dừng ô trước khi đổi tài khoản, mạng, vai trò, màn hình hoặc trang bị.</p>
+<details class="group" id="profileTools" hidden><summary>Mẫu cấu hình và tệp JSON</summary>
+<p class="hint">Chọn các nhóm muốn áp dụng. Tài khoản, mạng và mục tiêu buff của ô được giữ nguyên. Bấm Lưu để kiểm tra và áp dụng.</p>
+<div id="templateGroups" class="checks"></div>
+<div class="inline-actions"><button id="templateSave" type="button">Lưu ô đã ghi làm mẫu</button><button id="templateList" type="button">Tải danh sách mẫu</button>
+<select aria-label="Mẫu đã lưu" id="templateChoice"></select><button type="button" id="templateApply">Áp mẫu</button>
+<button type="button" id="exportProfile">Xuất JSON</button><label>Nhập JSON<input id="importProfile" type="file" accept=".json,application/json"></label></div>
+<p id="templateStatus" class="hint" role="status"></p></details><nav id="features" class="feature-tabs" aria-label="Nhóm tính năng"></nav><div id="featureFields"></div>
 <section class="group p5"><button id="prepareP5" class="secondary">Chuẩn bị gate P5 (offline)</button><pre id="p5Review"></pre></section></div>
 <div id="game" hidden><div class="game-bar"><label for="fps">FPS</label><select id="fps" title="Số khung hình mỗi giây"></select><button id="zoom" class="secondary" type="button" title="Xem game toàn màn hình, giữ đúng tỉ lệ">Phóng to</button></div><div id="gameStage"><img id="gameFrame" alt="Màn hình game hiện tại"><button id="unzoom" class="secondary" type="button">Thu nhỏ (Esc)</button></div><p class="muted" id="fpsNote">Frame cập nhật 2 lần/giây khi worker đang chạy.</p><div id="skillList"></div></div>
 <div id="app" hidden>
@@ -37,8 +52,10 @@
 <section class="group app-preview"><h3>Màn hình app</h3><img id="appFrame" alt="Bắt đầu ô để xem màn hình app" tabindex="0"><p class="hint">Bấm vào màn hình để thao tác các trang đồ đạc, nhân vật và bản đồ. Bàn phím: phím mũi tên, Enter, 0–9, * và #; F1/F2 là hai phím mềm.</p><div id="appKeys" class="app-keys"></div></section>
 </div>
 <div id="logs" hidden>
+<section class="group"><div class="inline-actions"><h3>Lịch sử</h3><select id="historyHours" aria-label="Thời gian"><option value="24">24 giờ</option><option value="168">7 ngày</option></select></div>
+<div id="charts" class="history-grid"></div></section>
 <section class="group"><div class="group-head"><h3>Nhật ký hoạt động ô</h3><p class="hint">Theo dõi lịch sử đăng nhập, chết, lên cấp, nhiệm vụ, hành trang và lỗi gần đây (tối đa 200 sự kiện trong bộ nhớ).</p></div>
-<div class="log-controls"><label>Lọc sự kiện<select id="logFilter"><option value="ALL">Tất cả</option><option value="COMBAT">Đánh quái / Chết / Lên cấp</option><option value="QUEST">Nhiệm vụ / Tà Thú / Chuyển map</option><option value="ITEM">Hành trang / Bình / Sách</option><option value="CONNECT">Kết nối / Bảo trì / Lỗi</option></select></label><button id="logRefresh" class="secondary" type="button">Tải lại</button></div>
+<div class="log-controls"><label>Lọc sự kiện<select id="logFilter"><option value="ALL">Tất cả</option><option value="COMBAT">Đánh quái / Chết / Lên cấp</option><option value="QUEST">Nhiệm vụ / Tà Thú / Chuyển map</option><option value="ITEM">Hành trang / Bình / Sách</option><option value="PROXY">Proxy</option><option value="CONNECT">Kết nối / Bảo trì / Lỗi</option></select></label><button id="logRefresh" class="secondary" type="button">Tải lại</button></div>
 <p id="logStatus" class="hint" role="status"></p><div id="logRows" class="log-list"></div></section>
 </div>
 </div>

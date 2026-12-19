@@ -1,0 +1,18 @@
+soak minutes=30 workers=4 calls=9980 errors=0 warmupSeconds=300
+slot 1 avgMiB 29.41 peakMiB 47.42 cpuPct -1.000
+PASS slot 1 rssMB 34->26 slopeMBperHour -14.1 threads 31..32 fds 368..368 samples 50
+slot 2 avgMiB 29.42 peakMiB 35.72 cpuPct -1.000
+PASS slot 2 rssMB 35->26 slopeMBperHour -12.8 threads 31..31 fds 368..368 samples 50
+slot 3 avgMiB 29.16 peakMiB 44.92 cpuPct -1.000
+PASS slot 3 rssMB 37->30 slopeMBperHour -14.8 threads 31..31 fds 368..368 samples 50
+slot 4 avgMiB 28.69 peakMiB 45.80 cpuPct -1.000
+PASS slot 4 rssMB 34->26 slopeMBperHour -15.8 threads 31..31 fds 368..368 samples 50
+VERDICT PASS (offline worker only; in-game/network soak is P6)
+metrics: /private/tmp/nso-poc/soak-yp44lM/metrics
+
+Supplement: original cpuPct=-1 unavailable, original fds includes mapped images.
+Corrected ps %cpu and numeric lsof FD only, after 300 seconds.
+slot 1 cpuPct 1.637 fds 12..12 samples 49
+slot 2 cpuPct 1.706 fds 12..12 samples 49
+slot 3 cpuPct 1.776 fds 12..13 samples 49
+slot 4 cpuPct 1.722 fds 12..13 samples 49

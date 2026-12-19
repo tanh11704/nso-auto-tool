@@ -339,3 +339,49 @@ table.mod-table td{padding:8px 10px;border-bottom:1px solid var(--line);vertical
   .auth-user-form,.mod-upload{grid-template-columns:1fr}
   .play-main{padding:10px}
 }
+
+/* Dashboard and profile controls */
+body.viewer #dashboardActions,body.viewer #profileTools,body.viewer #selectionTools,body.viewer #browserNotify{display:none!important}
+.ip-warning{padding:10px 14px;background:#fff5da;color:#754206;border-radius:10px}
+#dashboardActions{margin-block:10px}
+#selectionTools:not([hidden]){display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+#selectedCount{font-weight:600}
+#profileTools summary{cursor:pointer;font-weight:650}
+#profileTools .checks{margin-block:12px}
+#profileTools input[type=file]{max-width:100%}
+#limitFields .inline-actions{margin:10px 0;align-items:end}
+.sort-column{padding:4px 0;border:0;background:transparent;color:inherit;font-size:inherit;min-height:30px;box-shadow:none}
+.sort-column:hover{color:#1452b8;background:transparent}
+.history-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:12px}
+.chart{min-width:0;padding:12px;border:1px solid var(--line);border-radius:12px}
+.chart svg{width:100%;display:block;fill:currentColor;color:#1668ba}
+#error{white-space:pre-line}
+@media(max-width:700px){
+ .table-wrap{overflow:visible;border:0;background:transparent}
+ table.slot-table,table.slot-table tbody{display:block;min-width:0;width:100%}
+ table.slot-table thead,table.slot-table thead tr{display:flex;overflow-x:auto;max-width:100%}
+ table.slot-table th{padding:6px;white-space:nowrap}
+ table.slot-table tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border:1px solid var(--line);border-radius:12px;margin-block:10px;overflow:hidden}
+ table.slot-table td{display:block;min-width:0;white-space:normal;overflow-wrap:anywhere;padding:6px 10px}
+ table.slot-table td::before{display:block;content:attr(data-label);font-size:11px;color:var(--muted)}
+ table.slot-table td:last-child,table.slot-table td[data-label="Hoạt động"]{grid-column:1/-1}
+ .table-actions,.inline-actions,.panel-tabs,.panel-foot,.log-controls{flex-wrap:wrap;min-width:0}
+ #panel,#settings,#gameStage,#profileTools,#limitFields,#charts,.fields>*{min-width:0;max-width:100%}
+ #gameFrame,#appFrame{max-width:100%;max-height:76dvh;height:auto;object-fit:contain}
+ #panel input:not([type=checkbox]),#panel select{max-width:100%;min-width:0}
+}
+table.slot-table input[type=checkbox]{width:20px;height:20px;display:block;accent-color:var(--accent);cursor:pointer}
+@media(max-width:700px){
+ .topbar{height:auto;min-height:54px;flex-wrap:wrap;padding:8px 12px;gap:6px}
+ .topbar .brand{flex:0 0 auto}
+ .topbar .brand strong,.topbar .brand span{display:none}
+ .top-right{flex:1;min-width:0;flex-wrap:wrap;gap:6px;justify-content:end}
+ .top-right button{font-size:12px;padding:6px 8px;min-height:34px}
+ .top-right .badge{font-size:11px;max-width:100%;overflow-wrap:anywhere}
+ .workspace-hero-img{height:76px}
+ .workspace-hero-overlay{padding:10px 14px}
+ .workspace-hero-overlay p{display:none}
+ .table-char{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+ .panel-tabs.segmented{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ #game:not([hidden]){min-height:250px}
+}

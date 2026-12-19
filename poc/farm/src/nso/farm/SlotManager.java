@@ -23,7 +23,7 @@ public final class SlotManager implements AutoCloseable {
     /** Upper bound for a wait the game itself asks for ("vui lòng chờ N giây/phút"). */
     static final long LOGIN_WAIT_MAX_MS=30*60_000L;
     private static final java.util.regex.Pattern LOGIN_WAIT=java.util.regex.Pattern.compile("(?:cho|doi|sau)\\D{0,30}?(\\d{1,5})\\s*(giay|phut|s|p)\\b");
-    private static final Set<String> TERMINAL=Set.of("FORGE_DISCONNECTED","BAD_PASSWORD","ACCOUNT_LOCKED","SELF_HOME_UNKNOWN","PROXY_DOWN","PROXY_AUTH_FAILED","PROXY_CREDENTIALS_REQUIRED","PROXY_DNS_FAILED","PROXY_NOT_FOUND","ARTIFACT_PIN_MISMATCH","NETWORK_GATE_P5","CHARACTER_SELECTION_REQUIRED","CHARACTER_NOT_FOUND","NO_CHARACTER","MANUAL_VERIFICATION_REQUIRED","FAN_CLASS_REQUIRED","SKILL_NOT_LEARNED","RECONFIGURE_REQUIRED","CREDENTIALS_REQUIRED","PINNED_SERVER_CHANGED","LEGACY_FETCH_GUARD_REQUIRED","UNSUPPORTED_SETTING","UNSUPPORTED_COMBAT_SETTING","UNSUPPORTED_FOOD_SETTING","UNSUPPORTED_FOOD_LEVEL","FOOD_LEVEL_NOT_BUYABLE","SUPPORT_SKILL_GRINDER_ONLY","HUD_PATCH_FAILED","INVALID_SCREEN_SIZE","UNSUPPORTED_LOOT_FILTER","UNSUPPORTED_FAR_BUFF","UNSUPPORTED_MOB_FILTER","UNSUPPORTED_POINTS_SETTING","UNSUPPORTED_POTION_SETTING","UNSUPPORTED_AUTO_EQUIP","UNSUPPORTED_SKILL_LEARN","PURCHASE_CONFIG_REQUIRED","OBSERVED_DATA_INVALID","OBSERVATION_HOOK_REQUIRED","LEGACY_RECOVERY_CANNOT_BE_DISABLED","P5_WINDOW_EXPIRED","P5_PROFILE_CHANGED","P5_SINGLE_SLOT_ONLY","P5_DIRECT_ONLY","SECONDARY_ACCOUNT_CONFIRMATION_REQUIRED","SERVER_OWNERSHIP_UNVERIFIED","MOD_NOT_FOUND","MOD_HASH_MISMATCH","MOD_REQUIRES_LIVE_MODE","ACCOUNT_NOT_FOUND","INVALID_MOD_ID");
+    private static final Set<String> TERMINAL=Set.of("FORGE_DISCONNECTED","BAD_PASSWORD","ACCOUNT_LOCKED","SELF_HOME_UNKNOWN","PROXY_DOWN","PROXY_AUTH_FAILED","PROXY_CREDENTIALS_REQUIRED","PROXY_DNS_FAILED","PROXY_NOT_FOUND","ARTIFACT_PIN_MISMATCH","NETWORK_GATE_P5","CHARACTER_SELECTION_REQUIRED","CHARACTER_NOT_FOUND","NO_CHARACTER","MANUAL_VERIFICATION_REQUIRED","FAN_CLASS_REQUIRED","SKILL_NOT_LEARNED","RECONFIGURE_REQUIRED","CREDENTIALS_REQUIRED","PINNED_SERVER_CHANGED","LEGACY_FETCH_GUARD_REQUIRED","UNSUPPORTED_SETTING","UNSUPPORTED_COMBAT_SETTING","UNSUPPORTED_FOOD_SETTING","UNSUPPORTED_FOOD_LEVEL","FOOD_LEVEL_NOT_BUYABLE","SUPPORT_SKILL_GRINDER_ONLY","HUD_PATCH_FAILED","INVALID_SCREEN_SIZE","UNSUPPORTED_LOOT_FILTER","UNSUPPORTED_FAR_BUFF","UNSUPPORTED_MOB_FILTER","UNSUPPORTED_POINTS_SETTING","UNSUPPORTED_POTION_SETTING","UNSUPPORTED_AUTO_EQUIP","UNSUPPORTED_SKILL_LEARN","PURCHASE_CONFIG_REQUIRED","OBSERVED_DATA_INVALID","OBSERVATION_HOOK_REQUIRED","CLIENT_VERSION_REJECTED","PROXY_FAILURE","LIMIT_STATE_ERROR","P5_WINDOW_EXPIRED","P5_PROFILE_CHANGED","P5_SINGLE_SLOT_ONLY","P5_DIRECT_ONLY","SECONDARY_ACCOUNT_CONFIRMATION_REQUIRED","SERVER_OWNERSHIP_UNVERIFIED","MOD_NOT_FOUND","MOD_HASH_MISMATCH","MOD_REQUIRES_LIVE_MODE","ACCOUNT_NOT_FOUND","INVALID_MOD_ID");
     public static final class InputRateLimitException extends IllegalStateException {
         public InputRateLimitException() { super("INPUT_RATE_LIMIT"); }
     }
@@ -41,6 +41,9 @@ public final class SlotManager implements AutoCloseable {
     public static final class Slot {
         final String id;
         Map<String,Object> profile,snapshot=Map.of();
+        String effectiveGroup="",usageKey="";
+        long restUntil,accounted=-1,deathCount,eventVersion;
+        final ArrayDeque<Long> switches=new ArrayDeque<>();
         Worker worker;
         State state=State.CONFIGURED;
         boolean desired,applied,watchdog,loginFinished,appControl;
@@ -126,6 +129,88 @@ public final class SlotManager implements AutoCloseable {
     private ModStore mods;
     private Accounts accounts;
     private boolean liveMode;
+    private final Map<String,Long> suspect=new TreeMap<>(),usage=new TreeMap<>();
+    private long lastLimitSave=-1;
+    private String group(Slot s){return s.effectiveGroup.isEmpty()?Data.str(Data.section(s.profile,"network"),"group"):s.effectiveGroup;}
+    private boolean reserved(Slot s,String id){return id.equals(Data.section(s.profile,"network").get("group"))||s.desired&&id.equals(group(s));}
+    private void saveLimits(long now)throws java.io.IOException{
+        var history=new TreeMap<String,Object>();
+        for(var s:slots.values())if(!s.switches.isEmpty())history.put(s.id,List.copyOf(s.switches));
+        suspect.values().removeIf(t->t<=now);
+        String prior=java.time.Instant.ofEpochMilli(now).atZone(zone).toLocalDate().minusDays(1).toString();
+        usage.keySet().removeIf(k->k.compareTo(prior)<0);
+        Data.save(root.resolve("limits.json"),Json.write(Map.of("suspect",suspect,"switches",history,"usage",usage)));
+        lastLimitSave=now;
+    }
+    private void loadLimits()throws Exception{
+        Path path=root.resolve("limits.json");if(!Files.exists(path))return;
+        var state=Data.object(Files.readString(path));
+        Data.section(state,"usage").forEach((k,v)->usage.put(k,((Number)v).longValue()));
+        Data.section(state,"suspect").forEach((k,v)->suspect.put(k,((Number)v).longValue()));
+        Data.section(state,"switches").forEach((id,values)->{
+            if(slots.containsKey(id))for(Object at:(List<?>)values)slots.get(id).switches.add(((Number)at).longValue());
+        });
+    }
+    private long account(Slot s,long now){
+        var day=java.time.Instant.ofEpochMilli(now).atZone(zone).toLocalDate();
+        String key=day+"/"+s.usageKey;
+        if(s.accounted>=0&&now>s.accounted){
+            long from=Math.max(s.accounted,day.atStartOfDay(zone).toInstant().toEpochMilli());
+            usage.merge(key,now-from,Long::sum);
+        }
+        s.accounted=s.worker==null?-1:now;
+        return usage.getOrDefault(key,0L);
+    }
+    private boolean resting(Slot s)throws Exception{
+        long now=clock.getAsLong();
+        var limits=Data.section(s.profile,"limits");
+        long used=account(s,now);
+        long until=RunLimits.until(limits,zone,now,used,s.usageKey);
+        if((lastLimitSave<0||now-lastLimitSave>=30000)&&!usage.isEmpty()){
+            try{saveLimits(now);}catch(java.io.IOException failed){throw new IllegalStateException("LIMIT_STATE_ERROR");}
+        }
+        if(until<=now){
+            if(s.restUntil!=0){s.reason="";s.restUntil=0;s.nextRetry=0;event(s,"REST_ENDED",Map.of());}
+            return false;
+        }
+        if(s.worker!=null){
+            s.worker.close();if(s.worker.alive())throw new IllegalStateException("STOP_FAILED");
+            s.worker=null;s.snapshot=Map.of();s.applied=false;s.lastBuff=null;s.appControl=false;
+            s.accounted=-1;s.connectedSince=0;s.lastHp=null;mapStats.end(s.id);s.rates.reset();
+            s.loginFinished=false;s.deadSince=-1;s.reviveRequestedAt=-1;s.safetyPaused=false;
+            s.forging=false;s.progression.resetObservation();
+            try{saveLimits(now);}catch(java.io.IOException failed){throw new IllegalStateException("LIMIT_STATE_ERROR");}
+        }
+        if(s.restUntil==0)event(s,"REST_STARTED",Map.of());
+        s.state=State.RECONNECTING;s.reason="RESTING";s.error="";s.restUntil=until;s.nextRetry=until;return true;
+    }
+    private boolean failover(Slot s){
+        String from=group(s);if(!proxies.containsKey(from))return false;
+        long now=clock.getAsLong();suspect.put(from,now+1800000L);
+        s.switches.removeIf(t->now-t>=86400000L);
+        if("NEXT_PROXY".equals(Data.section(s.profile,"network").get("failover"))&&s.switches.size()<3){
+            for(var entry:proxies.entrySet()){
+                String to=entry.getKey();
+                if(to.equals(from)||suspect.getOrDefault(to,0L)>now)continue;
+                if(slots.values().stream().filter(slot->slot!=s&&reserved(slot,to)).count()>=Data.integer(entry.getValue(),"maxSlots",1,64))continue;
+                s.switches.addLast(now);
+                try{saveLimits(now);}catch(java.io.IOException unavailable){return false;}
+                s.effectiveGroup=to;s.error="";s.reason="PROXY_FAILOVER";s.state=State.RECONNECTING;
+                s.nextRetry=now;s.reconnects++;event(s,"PROXY_FAILOVER",Map.of("from",from,"to",to));return true;
+            }
+        }
+        try{saveLimits(now);}catch(java.io.IOException ignored){/* remains terminal */}
+        return false;
+    }
+    synchronized Map<String,Object> poolStatus(){
+        var rows=proxies();
+        for(var e:rows.entrySet()){
+            var row=Data.map(e.getValue());String id=e.getKey();
+            row.put("used",slots.values().stream().filter(s->s.desired&&id.equals(group(s))).count());
+            row.put("suspectUntil",suspect.getOrDefault(id,0L));
+        }
+        return rows;
+    }
     private java.time.ZoneId zone=java.time.ZoneId.systemDefault();
     void mods(ModStore mods){this.mods=mods;}
     void accounts(Accounts accounts){this.accounts=accounts;}
@@ -190,6 +275,7 @@ public final class SlotManager implements AutoCloseable {
             }
         }
         for(Slot s:slots.values())s.profile=Profiles.validate(s.id,s.profile,profiles(),proxies,serverNames);
+        loadLimits();
         Path dailyFile=root.resolve("daily.json");
         if(Files.exists(dailyFile))try {
             for(var e:Data.object(Files.readString(dailyFile)).entrySet())if(slots.containsKey(e.getKey())&&e.getValue() instanceof Map<?,?> row) {
@@ -239,7 +325,13 @@ public final class SlotManager implements AutoCloseable {
         Profiles.id(id);
         return Data.copy(slots.containsKey(id)?slots.get(id).profile:Profiles.defaults(id));
     }
-    public synchronized Map<String,Object> save(String id,Map<String,Object> input)throws Exception {
+    static final Set<String> HOT_SECTIONS=Set.of("support","combat","loot","buff","daily","taThu","schedule","limits","progression","newCharacter","reputation","cave");
+    static void checkHot(Map<String,Object> before,Map<String,Object> after){
+        var keys=new LinkedHashSet<>(before.keySet());keys.addAll(after.keySet());
+        for(String k:keys)if(!HOT_SECTIONS.contains(k)&&!Objects.equals(before.get(k),after.get(k)))
+            throw new IllegalArgumentException("STOP_BEFORE_CHANGING_"+k.toUpperCase(Locale.ROOT));
+    }
+    synchronized Map<String,Object> preview(String id,Map<String,Object> input)throws Exception {
         ensureOpen();
         Map<String,Object> prepared=Data.copy(input);
         Map<String,Object> acc=Data.section(prepared,"account");
@@ -252,12 +344,29 @@ public final class SlotManager implements AutoCloseable {
             String modId=Objects.toString(gm.get("mod"),"");
             if(!modId.isEmpty()&&(mods==null||!mods.exists(modId)))throw new IllegalArgumentException("MOD_NOT_FOUND");
         }
-        var p=Profiles.validate(id,prepared,profiles(),proxies,serverNames);
+        Map<String,Map<String,Object>> available=proxies;
+        if("auto".equals(Data.section(prepared,"network").get("group"))){
+            available=new TreeMap<>(proxies);
+            available.entrySet().removeIf(e->suspect.getOrDefault(e.getKey(),0L)>clock.getAsLong()
+                ||reservedByOthers(id,e.getKey())>=Data.integer(e.getValue(),"maxSlots",1,64));
+        }
+        return Profiles.validate(id,prepared,profiles(),available,serverNames);
+    }
+    private long reservedByOthers(String id,String route){
+        return slots.values().stream().filter(other->!other.id.equals(id)&&reserved(other,route)).count();
+    }
+    public synchronized Map<String,Object> save(String id,Map<String,Object> input)throws Exception {
+        var p=preview(id,input);
         Slot s=slots.get(id);
         if(s==null&&slots.size()>=16)throw new IllegalArgumentException("SLOT_LIMIT_16");
         if(s!=null&&s.desired){
-            startPolicy.check(p);
-            for(String k:List.of("account","game","network","party","role"))if(!Objects.equals(s.profile.get(k),p.get(k)))throw new IllegalArgumentException("STOP_BEFORE_CHANGING_"+k.toUpperCase(Locale.ROOT));
+            checkHot(s.profile,p);
+            if(!liveMode)startPolicy.check(p);
+        }
+        String route=Data.str(Data.section(p,"network"),"group");
+        if(proxies.containsKey(route)){
+            long taken=reservedByOthers(id,route);
+            if(taken>=Data.integer(proxies.get(route),"maxSlots",1,64))throw new IllegalArgumentException("PROXY_CAPACITY");
         }
         if(s!=null&&s.progressionMap>=0&&!Objects.equals(s.profile.get("progression"),p.get("progression")))throw new IllegalStateException("TRAVEL_IN_PROGRESS");
         Data.save(root.resolve("profiles/"+id+".json"),Json.write(p));
@@ -284,7 +393,7 @@ public final class SlotManager implements AutoCloseable {
     public synchronized void credentials(String id,char[] value)throws Exception {
         Profiles.id(id);
         try{
-            required(id);
+            if(required(id).desired)throw new IllegalStateException("STOP_BEFORE_CHANGING_ACCOUNT");
             secrets.put("slot-"+id,value);
         }finally{
             Arrays.fill(value,'\0');
@@ -303,6 +412,7 @@ public final class SlotManager implements AutoCloseable {
             if(!fake&&!liveMode)throw new IllegalStateException("MOD_REQUIRES_LIVE_MODE");
             if(mods==null||!mods.exists(modId))throw new IllegalStateException("MOD_NOT_FOUND");
         }
+        s.effectiveGroup="";s.restUntil=0;s.usageKey=RunLimits.account(s.profile);s.accounted=-1;
         startPolicy.check(s.profile);
         String leader=Data.str(Data.section(s.profile,"party"),"leaderSlot");
         if(!leader.isEmpty())start(leader,seen);
@@ -328,6 +438,9 @@ public final class SlotManager implements AutoCloseable {
     public synchronized void stop(String id)throws Exception {
         Slot s=required(id);
         // A repeated stop is a no-op and keeps an ERROR state visible instead of resetting it to CONFIGURED.
+        boolean persist=s.accounted>=0;
+        if(persist){account(s,clock.getAsLong());s.accounted=-1;}
+        s.effectiveGroup="";s.restUntil=0;
         boolean offered=s.wasRunning;
         s.wasRunning=false;
         if(!s.desired&&s.worker==null){if(offered&&!closed)saveRunning();return;}
@@ -340,6 +453,7 @@ public final class SlotManager implements AutoCloseable {
             if(s.worker.alive())throw new IllegalStateException("STOP_FAILED");
             s.worker=null;
         }
+        if(persist)try{saveLimits(clock.getAsLong());}catch(java.io.IOException failed){event(s,"LIMIT_STATE_ERROR",Map.of());}
         interruptQuests(s,"STOPPED");
         s.quests().forEach(DailyQuestController::reset);s.itemKey="";
         s.state=State.CONFIGURED;
@@ -377,6 +491,8 @@ public final class SlotManager implements AutoCloseable {
     }
     private void advance(Slot s)throws Exception {
         if(s.state==State.ERROR)return;
+        if(s.worker!=null&&s.worker.networkFailure()!=null){fail(s,"PROXY_FAILURE");return;}
+        if(resting(s))return;
         String leaderId=Data.str(Data.section(s.profile,"party"),"leaderSlot");
         Slot leader=slots.get(leaderId);
         if(s.worker==null){
@@ -385,7 +501,7 @@ public final class SlotManager implements AutoCloseable {
                 s.reason="WAITING_LEADER";
                 return;
             }
-            if(!fake)startPolicy.check(s.profile);
+            if(!fake&&s.state!=State.STARTING)startPolicy.check(s.effectiveGroup.isEmpty()?s.profile:effectiveProfile(s));
             s.state=State.STARTING;
             s.worker=factory.create(s.id);s.forgeCursor=0;s.forging=false;s.lastPointsSpent=0;s.observedCursor=0;s.actionCursor=0;s.resupplying=false;s.pointsPaused.clear();
             s.worker.display(Data.section(s.profile,"display"));
@@ -399,7 +515,7 @@ public final class SlotManager implements AutoCloseable {
                 s.worker.game(null,null,null);
             }
             for(var q:s.quests())q.workerReplaced(clock.getAsLong());
-            s.worker.start();
+            s.worker.start();s.accounted=clock.getAsLong();
             s.state=State.LOGGING_IN;
             s.worker.request(Map.of("cmd","configure","profile",effectiveProfile(s),"observed",observedHints(s)));
             // Restore the Fan's home before the first worker tick can capture its reconnect location as a new home.
@@ -413,9 +529,9 @@ public final class SlotManager implements AutoCloseable {
             s.applied=false;
             s.lastBuff=null;
         }
-        // A proxy failure is terminal: never let the game reconnect, and never retry the slot through another route.
+        // Only a latched transport failure may select a different SOCKS5 policy after closing this worker.
         String egress=s.worker.networkFailure();
-        if(egress!=null){fail(s,TERMINAL.contains(egress)?egress:"PROXY_DOWN");return;}
+        if(egress!=null){fail(s,TERMINAL.contains(egress)?egress:"PROXY_FAILURE");return;}
         if(!s.worker.alive())throw new IllegalStateException("WORKER_EXITED");
         boolean coordinated=!s.appControl&&"BUFFER".equals(s.profile.get("role"))&&s.applied;
         if(coordinated)coordinate(s);
@@ -930,6 +1046,7 @@ public final class SlotManager implements AutoCloseable {
     }
     private Map<String,Object> effectiveProfile(Slot s) {
         Map<String,Object> profile=Data.copy(s.profile),party=Data.section(profile,"party");
+        if(!s.effectiveGroup.isEmpty())Data.section(profile,"network").put("group",s.effectiveGroup);
         String leaderId=Data.str(party,"leaderSlot");Slot leader=slots.get(leaderId);
         if(leader!=null&&Data.str(party,"leaderName").isBlank())party.put("leaderName",Objects.toString(leader.snapshot.get("characterName"),""));
         return profile;
@@ -938,7 +1055,7 @@ public final class SlotManager implements AutoCloseable {
         for(var quest:s.quests())if(quest.active())event(s,quest.spec().prefix()+"_FINISHED",Map.of("result",quest.result().isEmpty()?result:quest.result()));
     }
     private void event(Slot s,String code,Map<String,Object> detail){
-        var event=events.add(s.id,clock.getAsLong(),code,detail);
+        var event=events.add(s.id,clock.getAsLong(),code,detail);s.eventVersion++;
         if("BAG_FULL".equals(code)&&"CONTINUE".equals(Data.section(s.profile,"support").get("onBagFull")))return;
         eventSink.accept(s.id,event,Objects.toString(s.snapshot.get("characterName"),Data.str(Data.section(s.profile,"account"),"characterName")));
     }
@@ -950,7 +1067,7 @@ public final class SlotManager implements AutoCloseable {
             if(code instanceof String c&&c.matches("[A-Z_]{1,40}")&&s.pointsPaused.add(c))event(s,"POINTS_PAUSED",Map.of("error",c));
         if(s.snapshot.get("hp") instanceof Number n) {
             int hp=n.intValue();
-            if(s.lastHp!=null&&s.lastHp>0&&hp<=0){s.deaths.died(clock.getAsLong());event(s,"DIED",position(s));}
+            if(s.lastHp!=null&&s.lastHp>0&&hp<=0){s.deathCount++;s.deaths.died(clock.getAsLong());event(s,"DIED",position(s));}
             if(s.lastHp!=null&&s.lastHp<=0&&hp>0){s.villageVisit=true;event(s,"REVIVED",position(s));}
             if(hp<=0){if(s.deadSince<0)s.deadSince=clock.getAsLong();}
             else{s.deadSince=-1;s.reviveRequestedAt=-1;s.reviveFailed=false;}
@@ -965,6 +1082,8 @@ public final class SlotManager implements AutoCloseable {
     private static int number(Map<String,Object> m,String k,int fallback){return m.get(k) instanceof Number n?n.intValue():fallback;}
     public synchronized List<Map<String,Object>> events(String id,long since){required(id);return events.since(id,since);}
     private void fail(Slot s,String error){
+        String transport=s.worker==null?null:s.worker.networkFailure();
+        if(transport!=null)error=TERMINAL.contains(transport)?transport:"PROXY_FAILURE";
         // A dropped reply can mean the server already spent the materials. Never replay on reconnect.
         if(s.forging){error="FORGE_DISCONNECTED";s.forging=false;}
         s.reason="";
@@ -997,7 +1116,8 @@ public final class SlotManager implements AutoCloseable {
         s.lastBuff=null;
         s.connectedSince=0;
         s.rates.add(clock.getAsLong(),Map.of());s.progression.resetObservation();mapStats.end(s.id);
-        s.error=error;
+        s.error=error;s.accounted=-1;
+        if("PROXY_DOWN".equals(transport)&&error.equals(transport)&&failover(s))return;
         boolean autoReconnect=Data.bool(Data.section(s.profile,"support"),"autoReconnect");
         if("MAINTENANCE".equals(error)&&autoReconnect) {
             long now=clock.getAsLong();
@@ -1070,7 +1190,7 @@ public final class SlotManager implements AutoCloseable {
             row.put("appControl",s.appControl);
             row.put("role",s.profile.get("role"));
             row.put("server",Data.section(s.profile,"account").get("server"));
-            row.put("network",Data.section(s.profile,"network").get("group"));
+            row.put("network",Data.section(s.profile,"network").get("group"));row.put("effectiveGroup",group(s));row.put("restUntil",s.restUntil);row.put("eventVersion",s.eventVersion);row.put("deathLimitReached",s.deathLimitNotified);
             row.put("reason",s.reason);
             row.put("error",s.error);if(!s.loginMessage.isEmpty())row.put("loginMessage",s.loginMessage);
             row.put("retries",s.retries);
@@ -1145,7 +1265,7 @@ public final class SlotManager implements AutoCloseable {
         long now=clock.getAsLong();
         for(Slot s:slots.values())if(s.desired) {
             Map<String,Object> row=new LinkedHashMap<>();
-            row.put("slot",s.id);row.put("state",s.state.name());row.put("role",s.profile.get("role"));
+            row.put("deathCount",s.deathCount);row.put("slot",s.id);row.put("state",s.state.name());row.put("role",s.profile.get("role"));
             row.put("server",Data.section(s.profile,"account").get("server"));row.put("pid",s.worker==null?-1L:s.worker.pid());
             row.put("uptimeSeconds",(now-s.started)/1000);row.put("connectedSeconds",s.connectedSince>0?(now-s.connectedSince)/1000:0);
             row.put("reconnects",s.reconnects);row.put("retries",s.retries);
@@ -1294,9 +1414,9 @@ public final class SlotManager implements AutoCloseable {
     }
     public synchronized void proxy(String id,Map<String,Object> input)throws Exception {
         Map<String,Object> p=validateProxy(id,input);
-        long used=slots.values().stream().filter(s->id.equals(Data.section(s.profile,"network").get("group"))).count();
+        long used=slots.values().stream().filter(s->reserved(s,id)).count();
         if(used>Data.integer(p,"maxSlots",1,64))throw new IllegalArgumentException("PROXY_CAPACITY");
-        for(Slot s:slots.values())if(s.desired&&id.equals(Data.section(s.profile,"network").get("group")))throw new IllegalArgumentException("PROXY_IN_USE");
+        for(Slot s:slots.values())if(s.desired&&reserved(s,id))throw new IllegalArgumentException("PROXY_IN_USE");
         var updated=new TreeMap<>(proxies);
         updated.put(id,p);
         Data.save(root.resolve("proxies.json"),Json.write(updated));
@@ -1319,7 +1439,7 @@ public final class SlotManager implements AutoCloseable {
     }
     public synchronized void deleteProxy(String id)throws Exception {
         if(!proxies.containsKey(id))throw new IllegalArgumentException("PROXY_NOT_FOUND");
-        for(Slot s:slots.values())if(id.equals(Data.section(s.profile,"network").get("group")))throw new IllegalArgumentException("PROXY_IN_USE");
+        for(Slot s:slots.values())if(reserved(s,id))throw new IllegalArgumentException("PROXY_IN_USE");
         var updated=new TreeMap<>(proxies);
         updated.remove(id);
         secrets.delete(id);

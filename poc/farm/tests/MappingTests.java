@@ -73,6 +73,8 @@ public final class MappingTests {
             port=new Port();port.connected=true;c=new LoginController(port);c.begin("fixture","test".toCharArray(),"beta",0);c.tick(1);port.connected=false;c.tick(2);check(c.error().equals("DISCONNECTED"),"ghost socket accepted");
         });
         test("server error classification returns only codes",()->{
+            for(String message:List.of("Hãy cập nhật phiên bản mới","Phien ban qua cu","Vui lòng cập nhật game"))
+                check("CLIENT_VERSION_REJECTED".equals(LegacyGamePort.classifyError(message)),"version rejection");
             check(LegacyGamePort.classifyError("Tài khoản bị khoá").equals("ACCOUNT_LOCKED"),"lock");
             check(LegacyGamePort.classifyError("Máy chủ bảo trì").equals("MAINTENANCE"),"maintenance");
             check(LegacyGamePort.classifyError("Sai mật khẩu").equals("BAD_PASSWORD"),"password");

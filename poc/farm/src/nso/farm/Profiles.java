@@ -12,7 +12,8 @@ public final class Profiles {
         {"schemaVersion":1,"slot":"%s","owner":"","role":"GRINDER",
         "account":{"accountRef":"","server":"Bokken","username":"","characterName":"","passwordRef":"keychain:nso/slot-%s"},
         "game":{"mod":""},
-        "network":{"group":"shared"},
+        "network":{"group":"shared","failover":"NONE"},
+        "limits":{"maxHoursPerDay":0,"jitterMinutes":0,"restWindows":[]},
         "support":{"autoHp":{"enabled":true,"belowPercent":50},"autoMp":{"enabled":true,"belowPercent":20},"autoFood":{"enabled":false,"foodLevel":50},"useSupportSkill":false,"autoReconnect":true,"onBagFull":"NOTIFY","bagFullBelow":1,"reviveWaitSeconds":60,"deathLimitPerHour":0,"onDeathLimit":"NOTIFY","changeMapWhenNoBoss":false,"remap":false,"suicideWhenOutOfMp":false,"autoBuyFood":false,"onPotionLow":"NOTIFY","potion":{"monitor":false,"lowBelow":0},"foodPurchase":{"enabled":false,"item":-1,"maxUnitPrice":0,"reserveYen":0},"antiPkAtMapEntry":false},
         "combat":{"onPk":"NONE","skillBar":[],"autoLearn":false,"books":[],"autoSkillOrder":"LEVEL","normal":true,"elite":true,"leader":true,"huntTatl":false,"followParty":false,"dodgePk":false,"usePill":false,"useClone":false,"autoHsl":false,"attackRange":0},
         "loot":{"range":150,"filter":[],"yen":true,"equipment":true,"potions":true,"quest":false,"svc":false,"stones":false,"stoneLevel":1,"equipmentLevel":1,"potionLevel":1},
@@ -102,7 +103,8 @@ public final class Profiles {
         Data.section(baseline,"loot").forEach(Data.section(p,"loot")::putIfAbsent);
         Data.section(p,"combat").putIfAbsent("onPk","NONE");
         p.putIfAbsent("inventory",Data.section(baseline,"inventory"));
-        for(String key:List.of("cave","schedule","taThu","reputation")){
+        Data.section(p,"network").putIfAbsent("failover","NONE");
+        for(String key:List.of("cave","schedule","taThu","reputation","limits")){
             p.putIfAbsent(key,Data.copy(Data.section(baseline,key)));
             Data.section(baseline,key).forEach(Data.section(p,key)::putIfAbsent);
         }
@@ -286,6 +288,9 @@ public final class Profiles {
             }
         }
         String group=Data.str(Data.section(p,"network"),"group");
+        RunLimits.validate(Data.section(p,"limits"));
+        var network=Data.section(p,"network");choice(network,"failover","NONE","NEXT_PROXY");
+        if(group.equals("shared")&&"NEXT_PROXY".equals(network.get("failover")))throw new IllegalArgumentException("FAILOVER_REQUIRES_PROXY");
         if(group.equals("auto")) {
             String selected=null;
             for(String candidate:new TreeSet<>(proxies.keySet())) {

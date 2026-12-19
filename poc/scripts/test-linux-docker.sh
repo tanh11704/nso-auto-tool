@@ -9,6 +9,7 @@ set -eu
 here=$(CDPATH= cd "$(dirname "$0")/.." && pwd -P)
 . "$here/scripts/platform.sh"
 image=${NSO_LINUX_IMAGE:-apache/kafka:4.1.2}
+docker image inspect "$image" >/dev/null || { echo "Cần Docker đang chạy và image cục bộ $image"; exit 1; }
 lib="$here/../NSO-CLI/lib"
 out=$(mktemp -d "$NSO_POC_ROOT/build-linux-XXXXXX")
 active="$here/build/nso-poc.jar"; before=$( [ -f "$active" ] && sha256_of "$active" | cut -d' ' -f1 || echo none )
@@ -21,7 +22,7 @@ status=0
   echo "image=$image $(date -u +%Y-%m-%dT%H:%M:%SZ)"
   echo "--- run 1: netns available (seccomp=unconfined, --network none)"
   # shellcheck disable=SC2046
-  docker run --rm --pull never --network none --security-opt seccomp=unconfined --entrypoint /bin/sh $(mounts) "$image" /work/poc/scripts/linux-docker-suites.sh suites || status=1
+  docker run --rm --pull never --network none -e "NSO_PACKET_REPEAT=${NSO_PACKET_REPEAT:-1}" --security-opt seccomp=unconfined --entrypoint /bin/sh $(mounts) "$image" /work/poc/scripts/linux-docker-suites.sh suites || status=1
   echo "--- run 2: user namespaces blocked (default seccomp, --network none)"
   # shellcheck disable=SC2046
   docker run --rm --pull never --network none --entrypoint /bin/sh $(mounts) "$image" /work/poc/scripts/linux-docker-suites.sh fail-closed || status=1

@@ -557,6 +557,17 @@ public final class FarmTests {
                 check(raw(port,"GET","/api/slots","farm.example.test","https://evil.test",token).contains("INVALID_ORIGIN"),"foreign origin");
                 // Admin keeps full control.
                 check(raw(port,"PUT","/api/slots/01/profile","farm.example.test","https://farm.example.test",token,Json.write(profile("01"))).startsWith("HTTP/1.1 200"),"admin save");
+                String batch=Json.write(Map.of("ids",List.of("99","01"),"action","stop"));
+                String results=raw(port,"POST","/api/slots/bulk","farm.example.test",null,token,batch);
+                check(results.contains("SLOT_NOT_FOUND")&&results.contains("\"ok\":true"),"per-slot outcomes "+results);
+                check(raw(port,"POST","/api/slots/bulk","farm.example.test",null,viewerToken,batch).contains("VIEWER_READ_ONLY"),"viewer batch");
+                check(raw(port,"POST","/api/templates","farm.example.test",null,token,Json.write(Map.of("slot","01","name","safe"))).startsWith("HTTP/1.1 200"),"template save");
+                String templates=raw(port,"GET","/api/templates","farm.example.test",null,token);
+                check(templates.contains("safe")&&!templates.contains("unit01")&&!templates.contains("passwordRef"),"template leak");
+                check(raw(port,"GET","/api/templates","farm.example.test",null,viewerToken).contains("VIEWER_READ_ONLY"),"viewer templates");
+                check(raw(port,"GET","/api/slots/01/metrics?hours=168","farm.example.test",null,viewerToken).startsWith("HTTP/1.1 200"),"viewer numeric metrics");
+                var bad=profile("01");Data.section(bad,"limits").put("jitterMinutes",31);
+                check(raw(port,"POST","/api/templates/preview","farm.example.test",null,token,Json.write(bad)).startsWith("HTTP/1.1 400"),"unvalidated import");
                 // Viewer: read-only allowlist, redacted account and proxies.
                 String info=raw(port,"GET","/api/info","farm.example.test","https://farm.example.test",viewerToken);
                 check(info.contains("\"role\":\"viewer\""),"viewer role in info "+info);
@@ -789,6 +800,84 @@ public final class FarmTests {
             try(var manager=new SlotManager(root,id->{throw new AssertionError("spawned");},secrets,false,System::currentTimeMillis,FarmDaemon.liveStartPolicy(dir,secrets,host->{throw new IllegalStateException("SERVER_DNS_FAILED");}))) {
                 rejects(()->manager.start("01"),"PROXY_DNS_FAILED");
             }
+        });
+        test("old profiles default to no switching or rest, jitter is stable through midnight",()->{
+            var old=profile("01");old.remove("limits");Data.section(old,"network").remove("failover");
+            var migrated=valid("01",old,Map.of(),Map.of());
+            var limits=Data.section(migrated,"limits");
+            check("NONE".equals(Data.section(migrated,"network").get("failover"))&&RunLimits.until(limits,java.time.ZoneOffset.UTC,0,86400000,"unit")==0,"migration");
+            limits.put("jitterMinutes",30);limits.put("restWindows",List.of(Map.of("from","22:30","to","02:00")));
+            long a=RunLimits.until(limits,java.time.ZoneOffset.UTC,-60000,0,"unit");
+            check(a>=5400000&&a<=9000000&&a==RunLimits.until(limits,java.time.ZoneOffset.UTC,1000,0,"unit"),"window jumped");
+            limits.put("restWindows",List.of(Map.of("from","12:00","to","12:00")));
+            rejects(()->RunLimits.validate(limits),"INVALID_REST_WINDOW");
+        });
+        test("failover honors reserved capacity, suspects and persistent three-switch budget",()->{
+            var root=Files.createTempDirectory("nso-switches");
+            var now=new AtomicLong(1000000);var error=new AtomicReference<String>();
+            SlotManager.Factory factory=id->new SnapshotWorker(()->Map.of("inGame",true,"hp",50)){
+                public String networkFailure(){return error.get();}
+            };
+            try(var m=new SlotManager(root,factory,new Secrets.Memory(),true,now::get)){
+                for(String group:List.of("proxy-a","proxy-b","proxy-c","proxy-d","proxy-e","proxy-f"))
+                    m.proxy(group,Map.of("host","127.0.0.1","port",1080,"username","","maxSlots",1));
+                var busy=profile("02");Data.section(busy,"network").put("group","proxy-b");m.save("02",busy);
+                var cfg=profile("01");Data.section(cfg,"network").putAll(Map.of("group","proxy-a","failover","NEXT_PROXY"));
+                m.save("01",cfg);m.start("01");m.tick();
+                for(String expected:List.of("proxy-c","proxy-d","proxy-e")){
+                    error.set("PROXY_DOWN");m.tick();
+                    check(expected.equals(first(m).get("effectiveGroup")),"failed switch "+first(m));
+                    error.set(null);m.tick();
+                }
+                check(((Number)Data.section(m.poolStatus(),"proxy-a").get("suspectUntil")).longValue()==now.get()+1800000,"suspect expiry");
+                var third=profile("03");Data.section(third,"network").put("group","auto");
+                check("proxy-f".equals(Data.section(m.save("03",third),"network").get("group")),"auto ignored occupancy or suspects");
+                m.delete("03");
+            }
+            try(var m=new SlotManager(root,factory,new Secrets.Memory(),true,now::get)){
+                m.start("01");m.tick();error.set("PROXY_DOWN");m.tick();
+                check("ERROR".equals(first(m).get("state")),"fourth switch after restart");
+                now.addAndGet(86400001);error.set(null);m.start("01");m.tick();error.set("PROXY_DOWN");m.tick();
+                check("proxy-c".equals(first(m).get("effectiveGroup")),"switch budget did not recover");
+            }
+        });
+        test("rest windows, quota, hot update and automatic resume",()->{
+            Path root=Files.createTempDirectory("nso-limits");
+            var zone=java.time.ZoneId.of("Asia/Ho_Chi_Minh");
+            var now=new AtomicLong(java.time.Instant.parse("2026-01-01T16:59:00Z").toEpochMilli());
+            AtomicInteger started=new AtomicInteger();
+            try(var m=new SlotManager(root,id->{started.incrementAndGet();return new SnapshotWorker(()->Map.of("inGame",true,"hp",50));},new Secrets.Memory(),true,now::get)){
+                m.zone(zone);
+                var p=profile("01");
+                Data.section(p,"network").put("failover","NEXT_PROXY");
+                rejects(()->m.save("01",p),"FAILOVER_REQUIRES_PROXY");
+                Data.section(p,"network").put("failover","NONE");
+                var limits=Data.section(p,"limits");
+                limits.put("maxHoursPerDay",1);
+                limits.put("restWindows",List.of(Map.of("from","23:59","to","00:10")));
+                m.save("01",p);m.start("01");m.tick();
+                check(started.get()==0&&"RESTING".equals(first(m).get("reason")),"start in rest");
+                now.addAndGet(11*60000);m.tick();
+                check(started.get()==1,"no resume");
+                var edited=m.profile("01");Data.section(edited,"loot").put("range",200);
+                m.save("01",edited);m.tick();check(started.get()==1,"restarted for hot change");
+                Data.section(edited,"display").put("screen","800x480");
+                rejects(()->m.save("01",edited),"STOP_BEFORE_CHANGING_DISPLAY");
+                now.addAndGet(3600000);m.tick();
+                check("RESTING".equals(first(m).get("reason"))&&((Number)first(m).get("retries")).intValue()==0,"daily quota");
+                now.addAndGet(86400000);m.tick();check(started.get()==2,"no quota reset");
+            }
+        });
+        test("metrics are numeric only, template omits account and targets",()->{
+            Path root=Files.createTempDirectory("nso-dashboard");
+            var d=new Dashboard(root);var p=profile("01");
+            Data.section(p,"buff").put("targetName","hidden");d.saveTemplate("Mẫu 1",p);
+            var json=Json.write(d.templates());check(!json.contains("account")&&!json.contains("hidden")&&!json.contains("password"),"secret");
+            var r=new SoakRecorder(root,pid->Map.of());
+            r.record(List.of(Map.of("slot","01","deathCount",1,"inGame",true,"level",20,"username","hidden"),Map.of("slot","01","deathCount",2,"hp",0)));
+            var rows=d.metrics("01","hours=24",System.currentTimeMillis());
+            check(rows.stream().mapToLong(row->row.get("deaths")).sum()==1&&!Json.write(rows).contains("hidden"),"metrics");
+            rejects(()->d.metrics("01","hours=25",0),"INVALID_METRICS_HOURS");
         });
         test("latched proxy failure stops the slot as terminal PROXY_DOWN: no reconnect, no retry",()->{
             Path root=Files.createTempDirectory("nso-proxy-down");var secrets=new Secrets.Memory();secrets.put("slot-01","x".toCharArray());

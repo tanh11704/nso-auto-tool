@@ -6,6 +6,12 @@ import nso.poc.common.*;
 import nso.poc.launcher.NsoPoc;
 /** Both peers use JSON-line UDS. Real configure/login/activation remain gated. */
 public final class ProcessWorker implements Worker {
+    static void heapLimit(NsoPoc.Config config,String mib){
+        if(mib==null||mib.isBlank())return;
+        if(!mib.matches("[0-9]{2,4}")||Integer.parseInt(mib)<64||Integer.parseInt(mib)>4096)
+            throw new IllegalArgumentException("INVALID_WORKER_HEAP");
+        config.jvmOpts.add("-Xmx"+mib+"m");
+    }
     private final Path dir;
     private final boolean fake;
     private final boolean activationAllowed;
@@ -68,6 +74,7 @@ public final class ProcessWorker implements Worker {
             },0);
             config.state=dir;
             config.farmGuard=true;
+            if(Platform.os()==Platform.Os.LINUX)heapLimit(config,System.getenv("NSO_WORKER_HEAP_MIB"));
             if(gameJar!=null) {
                 if(gameSha256==null||!gameSha256.matches("[a-f0-9]{64}"))throw new IllegalStateException("INVALID_MOD_ID");
                 if(!Files.isRegularFile(gameJar)||!gameSha256.equals(NsoPoc.sha256(gameJar)))throw new IllegalStateException("MOD_HASH_MISMATCH");

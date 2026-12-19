@@ -21,7 +21,9 @@ public final class SlotEvents {
         for(var e:detail.entrySet()) {
             if(!KEYS.contains(e.getKey()))throw new IllegalArgumentException("INVALID_EVENT_DETAIL");
             Object v=e.getValue();
-            if(v instanceof String text)requireCode(text);
+            if(v instanceof String text){
+                if(!("PROXY_FAILOVER".equals(code)&&Set.of("from","to").contains(e.getKey())&&text.matches("proxy-[a-zA-Z0-9_-]{1,40}")))requireCode(text);
+            }
             else if(!(v instanceof Integer||v instanceof Long||v instanceof Short||v instanceof Byte))throw new IllegalArgumentException("INVALID_EVENT_DETAIL");
             safe.put(e.getKey(),v);
         }

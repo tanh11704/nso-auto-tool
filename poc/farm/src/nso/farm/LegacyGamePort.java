@@ -203,6 +203,7 @@ public final class LegacyGamePort implements LoginController.Port {
     public static String classifyError(String text) {
         if(text==null)return "";
         String normalized=Normalizer.normalize(text,Normalizer.Form.NFD).replaceAll("\\p{M}+","").toLowerCase(Locale.ROOT).replace('đ','d');
+        if(normalized.matches("(?s).*(phien ban (hien tai )?(qua cu|cu|khong con|khong ho tro|khong phu hop|moi)|cap nhat (game|phien ban|ung dung)|update (the |your )?(client|game)|outdated client|client version (is )?(old|outdated)).*"))return "CLIENT_VERSION_REJECTED";
         if(normalized.contains("bao tri")||normalized.contains("maintenance"))return "MAINTENANCE";
         if(normalized.contains("bi khoa")||normalized.contains("account locked"))return "ACCOUNT_LOCKED";
         if(normalized.contains("sai mat khau")||normalized.contains("sai tai khoan")||normalized.contains("incorrect password"))return "BAD_PASSWORD";

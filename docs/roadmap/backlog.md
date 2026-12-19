@@ -1,5 +1,13 @@
 # Backlog triển khai — Proposed; PoC Phase 2 đã thực hiện một phần (01/12/2026)
 
+## Ưu tiên sau rà soát A–H ngày 19/12/2026
+
+- P0. Chạy bộ Linux 50 lượt với image sẵn có khi Docker hoạt động. Giữ gate nghiệm thu mạng, proxy thật và phiên một giờ.
+- P1. Ghi bằng chứng cho [từng mục trên server](../runbooks/live-acceptance-checklist.md), đặc biệt Remap, Quạt, chuỗi Ameji, điểm và mua vật phẩm. Kiểm tra sức tải ở VPS thật trước khi tăng lên 16 ô.
+- P2. Đánh khi Quạt rảnh còn khóa tới khi xác minh được ngắt đánh để hỗ trợ ngay.
+
+Đã cập nhật [trạng thái A–G và hạ tầng H](../progress/current-status.md). Các epic bên dưới là kế hoạch ban đầu.
+
 ## Quy ước
 Must/Should/Could theo MoSCoW; P0 là gate an toàn/đúng đắn, không nghĩa đã có exploit. Complexity S/M/L là tương đối, chưa gán ngày. Epic E1–E9 gom theo outcome; mỗi work item là Story/Task thực thi được. Expected source changes chỉ sau approval, không phải thay đổi đã thực hiện.
 

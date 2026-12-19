@@ -182,6 +182,52 @@ public final class P5NetworkTests {
                 check("PROXY_AUTH_FAILED".equals(relay.failure())&&accepted.get()==before&&wrong.tunnels.get()==0,"auth failure not latched: "+relay.failure());
                 ok("rejected proxy credentials latch PROXY_AUTH_FAILED with zero game connections");
             }
+            for(boolean auth:List.of(false,true)){
+                int before=accepted.get();
+                try(var one=new FakeSocks(auth?"other-pass":"proxy-pass",fixtureHost,echo.getLocalPort());
+                    var two=new FakeSocks("proxy-pass",fixtureHost,echo.getLocalPort())){
+                    Path dir=root.resolve(auth?"auth":"down");
+                    int port=one.port();
+                    if(!auth)one.close();
+                    secrets.put("slot-01","x".toCharArray());secrets.put("proxy-backup","proxy-pass".toCharArray());
+                    var selected=new AtomicReference<P5Policy>();
+                    SlotManager.StartPolicy pin=p->{
+                        String group=Data.str(Data.section(p,"network"),"group");
+                        check(Set.of("proxy-fixture","proxy-backup").contains(group),"direct fallback");
+                        var next=P5Policy.liveProxy("01",p,server,group,Map.of("port",group.equals("proxy-fixture")?port:two.port(),"username","fixture-user"),"127.0.0.1");
+                        next.save(file);selected.set(P5Policy.read(file));
+                    };
+                    try(var m=new SlotManager(dir,id->new Worker(){
+                        GameEgressRelay relay;
+                        public void start()throws Exception{
+                            relay=new GameEgressRelay(selected.get(),root.resolve("switch.sock"),secrets);relay.start();
+                            try(var client=SocketChannel.open(StandardProtocolFamily.UNIX)){
+                                client.connect(UnixDomainSocketAddress.of(relay.socket()));
+                                ChannelStreams.output(client).write(7);
+                                if("proxy-backup".equals(selected.get().proxy().get("id")))
+                                    check(ChannelStreams.input(client).read()==7,"second tunnel");
+                                else check(closedByPeer(client),"first proxy should fail");
+                            }
+                            if("proxy-fixture".equals(selected.get().proxy().get("id")))
+                                for(int i=0;i<100&&relay.failure()==null;i++)Thread.sleep(10);
+                        }
+                        public boolean alive(){return relay!=null;}
+                        public String networkFailure(){return relay==null?null:relay.failure();}
+                        public Map<String,Object> request(Map<String,Object> cmd){return Map.of("result",Map.of("inGame",false,"loginPhase","CONNECTING"));}
+                        public void close()throws Exception{if(relay!=null)relay.close();relay=null;}
+                    },secrets,false,System::currentTimeMillis,pin)){
+                        for(String group:List.of("proxy-fixture","proxy-backup"))m.proxy(group,Map.of("port",group.equals("proxy-fixture")?port:two.port(),"host","127.0.0.1","username","fixture-user","maxSlots",1));
+                        var cfg=Data.copy(profile);Data.section(cfg,"network").put("failover","NEXT_PROXY");
+                        m.save("01",cfg);m.start("01");m.tick();m.tick();
+                        var row=Data.map(m.statuses().get(0));
+                        check(auth?"PROXY_AUTH_FAILED".equals(row.get("error")):"proxy-backup".equals(row.get("effectiveGroup")),"switch: "+row);
+                        check(two.tunnels.get()==(auth?0:1)&&accepted.get()-before==two.tunnels.get(),"unexpected direct or missing tunnel");
+                        check("proxy-fixture".equals(Data.section(m.profile("01"),"network").get("group")),"overwrote profile");
+                        m.stop("01");check("proxy-fixture".equals(Data.map(m.statuses().get(0)).get("effectiveGroup")),"did not reset");
+                    }
+                }
+            }
+            ok("NEXT_PROXY switches only on dead relay, never on rejected credentials or to direct");
             var noSecret=new Secrets.Memory();
             try(var relay=new GameEgressRelay(policy,root.resolve("proxy-nosecret.sock"),noSecret)) {
                 relay.start();

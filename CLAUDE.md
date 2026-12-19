@@ -71,6 +71,7 @@ poc/farm/soak-offline.sh 5 2        # real guarded workers offline (minutes, wor
 poc/scripts/test-linux-docker.sh | test-remote-caddy.sh | test-deploy-docker.sh   # local images
 python3 tooling/check_legacy_descriptors.py --check-manifest poc/farm/resources/farm/legacy-members.json
 python3 tooling/check_docs.py --matrix
+python3 tooling/update_servers.py --check
 ```
 
 - `test.sh`, `test-mapping.sh` etc. rebuild into `poc/build/` and overwrite committed evidence in

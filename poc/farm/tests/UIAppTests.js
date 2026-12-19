@@ -16,7 +16,7 @@ const view={control:true,revision:'v1',title:'Native form',entries:[{id:'menu',l
  {id:'name',type:'input',label:'Tên',value:'fixture',maxLength:32,readOnly:false},
  {id:'secret',type:'input',label:'Password',value:'',maxLength:32,password:true},
  {type:'text',label:'Ghi chú',text:'Nội dung từ app'}],actions:[{id:'save',label:'Lưu',commandType:4},{id:'cancel',label:'Thoát',commandType:7}]};
-assert.equal(activity({appControl:true,state:'ERROR',error:'WORKER_EXITED'}),'WORKER_EXITED','native status must not hide worker failures');
+assert.equal(activity({appControl:true,state:'ERROR',error:'WORKER_EXITED'}),'Tiến trình game đã thoát.','native status must not hide worker failures');
 assert.match(activity({appControl:true,state:'ERROR',error:'DISCONNECTED',loginMessage:'Bảo trì'}),/^Server ngắt kết nối.*Game báo: “Bảo trì”$/,'login failures are explained with the game message');
 renderApp(view);
 const all=(n)=>[n,...n.children.flatMap(all)];

@@ -84,3 +84,51 @@ Chạy lại `deploy.sh user@vps`. Service đang chạy vẫn giữ bản cũ ch
   - Chưa thử trên VPS thật nên còn UNKNOWN: systemd (unit, `ImportCredential`, `systemd-analyze verify`), AppArmor trên Ubuntu 24.04, nhánh `runuser`/`useradd` của Debian/Ubuntu. `check-host.sh` kiểm tra những mục này ngay trên VPS.
 
 Lịch NV ngày/Tà Thú dùng `NSO_FARM_TZ=Asia/Ho_Chi_Minh` trong file env mẫu. Có thể đổi sang ID IANA khác; cờ `--time-zone` ưu tiên hơn env. ID sai bị từ chối với `INVALID_TIME_ZONE`.
+
+## Chọn tài nguyên ban đầu cho VPS
+
+Mức dưới đây là **ước tính để thử tải**, có dự phòng cho hệ điều hành, daemon, bộ nhớ ngoài heap và hoạt động trong game. Các lượt đo mới chạy trên macOS 8 GiB, 8 CPU logic, sandbox chặn mạng, không đăng nhập. Hai nhóm 4 và 8 chạy đồng thời cùng một số kiểm thử khác. Không đo thêm 16 vì tải bộ nhớ của máy. Cần kiểm lại bằng metrics trên VPS với đúng số người xem trước khi tăng số ô.
+
+| Ô | RAM khởi điểm | vCPU khởi điểm | Phạm vi suy tính |
+|---|---:|---:|---|
+| 1–2 | 2 GiB | 2 | Có số đo 2 worker offline trên cả hai nền tảng |
+| 4 | 3 GiB | 2 | Theo dõi ở 2 FPS, không mở nhiều khung lớn |
+| 8 | 4 GiB | 4 | Dự phòng khoảng 256 MiB mỗi ô và 2 GiB dịch vụ chung |
+| 16 | 8 GiB | 6–8 | Ngoại suy, chưa nghiệm thu 16 ô |
+
+Linux có thể đặt `NSO_WORKER_HEAP_MIB=128` để thử `-Xmx128m` riêng cho từng worker. Để trống thì dùng mặc định JVM. `NSO_FARM_JAVA_OPTS` áp dụng cho daemon. Heap chỉ là một phần của RSS. [Thử heap 128 MiB](../farm/results/soak-offline-2-10m-heap.txt) với 2 worker macOS trong 10 phút đạt 1.720 lệnh, 0 lỗi và RSS đỉnh 51,31 MiB sau khởi động. Chưa đủ để kết luận về bộ nhớ khi cày thật.
+
+### Chi phí xem game
+
+[Đo riêng một worker](../farm/results/frame-cost.txt) lần lượt 30 giây mỗi chế độ, sau 15 giây khởi động cho từng cỡ màn hình. Lấy snapshot mỗi giây. CPU là phần trăm một lõi của worker. RSS và CPU tức thời còn phụ thuộc khởi động, GC và áp lực bộ nhớ. Chi phí ở đây chưa tính truyền mạng hoặc trình duyệt.
+
+| Màn hình | FPS | CPU trung bình | RSS trung bình / đỉnh (MiB) |
+|---|---:|---:|---:|
+| 176×220 | 0 | 5,15% | 74,96 / 112,47 |
+| 176×220 | 2 | 2,64% | 48,32 / 77,22 |
+| 176×220 | 10 | 7,77% | 51,19 / 58,20 |
+| 800×480 | 0 | 4,11% | 93,40 / 138,08 |
+| 800×480 | 2 | 4,66% | 91,15 / 110,31 |
+| 800×480 | 10 | 21,79% | 59,44 / 87,84 |
+
+Giữ 2 FPS khi chỉ theo dõi. Mức 0 FPS đo đầu tiên còn ảnh hưởng khởi động, không dùng chênh lệch nhỏ với 2 FPS để kết luận về tiết kiệm CPU. Khi không xem, daemon không gọi frame định kỳ. Vòng game vẫn vẽ theo cơ chế MicroEmulator.
+
+Lệnh tái hiện từ gốc repo dùng build riêng và không đăng nhập.
+
+```sh
+bash poc/farm/soak-offline.sh 30 4
+bash poc/farm/soak-offline.sh 30 8
+bash poc/farm/soak-offline.sh frames
+NSO_WORKER_HEAP_MIB=128 bash poc/farm/soak-offline.sh 10 2
+```
+
+### Đo 30 phút với worker thật trong sandbox
+
+Sau 5 phút khởi động, trung bình RSS và CPU tính theo worker. Đỉnh RSS là mẫu cao nhất của một worker. Mỗi worker được hỏi snapshot khoảng một lần mỗi giây và ảnh khoảng hai giây một lần.
+
+| Nhóm | Lệnh / lỗi | RSS trung bình / đỉnh (MiB) | CPU trung bình | Thread | FD |
+|---|---|---|---|---|---|
+| [4 ô](../farm/results/soak-offline-4-30m.txt) | 9980 / 0 | 29.17 / 47.42 | 1.71% | 31–32 | 12–13 |
+| [8 ô](../farm/results/soak-offline-8-30m.txt) | 18816 / 0 | 28.47 / 49.06 | 1.74% | 31–33 | 12–14 |
+
+Hai lần đo bắt đầu trước khi bổ sung cách đọc CPU trên macOS. Giá trị -1 ban đầu là thiếu dữ liệu và số FD ban đầu gồm cả file ánh xạ. Bảng dùng [mẫu ps và lsof](../farm/results/soak-cpu-macos.txt) mỗi 30 giây của đúng các PID được đo, chỉ tính mô tả file dạng số. Dòng bổ sung cuối mỗi báo cáo ghi chi tiết từng ô.
