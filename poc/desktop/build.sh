@@ -9,6 +9,6 @@ javac -encoding UTF-8 --release 17 -cp "$out/classes:$lib/MICRO_NST.jar" -d "$ou
 mkdir -p "$out/bundled" "$here/build"
 cp "$lib/game.jar" "$lib/MICRO_NST.jar" "$out/bundled/"
 printf 'Manifest-Version: 1.0\nMain-Class: nso.farm.DesktopGame\nPremain-Class: nso.farm.LegacyGuardAgent\n\n' > "$out/desktop.mf"
-jar cfm "$out/NSO-Auto.jar" "$out/desktop.mf" -C "$out/classes" nso -C "$out" bundled
+jar cfm "$out/NSO-Auto.jar" "$out/desktop.mf" -C "$out/classes" nso -C "$out" bundled -C "$here/farm/resources" farm/servers.json
 cp "$out/NSO-Auto.jar" "$here/build/NSO-Auto.jar"
 cp "$out/NSO-Auto.jar" "$here/desktop/NSO-Auto.jar"

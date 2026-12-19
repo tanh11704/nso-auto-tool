@@ -15,6 +15,7 @@ public final class BuffRecovery {
         if(recovering&&enabled&&!atHome)return Action.HOME;
         reset();return Action.READY;
     }
+    void returnHome(){recovering=true;}
     public void requested(long now){requestedAt=now;}
     public boolean failed(){return failed;}
     public boolean recovering(){return recovering;}

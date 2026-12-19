@@ -94,6 +94,17 @@ final class StoneRoute {
         }catch(Exception e){finish("Không thể khởi động");throw e;}
     }
     private void move(Step next,String message){step=next;status=message;since=System.currentTimeMillis();}
+    boolean resumable(){
+        return !stopRequested&&(step==Step.OUTBOUND||step==Step.FARM||step==Step.HOME||step==Step.CHECK);
+    }
+    void resumeAfterLogin()throws Exception{
+        Item equipped=weapon(inv.world());
+        if(equipped.id()!=weapon.id()||equipped.upgrade()!=lastGrade||!equipped.signature().equals(weapon.signature()))
+            throw new IllegalStateException("Vũ khí khác sau đăng nhập");
+        int count=tries,streak=fails,batches=merged;
+        start(settings,equipped);
+        tries=count;fails=streak;merged=batches;
+    }
     void stop()throws Exception{
         if(step==Step.FORGING||step==Step.MERGING){stopRequested=true;status="Dừng sau phản hồi hiện tại";return;}
         finish("Đã dừng");

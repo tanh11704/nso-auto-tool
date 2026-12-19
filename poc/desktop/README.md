@@ -33,3 +33,24 @@ Dữ liệu từ bảng client nhận trong phiên Bisento. Khi chạy, menu đ�
 | +14 | 15% | 73421 | 9 | 1×Đ9 + 2×Đ7 | 14.684.160 |
 | +15 | 10% | 103220 | 9 | 1×Đ9 + 2×Đ8 + 1×Đ7 + 1×Đ6 | 22.026.240 |
 | +16 | 5% | 229376 | 10 | 3×Đ9 + 2×Đ8 | 33.039.360 |
+
+## Vận hành 24/7 trên PC (Plan A)
+
+Vào nhân vật, mở **Auto → Vận hành 24/7** hoặc **F7**. Trên một số bàn phím Mac dùng **Fn + F7**. Nhấn **Bật** để bắt đầu, F7 để xem trạng thái, nhật ký, cấu hình thông báo hoặc dừng. Chỉ quản lý một nhân vật trong cửa sổ này. Cần giữ JAR chạy và máy thức.
+
+| Chế độ | Cách dùng |
+|---|---|
+| Theo dõi / Farm đá | Bật trước, sau đó dùng F6 chọn bãi, vũ khí và mức cộng. Có thể bật theo dõi mà chưa farm. |
+| Đánh quái tại bãi hiện tại | Đứng ở bãi, dừng tác vụ cũ rồi bật. Chọn về làng nếu muốn tự hồi sinh và quay lại bãi. |
+| Quạt tại chỗ | Đứng ở điểm chờ, nhập tên đồng đội và bật. Chỉ dùng với nhân vật Quạt. Khi chết, tạm dừng buff, mặc định chờ 30 giây, tự về làng rồi trở lại điểm chờ trước khi tiếp tục. |
+
+- **A1–A2**. Tự đăng nhập lại chỉ bật khi nhập đủ tài khoản và mật khẩu trong F7. Để trống cả hai để tắt. Chỉ dùng server đang chơi có trong danh sách của JAR và chọn đúng tên nhân vật. Chờ 2, 4, 8, 16, 32 giây cho tối đa 5 lượt thử lại, tối thiểu 30 giây khi bị từ chối đăng nhập. Sai mật khẩu, tài khoản bị khóa hoặc cần xác minh sẽ dừng. Sau 5 phút ổn định bộ đếm lỗi liên tiếp về 0. Nếu server báo bảo trì, thử lại mỗi 5 phút tối đa 8 giờ. Khi muốn tự đăng xuất hãy dừng F7 trước.
+- **A3**. Múi giờ áp dụng cho trạng thái, giờ thử lại, nhật ký và thông báo. Có thể đặt bằng `java -jar poc/desktop/NSO-Auto.jar --time-zone Asia/Ho_Chi_Minh` hoặc `NSO_FARM_TZ`. Cờ dòng lệnh ưu tiên khi mở JAR. Không có lịch nhiệm vụ ngày của Plan E trong màn hình này.
+- **A4**. Mở **Thông báo** để chọn Telegram hoặc Discord, nhập khóa rồi lưu. Tắt mặc định. **Gửi thử** dùng kênh đã lưu. Mật khẩu đăng nhập lại và khóa thông báo chỉ giữ trong RAM. Dừng 24/7 xóa mật khẩu. Khóa thông báo giữ tới khi tắt kênh, đổi nhân vật trong menu hoặc thoát ứng dụng. Bật kênh sẽ cho phép gửi cảnh báo ra ngoài, không kèm tên nhân vật. Các sự kiện giống nhau được gộp trong 5 phút, tối đa 20 tin/giờ.
+- **A5–A6**. Mặc định báo một lần khi còn tối đa 1 ô trống, giới hạn chết tắt. Nếu chọn dừng tác vụ thì phải dừng và bật lại 24/7 để chạy tiếp. Khi farm đá, nên đặt ngưỡng dừng thấp hơn ngưỡng về làng của F6. Không tự bán hoặc vứt đồ.
+- **A7–A8**. Khi bật về làng, nếu vẫn chết sau thời gian chờ (10–600 giây, đánh quái mặc định 60), chỉ gửi một lệnh. Sau thêm 60 giây vẫn chết thì báo lỗi và dừng tác vụ.
+- **A9**. Nhật ký hiển thị tối đa 200 sự kiện của phiên. File riêng theo server và nhân vật tại `~/.nso-auto/<mã>/events/slot-01.jsonl` trên macOS, quyền 0600, xoay khi vượt 1 MiB. Không ghi mật khẩu, tên tài khoản hay địa chỉ server trong sự kiện.
+
+Nếu mất mạng trong lúc ghép, tháo, đập hoặc mặc lại, chương trình dừng để bạn đối chiếu túi, trang bị và số dư. Khi chỉ đang di chuyển hoặc farm, chương trình có thể tiếp tục sau đăng nhập nếu vũ khí vẫn khớp. Không tự gửi lại giao dịch còn thiếu phản hồi.
+
+Kiểm thử ngoại tuyến bằng `poc/desktop/test.sh` và `java -jar poc/desktop/NSO-Auto.jar --verify`. Chưa nghiệm thu bảo trì thật, đăng nhập lại trên Bisento, hồi sinh và trở về bãi thực tế hoặc gửi Telegram/Discord thật.

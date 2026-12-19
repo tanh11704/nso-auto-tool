@@ -20,7 +20,8 @@ public final class Notifier implements AutoCloseable {
     private final Path file;
     private final Secrets secrets;
     private final LongSupplier clock;
-    private final ZoneId zone;
+    private volatile ZoneId zone;
+    void useZone(ZoneId value){zone=Objects.requireNonNull(value);}
     interface Transport {void post(URI uri,byte[] body)throws Exception;}
     private final Transport transport;
     private record Notice(String slot,String code,long at,String result,String character,long version){}

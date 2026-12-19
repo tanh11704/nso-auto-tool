@@ -54,6 +54,7 @@ public final class StoneRouteTests {
         Object[] templates=array("bf",1);templates[0]=template;put("cD","a",type("[Lbf;"),null,templates);
         Object npcs=construct("cu");add(npcs,type("cD").getConstructor(int.class,int.class,int.class,int.class,int.class).newInstance(0,0,100,100,0));
         put("bP","V",type("cu"),null,npcs);
+        SessionTests.policy();SessionTests.client();
         var inv=new LegacyInventory(r);var port=new LegacyGamePort(r);
         var route=new StoneRoute(r,inv,port);
         check(batch(inv.world(),weights,new int[]{10,40},1)==null,"exceeded max grade");

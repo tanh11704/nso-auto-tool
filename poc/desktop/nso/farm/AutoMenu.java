@@ -25,7 +25,95 @@ final class AutoMenu {
     private StringItem detail;
     private String error="";
     private boolean wasRunning;
-    private Preferences prefs;
+    Preferences prefs;
+    private DesktopSession session;
+    private Form dashboard;
+    private StringItem sessionInfo;
+    private final Command enable=new Command("Bật",Command.OK,1);
+    private final Command disable=new Command("Dừng 24/7",Command.STOP,1);
+    private final Command journal=new Command("Nhật ký",Command.SCREEN,2);
+    private final Command notifySettings=new Command("Thông báo",Command.SCREEN,3);
+    private ChoiceGroup choice(Form form,String title,int selected,String... names){
+        var group=new ChoiceGroup(title,Choice.POPUP,names,null);
+        group.setSelectedIndex(selected,true);form.append(group);return group;
+    }
+    private static char[] take(TextField field){
+        char[] data=new char[field.size()];field.getChars(data);field.setString("");return data;
+    }
+    void operations(){
+        Form f=new Form("Vận hành 24/7");
+        dashboard=f;sessionInfo=new StringItem(null,session.summary());f.append(sessionInfo);
+        f.addCommand(exit);f.addCommand(journal);f.addCommand(notifySettings);
+        if(session.active){
+            f.addCommand(disable);
+            f.setCommandListener((c,d)->safe(()->{
+                if(c==disable){session.stop("Đã dừng");operations();}
+                else sessionCommand(c);
+            }));
+        }else{
+            var mode=choice(f,"Chế độ",prefs.getInt("mode",0),"Theo dõi / Farm đá","Đánh quái tại bãi hiện tại","Quạt tại chỗ");
+            f.append("Farm đá: bật Theo dõi, rồi chọn bãi và nâng cấp. Quạt: đứng tại điểm chờ trước khi bật.");
+            var remap=choice(f,"Hồi sinh khi đánh quái",prefs.getInt("remap",0),"Chờ đồng đội","Về làng rồi quay lại");
+            var wait=number(f,"Chờ hồi sinh (giây)",prefs.getInt("wait",60));
+            var target=new TextField("Quạt · tên đồng đội",prefs.get("target",""),40,TextField.ANY);f.append(target);
+            var fanWait=number(f,"Quạt · chờ về làng (giây)",prefs.getInt("fanWait",30));
+            var bag=number(f,"Báo khi còn ≤ ô trống",prefs.getInt("bag",1));
+            var bagAction=choice(f,"Khi túi đầy",prefs.getInt("bagAction",0),"Thông báo","Dừng tác vụ","Tiếp tục");
+            var deaths=number(f,"Số lần chết/giờ (0 tắt)",prefs.getInt("deaths",0));
+            var stop=choice(f,"Khi đạt giới hạn",prefs.getInt("deathAction",0),"Thông báo","Dừng tác vụ");
+            var zone=new TextField("Múi giờ",session.zone.getId(),64,TextField.ANY);f.append(zone);
+            f.append("Để trống cả hai ô nếu không muốn tự đăng nhập lại. Chỉ giữ trong RAM của phiên này.");
+            var user=new TextField("Tài khoản","",80,TextField.ANY|TextField.SENSITIVE);
+            var pass=new TextField("Mật khẩu","",128,TextField.PASSWORD|TextField.SENSITIVE);
+            f.append(user);f.append(pass);f.addCommand(enable);
+            f.setCommandListener((c,d)->safe(()->{
+                if(c!=enable){pass.setString("");user.setString("");sessionCommand(c);return;}
+                int m=mode.getSelectedIndex(),seconds=read(wait,10,600),fan=read(fanWait,10,600);
+                int field=(short)r.get("cF","W",short.class,null);
+                if(m==DesktopSession.GRIND&&inv.village(field))throw new IllegalArgumentException("Hãy đến bãi quái trước");
+                java.time.ZoneId tz;
+                try{tz=java.time.ZoneId.of(zone.getString().trim());}
+                catch(java.time.DateTimeException e){throw new IllegalArgumentException("Múi giờ không hợp lệ");}
+                var cfg=new DesktopSession.Options(m,field,remap.getSelectedIndex()==1,m==DesktopSession.FAN?fan:seconds,
+                    read(bag,0,10),bagAction.getSelectedIndex(),read(deaths,0,60),stop.getSelectedIndex()==1,target.getString().trim(),tz);
+                String account=user.getString().trim();user.setString("");
+                session.start(cfg,account,take(pass));
+                prefs.putInt("mode",m);prefs.putInt("remap",remap.getSelectedIndex());prefs.putInt("wait",seconds);
+                prefs.putInt("fanWait",fan);prefs.putInt("bag",cfg.bagThreshold());prefs.putInt("bagAction",cfg.bagAction());
+                prefs.putInt("deaths",cfg.deathLimit());prefs.putInt("deathAction",stop.getSelectedIndex());
+                prefs.put("zone",tz.getId());prefs.put("target",cfg.target());display.setCurrent(canvas);
+            }));
+        }
+        display.setCurrent(f);
+    }
+    private void sessionCommand(Command c)throws Exception{
+        if(c==journal){
+            var f=new Form("Nhật ký · 200 sự kiện");f.append(session.history());f.addCommand(back);
+            f.setCommandListener((cmd,d)->operations());display.setCurrent(f);
+        }else if(c==notifySettings)notificationForm();
+        else display.setCurrent(canvas);
+    }
+    private void notificationForm()throws Exception{
+        var f=new Form("Thông báo · phiên này");
+        var status=session.notifier==null?java.util.Map.<String,Object>of():session.notifier.status();
+        var kind=choice(f,"Kênh","discord".equals(status.get("kind"))?2:status.isEmpty()?0:1,"Tắt","Telegram","Discord");
+        var chat=new TextField("Chat ID Telegram",(String)status.getOrDefault("chatId",""),66,TextField.ANY);
+        var token=new TextField("Token hoặc URL webhook","",512,TextField.PASSWORD|TextField.SENSITIVE);
+        f.append(chat);f.append(token);f.append("Khi lưu, nhập lại khóa. Tin gửi không gồm tên nhân vật.");
+        Command apply=new Command("Lưu",Command.OK,1),test=new Command("Gửi thử",Command.SCREEN,2);
+        if(!status.isEmpty()){f.addCommand(test);f.append("Đã gửi "+status.get("sent")+" · "+status.get("lastError"));}
+        f.addCommand(apply);f.addCommand(back);
+        f.setCommandListener((c,d)->safe(()->{
+            if(c==apply){
+                int k=kind.getSelectedIndex();
+                try{session.configureNotice(k==2?"discord":"telegram",k==1?chat.getString().trim():"",take(token),k!=0);}
+                catch(Exception e){throw new IllegalArgumentException("Đã tắt thông báo. Kiểm tra kênh và khóa.");}
+            }else if(c==test){session.notifier.test();token.setString("");alert("Đã xếp hàng gửi thử");return;}
+            token.setString("");operations();
+        }));
+        display.setCurrent(f);
+    }
+
     AutoMenu(MIDlet midlet)throws Exception{
         owner=midlet;display=Display.getDisplay(owner);
         r=new LegacyAccess(owner.getClass().getClassLoader());
@@ -43,6 +131,13 @@ final class AutoMenu {
             Object button=r.type("bZ").getConstructor(String.class,callback,int.class,Object.class)
                 .newInstance("Farm đá",listener,1,null);
             rows.getClass().getMethod("insertElementAt",Object.class,int.class).invoke(rows,button,1);
+            Object ops=Proxy.newProxyInstance(callback.getClassLoader(),new Class<?>[]{callback},(proxy,method,args)->{
+                if(method.getName().equals("a"))display.callSerially(()->open(true));
+                return null;
+            });
+            Object item=r.type("bZ").getConstructor(String.class,callback,int.class,Object.class)
+                .newInstance("Vận hành 24/7",ops,2,null);
+            rows.getClass().getMethod("insertElementAt",Object.class,int.class).invoke(rows,item,2);
             r.invoke("ci","b",void.class,menu,new Class<?>[]{r.type("cu")},rows);
         }catch(Exception e){error="Nhấn F6 để mở Farm đá";}
     }
@@ -53,32 +148,51 @@ final class AutoMenu {
         return text==null||text.contains("Exception")?"Không đọc được dữ liệu game":text;
     }
     private void alert(String text){
-        Alert a=new Alert("Farm đá",text,null,AlertType.INFO);a.setTimeout(Alert.FOREVER);
+        Alert a=new Alert("NSO Auto",text,null,AlertType.INFO);a.setTimeout(Alert.FOREVER);
         if(display.getCurrent() instanceof Alert)display.setCurrent(a,canvas);else display.setCurrent(a);
     }
     void failed(Exception e){
         error=message(e);
+        if(session!=null&&session.active)try{
+            session.event("ERROR",java.util.Map.of("error","SESSION_FAILED"));
+            session.stop("Lỗi vận hành");alert("Vận hành đã dừng · "+error);
+        }catch(Exception ignored){}
         try{if(route.active())route.finish(error);}catch(Exception ignored){}
     }
     void tick()throws Exception{
-        if(!route.active())return;
-        route.tick();
+        if(session!=null){
+            session.tick(System.currentTimeMillis());
+            if(dashboard!=null&&display.getCurrent()==dashboard)sessionInfo.setText(session.summary());
+            if(!session.notice.isEmpty()){
+                String notice=session.notice;session.notice="";
+                if(display.getCurrent()!=dashboard)alert(notice);
+            }
+        }
+        if(route.active())route.tick();
+        if(route.active())wasRunning=true;
+        if(!wasRunning&&!route.active()||!port.inGame()||session!=null&&session.active&&session.policy.online<0)return;
         if(display.getCurrent()==monitor)detail.setText(summary());
         if(wasRunning&&!route.active()){
             wasRunning=false;
             if(display.getCurrent()!=monitor)alert(route.status);
         }
     }
-    void open(){
+    void open(){open(false);}
+    void open(boolean ops){
         safe(()->{
             canvas=(Displayable)r.get("cj","a",r.type("cj"),null);
+            if(!port.inGame()&&session!=null){operations();return;}
             if(!port.inGame()&&!route.active()){alert("Vào nhân vật rồi nhấn F6.");return;}
             Object menu=r.get("a","a",r.type("ci"),null);
             if(menu!=null)r.put("ci","a",boolean.class,menu,false);
-            if(route.active()){monitor();return;}
+            String key=DesktopSession.current(r);
+            if(session!=null&&!session.matches(key)){session.dispose();session=null;}
             Object self=r.invoke("aM","f",r.type("aM"),null,new Class<?>[0]);
             String identity=r.get("nso.GameMidlet","a",String.class,null)+"/"+r.get("aM","s",String.class,self);
             prefs=Preferences.userNodeForPackage(AutoMenu.class).node(java.util.UUID.nameUUIDFromBytes(identity.getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString());
+            if(session==null)session=new DesktopSession(this,key);
+            if(ops){operations();return;}
+            if(route.active()){monitor();return;}
             home();
         });
     }
@@ -88,10 +202,12 @@ final class AutoMenu {
         list.append("Bảng đá theo mức cộng",null);
         list.append("Tiến độ và hành trang",null);
         list.append("Cách sử dụng",null);
+        list.append("Vận hành 24/7",null);
         list.addCommand(exit);
         list.setCommandListener((c,d)->safe(()->{
             if(c==exit){display.setCurrent(canvas);return;}
             switch(list.getSelectedIndex()){
+                case 4 -> operations();
                 case 0 -> settings();
                 case 1 -> guide();
                 case 2 -> monitor();
@@ -157,6 +273,7 @@ final class AutoMenu {
             prefs.putInt("field",cfg.field());prefs.putInt("village",cfg.village());prefs.putInt("goal",cfg.goal());
             prefs.putInt("limit",cfg.limit());prefs.putInt("reserve",cfg.reserve());prefs.putInt("free",cfg.free());
             prefs.putInt("tries",cfg.attempts());prefs.putInt("streak",cfg.streak());
+            if(!session.allowsFarm())throw new IllegalStateException("Hãy dừng chế độ 24/7 hiện tại");
             route.start(cfg,item);wasRunning=true;error="";display.setCurrent(canvas);
         }));
         display.setCurrent(f);

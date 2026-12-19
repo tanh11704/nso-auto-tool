@@ -46,6 +46,26 @@ public final class LegacyGamePort implements LoginController.Port {
         r.method("aM","h",boolean.class,int.class,int.class);
         r.method("bP","b",type("cD"),int.class);r.field("aM","co",int.class);
     }
+    // Desktop reconnect must not rewrite the current server or delete the player's RMS.
+    void pinCurrentServer(Map<String,Object> selected)throws Exception {
+        server=Data.copy(selected);
+        checkServerPin();
+    }
+    void resetDesktopAttempt()throws Exception{
+        LegacyGuardAgent.require();checkServerPin();
+        r.invoke("bD","cU",void.class,singleton("bD"),new Class<?>[0]);
+    }
+    void prepareDesktopLogin()throws Exception{
+        LegacyGuardAgent.require();checkServerPin();
+        r.invoke("bB","ay",void.class,null,new Class<?>[0]);
+        r.put("bA","cu",boolean.class,null,true);
+    }
+    void restoreFanAnchor(Map<String,Object> profile,Map<String,Object> anchor){
+        coordination(profile,Map.of(),anchor,List.of());
+        recovery.returnHome();
+    }
+    long villageRequests(){return selfVillageRequests;}
+    void releaseDesktopLogin(){selectedCharacter="";server=null;}
     public void configureServer(Map<String,Object> selected)throws Exception {
         server=Data.copy(selected);
         if(server.containsKey("position"))r.invoke("bG","c",void.class,null,new Class<?>[]{String.class,int.class},"indServer",Data.integer(server,"position",0,31));

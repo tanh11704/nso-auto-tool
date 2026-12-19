@@ -29,6 +29,9 @@ public final class DesktopGame {
         var cmd=new java.util.ArrayList<>(java.util.List.of(javaBin,"-Dnso.desktop=true","-javaagent:"+jar+"="+game,
             "-cp",jar+java.io.File.pathSeparator+dir.resolve("MICRO_NST.jar"),DesktopGame.class.getName(),"--client",game));
         if(args.length==1&&args[0].equals("--verify"))cmd.add(1,"-Dnso.verify=true");
+        String zone=System.getenv("NSO_FARM_TZ");
+        if(args.length==2&&args[0].equals("--time-zone"))zone=args[1];
+        if(zone!=null&&!zone.isBlank())cmd.add(1,"-Dnso.zone="+java.time.ZoneId.of(zone).getId());
         int exit=new ProcessBuilder(cmd).inheritIO().start().waitFor();
         if(exit!=0)System.exit(exit);
     }
@@ -38,8 +41,8 @@ public final class DesktopGame {
         }
         ObservedHooks.menuAction=()->{if(menu!=null)menu.extendMenu();};
         KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(e->{
-            if(menu==null||e.getKeyCode()!=KeyEvent.VK_F6)return false;
-            if(e.getID()==KeyEvent.KEY_RELEASED)menu.display.callSerially(menu::open);
+            if(menu==null||(e.getKeyCode()!=KeyEvent.VK_F6&&e.getKeyCode()!=KeyEvent.VK_F7))return false;
+            if(e.getID()==KeyEvent.KEY_RELEASED)menu.display.callSerially(()->menu.open(e.getKeyCode()==KeyEvent.VK_F7));
             return true;
         });
         var timer=new java.util.Timer("nso-auto",true);

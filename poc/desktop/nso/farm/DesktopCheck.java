@@ -21,12 +21,14 @@ final class DesktopCheck {
             var rows=r.list(r.get("ci","x",r.type("cu"),popup));
             if(!"Farm đá".equals(r.get("bZ","u",String.class,rows.get(1))))throw new AssertionError("menu");
             System.out.println("PASS Menu Auto + Farm đá");
+            if(!"Vận hành 24/7".equals(r.get("bZ","u",String.class,rows.get(2))))throw new AssertionError("24/7");
+            System.out.println("PASS Menu Auto + Vận hành 24/7");
             menu.home();
             return null;
         });
         Display.getDisplay(m).callSerially(task);task.get(5,TimeUnit.SECONDS);
         Thread.sleep(300);
-        if(!(Display.getDisplay(m).getCurrent() instanceof List list)||list.size()!=4)throw new AssertionError("MIDP List");
+        if(!(Display.getDisplay(m).getCurrent() instanceof List list)||list.size()!=5)throw new AssertionError("MIDP List");
         System.out.println("PASS MIDP List");
     }
 }
