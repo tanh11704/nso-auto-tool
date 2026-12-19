@@ -10,6 +10,7 @@ import static nso.farm.StoneRoute.*;
 final class AutoMenu {
     final MIDlet owner;
     final Display display;
+    final TouchPanel touch;
     final LegacyAccess r;
     final LegacyInventory inv;
     final LegacyGamePort port;
@@ -33,7 +34,7 @@ final class AutoMenu {
     private final Command disable=new Command("Dừng 24/7",Command.STOP,1);
     private final Command journal=new Command("Nhật ký",Command.SCREEN,2);
     private final Command notifySettings=new Command("Thông báo",Command.SCREEN,3);
-    private ChoiceGroup choice(Form form,String title,int selected,String... names){
+    ChoiceGroup choice(Form form,String title,int selected,String... names){
         var group=new ChoiceGroup(title,Choice.POPUP,names,null);
         group.setSelectedIndex(selected,true);form.append(group);return group;
     }
@@ -60,7 +61,7 @@ final class AutoMenu {
             var bag=number(f,"Báo khi còn ≤ ô trống",prefs.getInt("bag",1));
             var bagAction=choice(f,"Khi túi đầy",prefs.getInt("bagAction",0),"Thông báo","Dừng tác vụ","Tiếp tục");
             var deaths=number(f,"Số lần chết/giờ (0 tắt)",prefs.getInt("deaths",0));
-            var stop=choice(f,"Khi đạt giới hạn",prefs.getInt("deathAction",0),"Thông báo","Dừng tác vụ");
+            var stop=choice(f,"Khi đạt giới hạn",prefs.getInt("deathAction",0),"Thông báo","Dừng tác vụ","Lùi bãi theo cấp");
             var zone=new TextField("Múi giờ",session.zone.getId(),64,TextField.ANY);f.append(zone);
             f.append("Để trống cả hai ô nếu không muốn tự đăng nhập lại. Chỉ giữ trong RAM của phiên này.");
             var user=new TextField("Tài khoản","",80,TextField.ANY|TextField.SENSITIVE);
@@ -70,28 +71,28 @@ final class AutoMenu {
                 if(c!=enable){pass.setString("");user.setString("");sessionCommand(c);return;}
                 int m=mode.getSelectedIndex(),seconds=read(wait,10,600),fan=read(fanWait,10,600);
                 int field=(short)r.get("cF","W",short.class,null);
-                if(m==DesktopSession.GRIND&&inv.village(field))throw new IllegalArgumentException("Hãy đến bãi quái trước");
+                if(m==DesktopSession.GRIND&&inv.village(field)&&!session.levels.starter())throw new IllegalArgumentException("Hãy đến bãi quái trước");
                 java.time.ZoneId tz;
                 try{tz=java.time.ZoneId.of(zone.getString().trim());}
                 catch(java.time.DateTimeException e){throw new IllegalArgumentException("Múi giờ không hợp lệ");}
                 var cfg=new DesktopSession.Options(m,field,remap.getSelectedIndex()==1,m==DesktopSession.FAN?fan:seconds,
-                    read(bag,0,10),bagAction.getSelectedIndex(),read(deaths,0,60),stop.getSelectedIndex()==1,target.getString().trim(),tz);
+                    read(bag,0,10),bagAction.getSelectedIndex(),read(deaths,0,60),stop.getSelectedIndex(),target.getString().trim(),tz);
                 String account=user.getString().trim();user.setString("");
                 session.start(cfg,account,take(pass));
                 prefs.putInt("mode",m);prefs.putInt("remap",remap.getSelectedIndex());prefs.putInt("wait",seconds);
                 prefs.putInt("fanWait",fan);prefs.putInt("bag",cfg.bagThreshold());prefs.putInt("bagAction",cfg.bagAction());
                 prefs.putInt("deaths",cfg.deathLimit());prefs.putInt("deathAction",stop.getSelectedIndex());
-                prefs.put("zone",tz.getId());prefs.put("target",cfg.target());display.setCurrent(canvas);
+                prefs.put("zone",tz.getId());prefs.put("target",cfg.target());game();
             }));
         }
-        display.setCurrent(f);
+        show(f);
     }
     private void sessionCommand(Command c)throws Exception{
         if(c==journal){
             var f=new Form("Nhật ký · 200 sự kiện");f.append(session.history());f.addCommand(back);
-            f.setCommandListener((cmd,d)->operations());display.setCurrent(f);
+            f.setCommandListener((cmd,d)->operations());show(f);
         }else if(c==notifySettings)notificationForm();
-        else display.setCurrent(canvas);
+        else game();
     }
     private void notificationForm()throws Exception{
         var f=new Form("Thông báo · phiên này");
@@ -111,11 +112,11 @@ final class AutoMenu {
             }else if(c==test){session.notifier.test();token.setString("");alert("Đã xếp hàng gửi thử");return;}
             token.setString("");operations();
         }));
-        display.setCurrent(f);
+        show(f);
     }
 
     AutoMenu(MIDlet midlet)throws Exception{
-        owner=midlet;display=Display.getDisplay(owner);
+        owner=midlet;display=Display.getDisplay(owner);touch=new TouchPanel(this);
         r=new LegacyAccess(owner.getClass().getClassLoader());
         inv=new LegacyInventory(r);port=new LegacyGamePort(r);route=new StoneRoute(r,inv,port);
     }
@@ -138,18 +139,24 @@ final class AutoMenu {
             Object item=r.type("bZ").getConstructor(String.class,callback,int.class,Object.class)
                 .newInstance("Vận hành 24/7",ops,2,null);
             rows.getClass().getMethod("insertElementAt",Object.class,int.class).invoke(rows,item,2);
+            Object levelButton=Proxy.newProxyInstance(callback.getClassLoader(),new Class<?>[]{callback},(proxy,method,args)->{
+                if(method.getName().equals("a"))display.callSerially(this::openLevels);
+                return null;
+            });
+            Object lv=r.type("bZ").getConstructor(String.class,callback,int.class,Object.class)
+                .newInstance("Lên cấp",levelButton,3,null);
+            rows.getClass().getMethod("insertElementAt",Object.class,int.class).invoke(rows,lv,3);
             r.invoke("ci","b",void.class,menu,new Class<?>[]{r.type("cu")},rows);
-        }catch(Exception e){error="Nhấn F6 để mở Farm đá";}
+        }catch(Exception e){error="Chọn Auto → Farm đá";}
     }
     interface Action{void run()throws Exception;}
-    private void safe(Action a){try{a.run();}catch(Exception e){alert(message(e));}}
+    void safe(Action a){try{a.run();}catch(Exception e){alert(message(e));}}
     private static String message(Exception e){
         String text=e.getMessage();
         return text==null||text.contains("Exception")?"Không đọc được dữ liệu game":text;
     }
-    private void alert(String text){
-        Alert a=new Alert("NSO Auto",text,null,AlertType.INFO);a.setTimeout(Alert.FOREVER);
-        if(display.getCurrent() instanceof Alert)display.setCurrent(a,canvas);else display.setCurrent(a);
+    void alert(String text){
+        touch.message(text);
     }
     void failed(Exception e){
         error=message(e);
@@ -162,27 +169,29 @@ final class AutoMenu {
     void tick()throws Exception{
         if(session!=null){
             session.tick(System.currentTimeMillis());
-            if(dashboard!=null&&display.getCurrent()==dashboard)sessionInfo.setText(session.summary());
+            if(dashboard!=null&&visible(dashboard)){sessionInfo.setText(session.summary());touch.repaint();}
             if(!session.notice.isEmpty()){
                 String notice=session.notice;session.notice="";
-                if(display.getCurrent()!=dashboard)alert(notice);
+                if(!visible(dashboard))alert(notice);
             }
         }
-        if(route.active())route.tick();
+        if(route.active()&&(session==null||!session.levels.busy()))route.tick();
         if(route.active())wasRunning=true;
         if(!wasRunning&&!route.active()||!port.inGame()||session!=null&&session.active&&session.policy.online<0)return;
-        if(display.getCurrent()==monitor)detail.setText(summary());
+        if(visible(monitor)){detail.setText(summary());touch.repaint();}
         if(wasRunning&&!route.active()){
             wasRunning=false;
-            if(display.getCurrent()!=monitor)alert(route.status);
+            if(!visible(monitor))alert(route.status);
         }
     }
     void open(){open(false);}
-    void open(boolean ops){
+    void openLevels(){open(false,true);}
+    void open(boolean ops){open(ops,false);}
+    private void open(boolean ops,boolean levels){
         safe(()->{
             canvas=(Displayable)r.get("cj","a",r.type("cj"),null);
             if(!port.inGame()&&session!=null){operations();return;}
-            if(!port.inGame()&&!route.active()){alert("Vào nhân vật rồi nhấn F6.");return;}
+            if(!port.inGame()&&!route.active()){alert("Vào nhân vật rồi chọn Auto.");return;}
             Object menu=r.get("a","a",r.type("ci"),null);
             if(menu!=null)r.put("ci","a",boolean.class,menu,false);
             String key=DesktopSession.current(r);
@@ -191,9 +200,33 @@ final class AutoMenu {
             String identity=r.get("nso.GameMidlet","a",String.class,null)+"/"+r.get("aM","s",String.class,self);
             prefs=Preferences.userNodeForPackage(AutoMenu.class).node(java.util.UUID.nameUUIDFromBytes(identity.getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString());
             if(session==null)session=new DesktopSession(this,key);
+            if(levels){new LevelMenu(this,session).home();return;}
             if(ops){operations();return;}
             if(route.active()){monitor();return;}
             home();
+        });
+    }
+    void game(){
+        touch.close();
+        if(canvas!=null)display.setCurrent(canvas);
+    }
+    void show(Displayable model){touch.open(model);}
+    private boolean visible(Displayable model){return display.getCurrent()==touch&&touch.page()==model;}
+    void hub(){
+        safe(()->{
+            canvas=(Displayable)r.get("cj","a",r.type("cj"),null);
+            List menu=new List("Tự động",List.IMPLICIT);
+            menu.append("Farm đá",null);menu.append("Vận hành 24/7",null);menu.append("Lên cấp",null);
+            menu.addCommand(exit);
+            menu.setCommandListener((cmd,d)->{
+                if(cmd==exit){game();return;}
+                switch(menu.getSelectedIndex()){
+                    case 0 -> open();
+                    case 1 -> open(true);
+                    case 2 -> openLevels();
+                }
+            });
+            show(menu);
         });
     }
     void home(){
@@ -203,23 +236,25 @@ final class AutoMenu {
         list.append("Tiến độ và hành trang",null);
         list.append("Cách sử dụng",null);
         list.append("Vận hành 24/7",null);
+        list.append("Lên cấp",null);
         list.addCommand(exit);
         list.setCommandListener((c,d)->safe(()->{
-            if(c==exit){display.setCurrent(canvas);return;}
+            if(c==exit){game();return;}
             switch(list.getSelectedIndex()){
                 case 4 -> operations();
+                case 5 -> openLevels();
                 case 0 -> settings();
                 case 1 -> guide();
                 case 2 -> monitor();
-                case 3 -> alert("Mặc vũ khí khóa từ cấp 10. Chọn bãi quái và làng có Kenshinto. Đủ điểm đá hoặc túi chạm ngưỡng thì về làng. Chỉ ghép 4 đá khóa cùng cấp. Thiếu đá sẽ ra bãi tiếp. Nhấn F6 để xem hoặc dừng.");
+                case 3 -> alert("Mặc vũ khí khóa từ cấp 10. Chọn bãi quái và làng có Kenshinto. Đủ điểm đá hoặc túi chạm ngưỡng thì về làng. Chỉ ghép 4 đá khóa cùng cấp. Thiếu đá sẽ ra bãi tiếp. Chạm Farm đá để xem hoặc dừng.");
             }
         }));
-        display.setCurrent(list);
+        show(list);
     }
-    private static TextField number(Form f,String label,int value){
+    static TextField number(Form f,String label,int value){
         var field=new TextField(label,String.valueOf(value),9,TextField.NUMERIC);f.append(field);return field;
     }
-    private static int read(TextField field,int min,int max){
+    static int read(TextField field,int min,int max){
         try{int n=Integer.parseInt(field.getString());if(n>=min&&n<=max)return n;}catch(NumberFormatException ignored){}
         throw new IllegalArgumentException(field.getLabel()+" cần từ "+min+" đến "+max);
     }
@@ -255,7 +290,7 @@ final class AutoMenu {
             if(inv.village(cfg.field()))throw new IllegalArgumentException("Map quái không được là làng hoặc trường");
             preview(cfg,item,f);
         }));
-        display.setCurrent(f);
+        show(f);
     }
     private void preview(Settings cfg,LegacyInventory.Item item,Form previous)throws Exception{
         Form f=new Form("Xác nhận");
@@ -269,14 +304,16 @@ final class AutoMenu {
         f.append("Chỉ Yên · giữ "+cfg.reserve()+". Tối đa "+cfg.attempts()+" lần. Tự tháo và mặc lại. Có thể trượt hoặc tụt cấp. Dừng nếu tụt cấp.");
         f.addCommand(start);f.addCommand(back);
         f.setCommandListener((c,d)->safe(()->{
-            if(c==back){display.setCurrent(previous);return;}
+            if(c==back){show(previous);return;}
             prefs.putInt("field",cfg.field());prefs.putInt("village",cfg.village());prefs.putInt("goal",cfg.goal());
             prefs.putInt("limit",cfg.limit());prefs.putInt("reserve",cfg.reserve());prefs.putInt("free",cfg.free());
             prefs.putInt("tries",cfg.attempts());prefs.putInt("streak",cfg.streak());
             if(!session.allowsFarm())throw new IllegalStateException("Hãy dừng chế độ 24/7 hiện tại");
-            route.start(cfg,item);wasRunning=true;error="";display.setCurrent(canvas);
+            if(session.levels.safeField(inv.world().level(),cfg.field(),System.currentTimeMillis())!=cfg.field())
+                throw new IllegalStateException("Bãi đang tránh sau khi chết. Chọn bãi lùi trong Farm đá.");
+            route.start(cfg,item);wasRunning=true;error="";game();
         }));
-        display.setCurrent(f);
+        show(f);
     }
     private String row(int lv,Need n)throws Exception{
         var recipe=WeaponRecipe.match(lv,route.table("W"),route.table("Z")[lv],n.cap());
@@ -294,7 +331,7 @@ final class AutoMenu {
         f.append("Đọc từ server. Đá nhỏ có thể phối hợp. Trần không bảo đảm thành công.\n");
         int count=Math.min(16,route.table("ae").length);
         for(int i=0;i<count;i++)f.append(row(i,route.need(i,0)));
-        f.addCommand(back);f.setCommandListener((c,d)->home());display.setCurrent(f);
+        f.addCommand(back);f.setCommandListener((c,d)->home());show(f);
     }
     private String summary()throws Exception{
         var w=inv.world();StringBuilder b=new StringBuilder(error.isEmpty()?route.status:error);
@@ -309,8 +346,8 @@ final class AutoMenu {
         monitor.addCommand(exit);
         monitor.setCommandListener((c,d)->safe(()->{
             if(c==stop){route.stop();detail.setText(summary());monitor.removeCommand(stop);}
-            else display.setCurrent(canvas);
+            else game();
         }));
-        display.setCurrent(monitor);
+        show(monitor);
     }
 }

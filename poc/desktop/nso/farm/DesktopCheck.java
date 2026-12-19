@@ -23,12 +23,18 @@ final class DesktopCheck {
             System.out.println("PASS Menu Auto + Farm đá");
             if(!"Vận hành 24/7".equals(r.get("bZ","u",String.class,rows.get(2))))throw new AssertionError("24/7");
             System.out.println("PASS Menu Auto + Vận hành 24/7");
-            menu.home();
+            if(!"Lên cấp".equals(r.get("bZ","u",String.class,rows.get(3))))throw new AssertionError("F8");
+            System.out.println("PASS Menu Auto + Lên cấp");
+            menu.hub();
             return null;
         });
         Display.getDisplay(m).callSerially(task);task.get(5,TimeUnit.SECONDS);
         Thread.sleep(300);
-        if(!(Display.getDisplay(m).getCurrent() instanceof List list)||list.size()!=5)throw new AssertionError("MIDP List");
-        System.out.println("PASS MIDP List");
+        if(!(Display.getDisplay(m).getCurrent() instanceof TouchPanel panel)||!(panel.page() instanceof List list)||list.size()!=3)
+            throw new AssertionError("Touch panel");
+        System.out.println("Touch size "+panel.getWidth()+" x "+panel.getHeight()+" pointer="+panel.hasPointerEvents());
+        var da=MIDletBridge.getMIDletAccess().getDisplayAccess();
+        da.pointerPressed(40,44);da.pointerReleased(40,44);
+        System.out.println("PASS TouchPanel");
     }
 }

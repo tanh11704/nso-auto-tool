@@ -50,11 +50,20 @@ public final class Progression {
         }
         return null;
     }
+    boolean isLocked(Map<String,Object> cfg,int level,long now){
+        for(var b:bands(cfg))if(level>=b.minLevel&&level<=b.maxLevel){
+            var lock=locks.get(b.key());return lock!=null&&((Number)lock.get("until")).longValue()>now;
+        }
+        return false;
+    }
     public Band due(Map<String,Object> cfg,int level,int map,long now) {
+        return dueWithZone(cfg,level,map,-1,now);
+    }
+    Band dueWithZone(Map<String,Object> cfg,int level,int map,int zone,long now) {
         observe(level,now);
         if(now<nextCheck||now-stableSince<STABLE_MS||now-lastMove<COOLDOWN_MS)return null;
         nextCheck=now+1000L*Data.integer(cfg,"checkEverySeconds",1,3600);
-        Band b=selected(cfg,level,now);return b!=null&&b.map!=map?b:null;
+        Band b=selected(cfg,level,now);return b!=null&&(b.map!=map||zone>=0&&b.zone>=0&&b.zone!=zone)?b:null;
     }
     public Band lower(Map<String,Object> cfg,int level,int currentMap,long now) {
         List<Band> list=bands(cfg);Band current=selected(cfg,level,now);

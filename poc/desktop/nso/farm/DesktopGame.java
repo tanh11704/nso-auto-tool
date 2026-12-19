@@ -10,7 +10,23 @@ import nso.poc.launcher.NsoPoc;
 
 /** Desktop entry point. The two original jars are extracted into a private run directory. */
 public final class DesktopGame {
-    private static AutoMenu menu;
+    private static volatile AutoMenu menu;
+    // An always reachable entry even if a legacy skin hides the in-game Auto popup.
+    private static void installTouchEntry(){
+        for(var frame:java.awt.Frame.getFrames()){
+            if(!(frame instanceof org.microemu.app.Main window))continue;
+            var bar=window.getJMenuBar();
+            if(bar==null||bar.getClientProperty("nso.auto")!=null)continue;
+            var button=new javax.swing.JButton("Auto");
+            button.setFocusable(false);
+            button.setMargin(new java.awt.Insets(5,12,5,12));
+            button.addActionListener(e->{
+                var current=menu;
+                if(current!=null)current.display.callSerially(current::hub);
+            });
+            bar.add(button,0);bar.putClientProperty("nso.auto",button);bar.revalidate();bar.repaint();
+        }
+    }
     public static void main(String[] args)throws Exception {
         if(args.length==2&&args[0].equals("--client")&&Boolean.getBoolean("nso.desktop")){
             run(Path.of(args[1]));return;
@@ -41,8 +57,8 @@ public final class DesktopGame {
         }
         ObservedHooks.menuAction=()->{if(menu!=null)menu.extendMenu();};
         KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(e->{
-            if(menu==null||(e.getKeyCode()!=KeyEvent.VK_F6&&e.getKeyCode()!=KeyEvent.VK_F7))return false;
-            if(e.getID()==KeyEvent.KEY_RELEASED)menu.display.callSerially(()->menu.open(e.getKeyCode()==KeyEvent.VK_F7));
+            if(menu==null||(e.getKeyCode()!=KeyEvent.VK_F6&&e.getKeyCode()!=KeyEvent.VK_F7&&e.getKeyCode()!=KeyEvent.VK_F8))return false;
+            if(e.getID()==KeyEvent.KEY_RELEASED)menu.display.callSerially(()->{if(e.getKeyCode()==KeyEvent.VK_F8)menu.openLevels();else menu.open(e.getKeyCode()==KeyEvent.VK_F7);});
             return true;
         });
         var timer=new java.util.Timer("nso-auto",true);
@@ -53,7 +69,7 @@ public final class DesktopGame {
                 if(m==null||!m.getClass().getName().equals("nso.GameMidlet")||!queued.compareAndSet(false,true))return;
                 try{Display.getDisplay(m).callSerially(()->{
                     try{
-                        if(menu==null||menu.owner!=m)menu=new AutoMenu(m);
+                        if(menu==null||menu.owner!=m){menu=new AutoMenu(m);java.awt.EventQueue.invokeLater(DesktopGame::installTouchEntry);}
                         menu.tick();
                     }catch(Exception e){if(menu!=null)menu.failed(e);}
                     finally{queued.set(false);}

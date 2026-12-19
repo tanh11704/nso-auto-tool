@@ -94,6 +94,11 @@ final class StoneRoute {
         }catch(Exception e){finish("Không thể khởi động");throw e;}
     }
     private void move(Step next,String message){step=next;status=message;since=System.currentTimeMillis();}
+    int field(){return settings.field();}
+    void retarget(int field){
+        var s=settings;
+        settings=new Settings(field,s.village(),s.free(),s.goal(),s.limit(),s.reserve(),s.attempts(),s.streak());
+    }
     boolean resumable(){
         return !stopRequested&&(step==Step.OUTBOUND||step==Step.FARM||step==Step.HOME||step==Step.CHECK);
     }

@@ -38,7 +38,7 @@ public class SessionTests {
         check("Vận hành 24/7".equals(display.getCurrent().getTitle()),"F7 form "+display.getCurrent().getTitle());
         var ops=new DesktopSession(ui,current(r));
         var tz=ZoneId.of("Asia/Ho_Chi_Minh");
-        var cfg=new Options(WATCH,1,true,10,4,0,1,false,"",tz);
+        var cfg=new Options(WATCH,1,true,10,4,0,1,0,"",tz);
         ops.start(cfg,"",new char[0]);
         long t=System.currentTimeMillis();ops.tick(t);ops.tick(t+1000);
         check(ops.history().split("BAG_FULL",-1).length==2&&ops.time(1704067200000L).equals("07:00:00"),"bag and zone "+ops.history());
@@ -47,7 +47,7 @@ public class SessionTests {
         put("aM","cz",int.class,self,100);ops.tick(t+2500);
         check(ops.history().contains("REVIVED"),"revived");
         ops.stop("stop");
-        var grind=new Options(GRIND,14,true,10,1,0,0,false,"",tz);
+        var grind=new Options(GRIND,14,true,10,1,0,0,0,"",tz);
         ops.start(grind,"",new char[0]);ops.tick(t+2600);
         clear(queue);put("aM","cz",int.class,self,0);ops.tick(t+2700);ops.tick(t+12699);
         check(packets().isEmpty(),"early return");
@@ -56,7 +56,7 @@ public class SessionTests {
         ops.tick(t+72700);check(ops.history().contains("REVIVE_FAILED")&&!ui.port.grindActive(),"revive timeout");
         put("aM","cz",int.class,self,100);ops.stop("stop");clear(queue);
         ok("A7 grinder waits then sends once and pauses if still dead");
-        var fan=new Options(FAN,1,false,10,1,0,0,false,"fixtureTarget",tz);
+        var fan=new Options(FAN,1,false,10,1,0,0,0,"fixtureTarget",tz);
         ops.start(fan,"",new char[0]);ops.tick(t+3000);
         clear(queue);put("aM","cz",int.class,self,0);ops.tick(t+4000);ops.tick(t+14000);ops.tick(t+15000);
         check(packets().size()==1&&ops.history().split("REVIVE_TIMEOUT",-1).length==3,"Fan timeout");

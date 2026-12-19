@@ -2,6 +2,19 @@
 
 Chạy bằng Java 21 từ thư mục NSO với `java -jar poc/desktop/NSO-Auto.jar`. Bản này dùng client PC đi kèm, không cần chạy web.
 
+## Điều khiển cảm ứng
+
+Mọi màn hình Auto dùng được hoàn toàn bằng chạm, không cần F6, F7, F8 hay bàn phím. Các phím F vẫn giữ làm phím tắt.
+
+- **Mở**: chạm **Auto** trong menu game (Farm đá, Vận hành 24/7, Lên cấp) hoặc nút **Auto** trên thanh menu cửa sổ để mở màn hình **Tự động**.
+- **Chọn**: chạm một dòng để mở. Dòng **Tắt/Bật** đổi trạng thái ngay khi chạm. Dòng có nhiều lựa chọn (map, chế độ, cấp đá, phái…) mở danh sách, chạm mục muốn chọn hoặc **Quay lại** để giữ nguyên.
+- **Nhập**: chạm ô số hoặc chữ để mở bàn phím trên màn hình. Ô số có bàn phím số. Ô chữ có **ABC** (hoa/thường), **#+=** (ký hiệu), **Cách**, **⌫**, **Xóa**. **Xong** để lưu, **Hủy** để bỏ. Mật khẩu hiện dạng •••.
+- **Cuộn**: vuốt lên/xuống, kéo thanh cuộn bên phải hoặc dùng phím mũi tên. Vuốt không kích hoạt dòng đang chạm.
+- **Nút**: thanh dưới cùng có **Quay lại/Về game** bên trái và nút chính bên phải (**Xem trước**, **Bắt đầu**, **Bật**, **Lưu**, **Xong**; nút **Dừng** màu đỏ). Thao tác phụ như **Nhật ký**, **Thông báo**, **Gửi thử**, **Xóa bãi** nằm cuối danh sách.
+- **Thông báo** hiện trong cùng khung, chạm **Đóng** để quay lại màn hình đang mở.
+
+Các hướng dẫn bên dưới nhắc F6, F7, F8 là phím tắt tương ứng với Farm đá, Vận hành 24/7 và Lên cấp.
+
 1. Mặc vũ khí khóa cấp 10 trở lên, không hạn dùng. Dừng các auto khác. Đến bãi quái muốn farm.
 2. Mở **Auto → Farm đá** hoặc nhấn **F6**. Chọn **Chọn bãi và nâng cấp**, kiểm tra ID map và làng có Kenshinto.
 3. Chọn mức cộng đích và để cấp đá tối đa ở **Tự chọn từng bước**. Mặc định về khi còn 4 ô trống, giữ 5.000 Yên, tối đa 10 lượt và dừng sau 3 lần trượt liên tiếp. Lần thử đầu nên đặt 1 lượt với vũ khí rẻ.
@@ -53,4 +66,27 @@ Vào nhân vật, mở **Auto → Vận hành 24/7** hoặc **F7**. Trên một 
 
 Nếu mất mạng trong lúc ghép, tháo, đập hoặc mặc lại, chương trình dừng để bạn đối chiếu túi, trang bị và số dư. Khi chỉ đang di chuyển hoặc farm, chương trình có thể tiếp tục sau đăng nhập nếu vũ khí vẫn khớp. Không tự gửi lại giao dịch còn thiếu phản hồi.
 
-Kiểm thử ngoại tuyến bằng `poc/desktop/test.sh` và `java -jar poc/desktop/NSO-Auto.jar --verify`. Chưa nghiệm thu bảo trì thật, đăng nhập lại trên Bisento, hồi sinh và trở về bãi thực tế hoặc gửi Telegram/Discord thật.
+Kiểm thử ngoại tuyến bằng `poc/desktop/test.sh` (gồm `tests/TouchTests.java`: chạm, bật/tắt, chọn, bàn phím trên màn hình, vuốt và mở cả ba chức năng không dùng phím F) và `java -jar poc/desktop/NSO-Auto.jar --verify`. Chưa nghiệm thu bảo trì thật, đăng nhập lại trên Bisento, hồi sinh và trở về bãi thực tế hoặc gửi Telegram/Discord thật.
+
+## Lên cấp trên PC (Plan B)
+
+1. Vào nhân vật và dừng các tác vụ F6, F7 trước khi sửa. Mở **Auto → Lên cấp** hoặc **F8** (trên Mac có thể cần **Fn + F8**). Mặc định tắt.
+2. Chọn **Đang tắt · Chạm để bật**. Vào **Bãi theo cấp** để thêm, sửa hoặc xóa từng bãi. Có thể lưu danh sách làm mẫu dùng chung theo server. Những thiết lập khác lưu riêng từng nhân vật.
+3. Chọn các tính năng muốn dùng, bấm **Xong** từng màn hình rồi **Xem lại và lưu → Lưu**. Thoát trước khi lưu sẽ bỏ các thay đổi tạm. Lưu mẫu bãi là thao tác riêng.
+4. Mở **F7 → Đánh quái** khi đang ở bãi. Để vừa lên cấp vừa đập đồ, bật **F7 → Theo dõi / Farm đá**, sau đó vào **F6** chọn vũ khí và bãi ban đầu. F8 không tự khởi động nhiệm vụ khi đang Farm đá hoặc điều khiển Quạt.
+
+### Bãi, giới hạn chết và số liệu
+
+- **B1**. Tối đa 30 khoảng cấp từ 1 đến 150, không chồng lấn. Chọn tên bãi đọc từ client hoặc nhập ID. Khu −1 để client chọn, 0–29 để chọn khu cụ thể. Cấp phải ổn định ít nhất 60 giây, sau một lần chuyển thành công phải chờ 10 phút để tự chuyển theo cấp lần nữa. Ngoài bảng thì giữ bãi hiện tại. Nếu quá 3 phút chưa tới bãi hoặc khu, tác vụ dừng và ghi lỗi. Khi về làng đập đồ, bãi đã chuyển thành công trở thành bãi quay lại của F6.
+- **B7**. Trong F7, bật **Về làng rồi quay lại**, đặt giới hạn chết lớn hơn 0 và chọn **Lùi bãi theo F8**. Khi đạt giới hạn, nhân vật chờ hồi sinh rồi về bãi dự phòng hoặc khoảng cấp trước. Bãi gây chết bị tránh trong 2 giờ. Thiếu bãi an toàn thì dừng.
+- **B5**. Mở F8 → **So sánh EXP/giờ** trong lúc chạy. Cần ít nhất 2 phút dữ liệu liên tục cùng bãi. Xem trung vị EXP/giờ, chết/giờ và phút đã đo theo nhóm 5 cấp. Số liệu chỉ để tham khảo. Không tự sửa bảng, không suy đoán DPS.
+
+### Điểm, sách và trang bị
+
+- **B2**. Nhập trọng số theo thứ tự Sức mạnh, Thân pháp, Thể lực, Chakra. Mỗi đợt tối đa 10 điểm tiềm năng. Tăng kỹ năng lần lượt theo thanh đánh. Sau 30 giây chưa xác nhận thì ngưng loại điểm đó. Hãy kiểm tra trước khi bật vì điểm đã dùng có thể không hoàn lại.
+- **B3**. Giữ nguyên thanh đánh, xếp theo cấp, ưu tiên diện rộng hoặc nhập tối đa 5 ID kỹ năng đánh đã học. Thanh mới được lưu qua giao diện gốc. Chỉ nhập ID sách đã xác nhận đúng cho phái hiện tại. Để trống để tắt. Chờ xác nhận trước khi dùng món khác.
+- **B4**. Tự mặc theo cấp hoặc ưu tiên MP/HP. Mặc đồ có thể làm khóa món mới. Bỏ qua món đang mặc đã khóa, đồ có hạn dùng và vũ khí thiếu bằng chứng phù hợp. Không gửi lại thao tác dùng đồ khi mất kết nối giữa chừng.
+- **B6**. Chỉ báo thiếu hoặc dừng đánh khi số bình HP hay MP dùng được còn bằng hoặc dưới ngưỡng. Không tự mua HP/MP.
+- **B8**. Cho nhân vật cấp thấp, bật nhiệm vụ và đặt cấp dừng trong khoảng 2–20, thêm bãi cho cấp đích rồi bật **F7 → Đánh quái**. Mặc định dừng khi cần chọn phái. Chỉ chọn sẵn phái nếu đã chắc chắn. Khi nhiệm vụ kết thúc hoặc đạt cấp đích, chương trình chuyển sang luyện tại bãi phù hợp.
+
+Kiểm thử bằng client thật với dữ liệu giả, không đăng nhập. Các ca F8 trong `tests/LevelTests.java` kiểm tra lưu cấu hình, đổi bãi/khu, dừng giữa lúc chuyển bãi, cộng điểm, lùi bãi sau khi hồi sinh, nhiệm vụ và đo EXP. Các ca dùng sách và tự mặc đồ kiểm tra handler trong `PacketMappingTests`. Cần nghiệm thu trên server thật với nhân vật và vật phẩm ít giá trị.

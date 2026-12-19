@@ -9,7 +9,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 /** One active character, serialized by the MIDP event thread. */
 final class DesktopSession {
     record Options(int mode,int field,boolean remap,int waitSeconds,int bagThreshold,int bagAction,
-                   int deathLimit,boolean stopDeaths,String target,ZoneId zone){}
+                   int deathLimit,int deathAction,String target,ZoneId zone){}
     static final int WATCH=0,GRIND=1,FAN=2;
     private final LegacyAccess r;
     private final LegacyGamePort port;
@@ -17,6 +17,7 @@ final class DesktopSession {
     private final Secrets.Memory secrets=new Secrets.Memory();
     private final Map<String,Object> profile=Profiles.defaults("01");
     private final SlotEvents events;
+    final Leveling levels;
     final Path root;
     final String character;
     private final String identity;
@@ -45,7 +46,7 @@ final class DesktopSession {
         this.loginPort=loginPort;
         r=ui.r;port=ui.port;route=ui.route;identity=key;character=key.substring(key.lastIndexOf('/')+1);
         root=Path.of(System.getProperty("user.home"),".nso-auto",UUID.nameUUIDFromBytes(key.getBytes(UTF_8)).toString());
-        events=new SlotEvents(root);
+        events=new SlotEvents(root);levels=new Leveling(this,ui,key);
         zone=ZoneId.of(System.getProperty("nso.zone",ui.prefs.get("zone",ZoneId.systemDefault().getId())));
         server=Map.of("host",r.get("nso.GameMidlet","a",String.class,null),"port",r.get("nso.GameMidlet","a",int.class,null),
             "index",((Number)r.get("nso.GameMidlet","b",byte.class,null)).intValue());
@@ -91,6 +92,8 @@ final class DesktopSession {
     void start(Options cfg,String user,char[] password)throws Exception{
         try{
             if(active||!port.inGame()||!matches(current(r)))throw new IllegalStateException("Hãy chọn lại nhân vật");
+            if(cfg.deathAction()==2&&(!levels.enabled()||cfg.mode()==FAN||!cfg.remap()||cfg.deathLimit()==0))
+                throw new IllegalArgumentException("Lùi bãi cần bật Lên cấp, về làng và giới hạn chết > 0");
             if(cfg.mode()!=WATCH&&(route.active()||r.get("B","c",r.type("c"),null)!=null))
                 throw new IllegalStateException("Hãy dừng tác vụ đang chạy");
             if(cfg.mode()==FAN&&(cfg.target().isBlank()||cfg.target().equals(character)))
@@ -109,7 +112,7 @@ final class DesktopSession {
             profile.put("role",cfg.mode()==FAN?"BUFFER":"GRINDER");
             Data.section(profile,"buff").putAll(Map.of("reviveSelf",true,"reviveSelfWaitSeconds",cfg.waitSeconds(),
                 "anchorMode","START_POSITION","targetName",cfg.target()));
-            entered(System.currentTimeMillis(),false);
+            levels.begin(cfg);entered(System.currentTimeMillis(),false);
         }catch(Exception e){if(active&&options==cfg)stop("Không khởi động được");throw e;}
         finally{Arrays.fill(password,'\0');}
     }
@@ -131,7 +134,7 @@ final class DesktopSession {
             if(!anchor.isEmpty())port.restoreFanAnchor(profile,anchor);
             status="Quạt · "+options.target();
         }else if(options.mode()==GRIND){
-            port.activate(profile,false,options.field());started=true;status="Đánh quái · map "+options.field();
+            started=true;status="Đánh quái";levels.activateGrind();
         }else if(resumeRoute){
             resumeRoute=false;route.resumeAfterLogin();
         }
@@ -143,6 +146,7 @@ final class DesktopSession {
         secrets.delete("slot-01");username="";port.releaseDesktopLogin();
         r.put("B","aC",boolean.class,null,savedReconnect);
         r.put("aM","bW",boolean.class,null,savedRemap);
+        levels.end();
         if(started)port.deactivate();
         if(route.active())route.stop();
         event("STOPPED");
@@ -157,6 +161,8 @@ final class DesktopSession {
         if(login!=null){login.close();login=null;port.resetDesktopAttempt();}
         if(policy.online>=0){
             event("DISCONNECTED",Map.of("error",code));
+            if(levels.pendingItem()){if(route.active())route.finish("Kiểm tra hành trang");error("ITEM_UNCONFIRMED");return;}
+            levels.cancel();
             if(route.active()){
                 resumeRoute=route.resumable();route.finish("Mất kết nối. Kiểm tra túi.");
                 if(!resumeRoute){error("FORGE_DISCONNECTED");return;}
@@ -192,16 +198,17 @@ final class DesktopSession {
             login.close();login=null;entered(now,true);
         }
     }
-    private void pause()throws Exception{
+    void pause()throws Exception{
+        levels.cancel();
         paused=true;resumeRoute=false;
         if(route.active())route.stop();
         if(started){port.deactivate();started=false;}
         status="Đã dừng tác vụ · cần bật lại";
     }
-    boolean allowsFarm(){return !active||options.mode()==WATCH&&!paused&&policy.online>=0&&resumeAt<0;}
+    boolean allowsFarm(){return !levels.busy()&&(!active||options.mode()==WATCH&&!paused&&policy.online>=0&&resumeAt<0);}
     String summary(){
         long now=System.currentTimeMillis();
-        return status+(active&&policy.next>=0?" · "+time(policy.next)+" ("+Math.max(0,(policy.next-now+999)/1000)+"s)":"")+
+        return status+(active&&!levels.status.isEmpty()?" · "+levels.status:"")+(active&&policy.next>=0?" · "+time(policy.next)+" ("+Math.max(0,(policy.next-now+999)/1000)+"s)":"")+
             "\n"+time(now)+" · "+zone+"\nTúi "+free+"/"+size+" ô trống"+(policy.full?" · ĐẦY":"")+
             "\nChết/giờ "+policy.deaths.count(now)+" · Kết nối lại "+policy.reconnects+
             (events.writeFailures()>0?"\nKhông ghi được nhật ký":"");
@@ -239,7 +246,8 @@ final class DesktopSession {
         if(!change.isEmpty())event(change,Map.of("map",r.get("cF","W",short.class,null),"zone",r.get("cF","Y",byte.class,null)));
         if(policy.limit(options.deathLimit(),now)){
             event("DEATH_LIMIT",Map.of("deaths",policy.deaths.count(now)));notice="Đạt giới hạn chết trong giờ";
-            if(options.stopDeaths())pause();
+            if(options.deathAction()==1)pause();
+            else if(options.deathAction()==2)levels.lower(lv,now);
         }
         if(paused)return;
         if(resumeAt>=0){
@@ -249,6 +257,8 @@ final class DesktopSession {
             }
             activate();
         }
+        levels.tick(self,hp,lv,now);
+        if(paused)return;
         if(options.mode()==FAN){
             long requests=port.villageRequests();
             boolean busy=port.tickSelfRecovery(profile,now);
@@ -262,7 +272,7 @@ final class DesktopSession {
             }
             if(!busy)port.tickBuff(profile,now);
             status=busy?"Quạt · chờ hồi sinh hoặc về chỗ":"Quạt · "+options.target();
-        }else if(options.remap()&&port.grindActive()&&policy.due(now,options.waitSeconds())){
+        }else if(options.remap()&&(port.grindActive()||levels.waitingForRevive())&&policy.due(now,options.waitSeconds())){
             try{port.returnToVillage();policy.requested=now;event("REVIVE_TIMEOUT");}
             catch(IllegalStateException e){if(!Set.of("NOT_DEAD","TRAVEL_IN_PROGRESS","NOT_IN_GAME").contains(e.getMessage()))throw e;}
         }

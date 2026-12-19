@@ -28,3 +28,7 @@
 ## Cập nhật sau khi tích hợp Plan A
 
 Bảng ở trên mô tả JAR trước khi tích hợp. Bản desktop SHA-256 `ecee87ce2f34d4fa45c58a9cab6465f85297594d061cb830c97215b99fed8b7b` đã thêm **Auto → Vận hành 24/7** (F7) cho một nhân vật. Xem [hướng dẫn và giới hạn](../../../poc/desktop/README.md) cùng [kiểm thử phiên desktop](../../../poc/desktop/tests/SessionTests.java). A1–A9 đã có luồng PC cho phiên đang chạy. Nhật ký và cảnh báo chỉ áp dụng cho sự kiện PC đang hỗ trợ. Các sự kiện nhiệm vụ, proxy và quản lý nhiều ô vẫn thuộc luồng riêng. Đã kiểm thử ngoại tuyến, chưa nghiệm thu máy chủ thật.
+
+## Cập nhật sau khi tích hợp Plan B
+
+Bản [NSO-Auto.jar](../../../poc/desktop/NSO-Auto.jar) SHA-256 `e5258cb824f6b6568d52f4c11ce8271800703effdb434a0307a8c698f2461df5` đã thêm **Auto → Lên cấp** (F8). B1–B5, B7 và B8 dùng chung phiên F7. B6 chỉ theo dõi và cảnh báo hoặc dừng đánh khi thiếu bình theo yêu cầu bỏ tự mua. Mặc định tắt các thao tác tự động. Xem [hướng dẫn F8](../../../poc/desktop/README.md) và [kiểm thử kết hợp với F6, F7](../../../poc/desktop/tests/LevelTests.java). Đã kiểm thử ngoại tuyến với dữ liệu giả và kiểm tra menu của bản JAR đã đóng gói. Chưa nghiệm thu server thật.
