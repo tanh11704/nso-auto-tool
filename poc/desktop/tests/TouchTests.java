@@ -117,6 +117,12 @@ final class TouchTests {
         tap("Chọn bãi và nâng cấp");check("Farm và đập".equals(title()),"stone settings "+title());
         scrollTo("Xem trước");check(on(()->panel.locate("Xem trước"))!=null&&on(()->panel.locate("Quay lại"))!=null,"stone footer");
         tap("Quay lại");tap("Về game");check("<game>".equals(title()),"stone back to game");
+        on(()->{ui.hub();return null;});scrollTo("Quạt buff");tap("Quạt buff");
+        check("Quạt buff".equals(title()),"fan menu "+title());
+        tap("Quay lại");tap("Về game");
+        on(()->{ui.hub();return null;});scrollTo("Nhiệm vụ ngày");tap("Nhiệm vụ ngày");
+        scrollTo("Danh vọng Ameji");tap("Danh vọng Ameji");check("Danh vọng Ameji".equals(title()),"Ameji form");
+        tap("Quay lại");tap("Quay lại");tap("Về game");
         ok("TOUCH hub opens Farm đá, Vận hành 24/7 and Lên cấp without function keys");
 
         // Bands from mob levels the server sent: real cC constructor, level is parameter 10.

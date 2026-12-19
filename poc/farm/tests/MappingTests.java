@@ -12,6 +12,16 @@ public final class MappingTests {
     static SkillScheduler.Context context(int mp,SkillScheduler.Target target){return new SkillScheduler.Context(true,6,100,mp,100,0,0,target);}
     static SkillScheduler.Target target(boolean alive,boolean party){return new SkillScheduler.Target(42,"leader",20,10,alive,party);}
     public static void main(String[] args)throws Exception {
+        test("Plan D priority skips cooldown and respects per-target overrides",()->{
+            var scheduler=new SkillScheduler();var cfg=config();
+            cfg.put("skillOrder","PRIORITY");cfg.put("skills",List.of(72,10));
+            cfg.put("perTarget",Map.of("03",List.of(10)));
+            var skills=List.of(skill(10,2,5,0,0),skill(72,2,5,0,0));
+            var ctx=context(100,target(true,true));
+            for(int tick=1;tick<3;tick++)check(scheduler.choose(skills,cfg,ctx,tick*1000L).skill().id()==72,"priority");
+            check(scheduler.choose(skills,SkillScheduler.forTarget(cfg,Map.of("sourceSlot","03")),ctx,3000).skill().id()==10,"slot 03");
+            check(scheduler.choose(List.of(skills.get(0),skill(72,2,5,5000,3000)),cfg,ctx,4000).skill().id()==10,"cooldown");
+        });
         test("ALL_BUFF includes learned IDs 67 and 72, no attack or unknown skills",()->{
             var scheduler=new SkillScheduler();var config=config();List<Integer> cast=new ArrayList<>();
             var learned=List.of(skill(10,2,5,0,0),skill(67,2,5,0,0),skill(72,2,5,0,0),skill(99,1,0,0,0));

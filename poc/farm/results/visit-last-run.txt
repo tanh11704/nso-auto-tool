@@ -1,4 +1,4 @@
-build OK: /private/tmp/nso-poc/build-visit-NsrDsE/nso-poc.jar /private/tmp/nso-poc/build-visit-NsrDsE/fake-midlet.jar
+build OK: /private/tmp/nso-poc/build-visit-CiJ72B/nso-poc.jar /private/tmp/nso-poc/build-visit-CiJ72B/fake-midlet.jar
 PASS Fan self recovery waits, requests once, reports failure, returns home and releases buff scheduling
 PASS station waits for an anchor, fresh target and a ready affordable skill
 PASS one cast per skill per trip, then return; no cast on the way home
@@ -8,6 +8,7 @@ PASS readiness preview preserves cast cursor, interval, real range and MP reserv
 PASS shared hints expire after five seconds, stop immediately and whitelist position fields
 PASS same-server name discovery refuses ambiguous and cross-server characters
 PASS old profiles retain behaviour; visit automation remains enabled while target is away
+PASS Plan D migration, automatic far trips and selected slots only
 PASS explicit peer validation refuses self, missing slot, wrong server, duplicate and non-string slots
 PASS legacy single selection migrates once; an explicit empty list selects nobody; each checked slot resolves independently
 PASS queue prioritizes dead, oldest then nearest; groups same-zone targets and suppresses trips until estimated expiry
@@ -15,11 +16,13 @@ PASS queue waits for stable fresh assigned telemetry, respects MP, and quarantin
 PASS known-zone navigation waits for acknowledgements, backs off 6/12/24 seconds, rejects and later recovers without scanning
 PASS effect duration recognizes explicit server option labels and seconds, without guessing cooldown or unsupported units
 PASS two real offline worker JVMs share zone changes, invalidate on stop and replace location after restart
+PASS Plan D: no hint at 1499 ms, assigned Fan receives stable route at 1500 ms without supervisor tick
 PASS four offline JVMs exchange per-target positions, split ownership, reassign after stop and wait on changed routes; checked slots cannot be deleted
 PASS skill → effect binding: open sends to one target paired with new/refreshed effects in order, ambiguity binds nothing, confirmed twice
 PASS buff schedule uses the target's real effects when bound and fresh; restart with persisted bindings does not re-buff
 PASS shared hint forwards the managed target's own effect list with its observation time
-TOTAL pass=20 fail=0
+TOTAL pass=22 fail=0
+PASS Plan D external searches stop at the hourly budget, then resume
 PASS visible target already in skill range causes no movement
 PASS approach uses bounded 300px steps and 1.5s throttle
 PASS lost target waits for visibility, searches sequentially and waits for zone ack
@@ -34,7 +37,8 @@ PASS single-zone map waits without selecting a nonexistent zone
 PASS old profiles migrate with follow off; grinder role clears follow
 PASS shuffled search covers each candidate once and avoids fixed phase locking
 PASS configured follow map is range checked
-TOTAL pass=14 fail=0
+TOTAL pass=15 fail=0
+PASS Plan D priority skips cooldown and respects per-target overrides
 PASS ALL_BUFF includes learned IDs 67 and 72, no attack or unknown skills
 PASS explicit selection must be learned support and is respected
 PASS MP reserve includes cast cost / cooldown / cast interval
@@ -45,7 +49,7 @@ PASS ambiguous account requires explicit character selection
 PASS terminal login failure does not send more credentials or select
 PASS login timeout / disconnect
 PASS server error classification returns only codes
-TOTAL pass=10 fail=0
+TOTAL pass=11 fail=0
 PASS platform: runtime root is fixed on macOS, configurable but validated on Linux, refused elsewhere
 PASS file secret store: AES-GCM round trip, owner-only files, tamper and swap detection, ref validation
 PASS frame pixels reflect subsequent repaints instead of cached first capture
@@ -87,11 +91,13 @@ PASS real-adapter lifecycle waits for login and sends credentials once, terminal
 PASS P5 review is private, exact, redacted and never starts or enables a worker
 PASS SOCKS remote DNS and auth via local fake proxy, no direct fallback
 PASS P5 profile edits and repeated preflight preserve the approved window without spawning
+PASS Plan C defaults, old profiles, item ID bounds and opt-in cleaning
 PASS dashboard setting locks name real profile paths and match activation validation
 PASS live mode pins each slot's catalog server without approval, window or slot scope, and never spawns on start
 PASS live proxy slot pins a SOCKS5 policy: only the proxy host is resolved, game host stays a name, no IP or password
 PASS latched proxy failure stops the slot as terminal PROXY_DOWN: no reconnect, no retry
 PASS game catalog parses the client's own map/item caches strictly and is served per server
+PASS observed API: evidence is read-only, reset requires admin, point templates are scoped
 PASS progression APIs: server template roundtrip, strict validation and read-only viewer
 PASS farm rates: same-level EXP gains, net yen, no bridging across gaps or level changes, 2-minute minimum
 PASS daemon restart shows previously running slots as resumable and never starts them by itself
@@ -105,18 +111,21 @@ PASS daily profile: schedule only for GRINDER, HH:MM required, legacy profiles g
 PASS daily schedule with a fake worker: due at 06:00, quests, back to the grind map, once a day, survives restart
 PASS Tà Thú controller: one round per turn while turns remain, NO_QUEST when refused, no loop on a held quest
 PASS Tà Thú profile: schedule only for GRINDER, HH:MM required, legacy profiles gain the section
+PASS Plan E quest kind, bounded searches and Ameji menu safety
+PASS Plan E Tà Thú requests a new zone through the worker while the hunt stays active
+PASS Plan E overlap, cave, Ameji and rest across midnight survive restart
 PASS Tà Thú with a fake worker: after the daily quests, every turn, back to the grind map, once a day, refusals
 PASS a failed login reports the controller's own reason and the game's message, not LOGIN_TIMEOUT
 PASS a rejected login is retried after at least 30 s, not stopped
-TOTAL pass=62 fail=0
+TOTAL pass=67 fail=0
 PASS prepared policy cannot enable network without approval
 PASS account/role edits reuse the window; other server, proxy and extra slot remain denied
 PASS explicit two-slot scope shares one endpoint/window, refuses third slot and cannot broaden an approved scope
 PASS sandbox address is a validated literal IPv4, no DNS or injected policy text
 PASS wrong slot, endpoint, server index, game hash and expired window fail closed
 PASS one-hour run permits at most five minutes setup; missing or excessive grace is rejected
-{"event":"net.attempt","seq":1,"layer":"relay","kind":"tcp:allowed","target_sha256_12":"5648c28c6b0a","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
-{"event":"net.attempt","seq":2,"layer":"relay","kind":"tcp:allowed","target_sha256_12":"5648c28c6b0a","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
+{"event":"net.attempt","seq":1,"layer":"relay","kind":"tcp:allowed","target_sha256_12":"7c0648a5dd6a","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
+{"event":"net.attempt","seq":2,"layer":"relay","kind":"tcp:allowed","target_sha256_12":"7c0648a5dd6a","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
 PASS GCF exact allowlisted URI reaches fake server through private fixed-target relay
 PASS GCF denies other port, host alias, path, HTTP and datagram
 PASS OS sandbox blocks raw NIO bypass to a listening forbidden port
@@ -127,32 +136,33 @@ PASS allow/deny attempts remain in redacted network audit
 TOTAL child pass=7 fail=0
 PASS forbidden local server received zero connections
 PASS real guarded worker boots with P5 relay/hooks, stays offline and cleans up on stop
-{"event":"net.attempt","seq":3,"layer":"relay","kind":"tcp:allowed","target_sha256_12":"5648c28c6b0a","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
+{"event":"net.attempt","seq":3,"layer":"relay","kind":"tcp:allowed","target_sha256_12":"7c0648a5dd6a","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
 PASS relay independently expires existing TCP/UDS sessions and removes its listener
-{"event":"net.attempt","seq":4,"layer":"relay","kind":"tcp:closed-or-failed","target_sha256_12":"5648c28c6b0a","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
+{"event":"net.attempt","seq":4,"layer":"relay","kind":"tcp:closed-or-failed","target_sha256_12":"7c0648a5dd6a","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
 PASS worker and relay do not renew the approved window
-{"event":"net.attempt","seq":5,"layer":"relay","kind":"tcp:allowed","target_sha256_12":"de0ac8cbbd93","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
+{"event":"net.attempt","seq":5,"layer":"relay","kind":"tcp:allowed","target_sha256_12":"a87177d3d41e","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
 PASS child: GCF game URI by host name goes to the relay with no DNS in the worker
 PASS child: OS sandbox denies DNS and direct TCP to the proxy itself
 TOTAL proxy-child pass=2 fail=0
 PASS sandboxed GCF reaches the game only via SOCKS5; target is sent as a name and resolved on the proxy side
-{"event":"net.attempt","seq":6,"layer":"relay","kind":"tcp:allowed","target_sha256_12":"de0ac8cbbd93","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
-{"event":"net.attempt","seq":7,"layer":"relay","kind":"proxy:latched-proxy_down","target_sha256_12":"de0ac8cbbd93","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.latch"}
-{"event":"net.attempt","seq":8,"layer":"relay","kind":"tcp:closed-or-failed","target_sha256_12":"de0ac8cbbd93","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
+{"event":"net.attempt","seq":6,"layer":"relay","kind":"tcp:allowed","target_sha256_12":"a87177d3d41e","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
+{"event":"net.attempt","seq":7,"layer":"relay","kind":"proxy:latched-proxy_down","target_sha256_12":"a87177d3d41e","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.latch"}
+{"event":"net.attempt","seq":8,"layer":"relay","kind":"tcp:closed-or-failed","target_sha256_12":"a87177d3d41e","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
 PASS dead proxy latches PROXY_DOWN, closes the relay for good and never falls back to a direct connection
-{"event":"net.attempt","seq":9,"layer":"relay","kind":"tcp:allowed","target_sha256_12":"3a372166e171","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
-{"event":"net.attempt","seq":10,"layer":"relay","kind":"proxy:latched-proxy_auth_failed","target_sha256_12":"3a372166e171","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.latch"}
+{"event":"net.attempt","seq":9,"layer":"relay","kind":"tcp:allowed","target_sha256_12":"4295ca3fea77","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
+{"event":"net.attempt","seq":10,"layer":"relay","kind":"proxy:latched-proxy_auth_failed","target_sha256_12":"4295ca3fea77","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.latch"}
 PASS rejected proxy credentials latch PROXY_AUTH_FAILED with zero game connections
-{"event":"net.attempt","seq":11,"layer":"relay","kind":"tcp:closed-or-failed","target_sha256_12":"3a372166e171","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
-{"event":"net.attempt","seq":12,"layer":"relay","kind":"tcp:allowed","target_sha256_12":"de0ac8cbbd93","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
-{"event":"net.attempt","seq":13,"layer":"relay","kind":"proxy:latched-proxy_credentials_required","target_sha256_12":"de0ac8cbbd93","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.latch"}
-{"event":"net.attempt","seq":14,"layer":"relay","kind":"tcp:closed-or-failed","target_sha256_12":"de0ac8cbbd93","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
+{"event":"net.attempt","seq":11,"layer":"relay","kind":"tcp:closed-or-failed","target_sha256_12":"4295ca3fea77","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
+{"event":"net.attempt","seq":12,"layer":"relay","kind":"tcp:allowed","target_sha256_12":"a87177d3d41e","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
+{"event":"net.attempt","seq":13,"layer":"relay","kind":"proxy:latched-proxy_credentials_required","target_sha256_12":"a87177d3d41e","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.latch"}
+{"event":"net.attempt","seq":14,"layer":"relay","kind":"tcp:closed-or-failed","target_sha256_12":"a87177d3d41e","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
 PASS missing proxy password is refused; relay is never built without a credential source
 TOTAL parent pass=14 fail=0
 PASS hide HUD: bP.x(aL) patched to a bare return, verified by the JVM; a mismatching class is refused
 PASS bv.s patched in memory before HTTP/DNS, original JAR unchanged
 PASS login/select/buff/revive/activate descriptors resolve against real PC classes
 PASS real learned skill model includes 67/72 and revive, excludes attack
+PASS Plan D: self dp, server effect suppression, shared interval and target priority
 PASS real an/bp model: own effect template, length (ms/1000 in the client constructor) and remaining time read back
 PASS actual bK login packets encode credentials/version, no bW password or RMS pass
 PASS actual character selection uses J(String) with exact character name
@@ -170,38 +180,56 @@ PASS two checked same-zone targets share a trip, cast counters are per target, d
 PASS GRINDER activation enters real legacy w mode and deactivates cleanly
 PASS GRINDER retains explicit map 14 as legacy task destination for travel/reconnect
 PASS food on (level 30, auto-buy) and HP/MP off read back from the client's own flags; its potion hooks honour the off flags
+PASS native food: one attempt per map visit, even when auto is reapplied
+PASS Plan C profile: mob selection, TATL, party, PK, clone, pills, HSL and MP restore independently
 PASS zone rotation, remap, suicide, TATL, dodge PK, party and clone toggles are written off from the profile
 PASS remap on writes the client's own aM.bW (its grind task handles death only with it), and only that toggle
 PASS attack range 0 means no limit (-1, like the client's kts 0); other values are written as is
 PASS bag telemetry counts null slots in the real aM.b inventory
+PASS Plan D: idle Fan MP potion below threshold only, disabled stays off
 PASS client's own update eats exactly the configured food level (type 18) when no food effect is active, and never with auto food off
 PASS support skills: the client's idle self-buff casts one learned self skill when on, none when off or while a task runs; a Fan never enables it
+PASS Plan E Ameji: real NPC interaction with synthetic menu and quest, targeted hunt, submit once and await removal
+PASS Plan E cave task j starts alone and stops, token ID pinned
 PASS daily: real task o starts alone on the stack, syncs its counter from the headmaster text and pops itself when today is done
 PASS daily: user stop removes the task, a Fan is refused, and grinding re-activates on the normal path
 PASS Tà Thú: real task v starts alone on the stack with the turn counter, is refused without turns or for a Fan, and stops cleanly
+PASS Plan C HSL: paid revival with gold emits one native dj packet
 PASS Fan self revive: no cast when dead, one -9 after wait, scheduler restored at home without grinding
 PASS remap: the real grind task leaves a dead character alone when off, returns to the village when on, and keeps its map/zone
 PASS progression potential: original q packet, bounded batch, wait for model acknowledgement, zero surplus sends none
 PASS progression skill bar: AUTO/explicit learned attack IDs use native V save and RMS reload, -1 slots preserved
 PASS progression skill upgrade: original r packet, respects rank/level/surplus, waits for acknowledgement, walks the bar past a maxed skill
 PASS progression real tasks: w receives new targetMap and native as20 r starts/stops through existing task API
-TOTAL pass=36 fail=0
+PASS recording: native use/buy/NPC wrappers preserve packets; fresh shop price uses yen field eV, unique book→skill confirms, overlapping uses teach nothing
+PASS auto books: only explicit whitelist/observed class rule, native use, learned-skill acknowledgement, no-ack blacklist without repeat
+PASS auto equip: protects upgraded/locked/timed/reserved gear, uses original ha lock confirmation, confirms worn slot, keeps old item
+PASS auto buy: recorded village route, fresh shop identity/prices, original bK.b packet, reserve-limited quantity, inventory+yen confirmation, gold refused
+PASS cached shop requires fresh price and does not replay an unconfirmed purchase
+PASS food: detached shop request expires after 30 seconds and does not retry
+TOTAL pass=49 fail=0
 PASS real bridge snapshot remains offline
 PASS real worker configure preflights guarded PC adapter
 PASS credentials cannot trigger login before P5 authorization
 PASS real bridge config readback / duplicate names by descriptor
 PASS real bridge 14 server arrays + NJlink overwrite
 PASS real bridge PNG capture
+PASS real bridge keyDown/keyUp/pointerDown/pointerDrag/pointerUp/releaseAll
 PASS deny-all canaries and audit hooks retained
 PASS worker stopped, no orphan
 PASS guarded worker logs exclude credential canary
 PASS UI offers only other same-server slots; selecting/unselecting checkboxes updates the explicit list
+PASS Plan D per-target skill priority controls
 PASS dashboard renders current target, map, zone and remaining target count
+PASS Plan E cave scheduling independent of tokens and Ameji
+PASS Plan E schedule migration, order, rest, delete, restore
 PASS invalid Unicode, pasted commands, control characters and malformed tokens are rejected before fetch with a clear message
 PASS the exact valid token is sent unchanged in an accepted Authorization header
 PASS unsupported settings can only be switched off and grinder-required ones only on
 PASS start errors name exactly which settings to change
 PASS support skills: grinder may switch on, Fan only off with a role tag
+PASS role locking, conflict guidance, 1-click fix, and error jump buttons
+PASS Plan C pickup, cleaning and combat are independently configurable
 PASS map names come from the matching server only, with the ID kept visible
 PASS waiting-point map is chosen by name, falling back to a number field
 PASS loot filter items are chosen by name; an unsupported filter only allows removal
@@ -232,8 +260,8 @@ PASS style.css hides add, proxy, resume, settings, app and save/start/stop/delet
 PASS the viewer flow sends GET requests only
 PASS notifications default off, save secret separately, queue a test, and reject viewer access
 game.jar aaf40eba6793… pinned: True
-PASS 401 references (184 distinct members) match the pinned binary by descriptor
+PASS 681 references (308 distinct members) match the pinned binary by descriptor
 PASS loader bH.c(DataInputStream) read order pinned (GameCatalog)
 PASS loader bH.a(DataInputStream) read order pinned (GameCatalog)
-TOTAL checked=401 mismatch=0 unchecked=0
-PASS active daemon/worker JAR unchanged; isolated build: /private/tmp/nso-poc/build-visit-NsrDsE
+TOTAL checked=681 mismatch=0 unchecked=0
+PASS active daemon/worker JAR unchanged; isolated build: /private/tmp/nso-poc/build-visit-CiJ72B

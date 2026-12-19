@@ -29,6 +29,14 @@ Không cần file duyệt, cửa sổ thời gian, hash profile hay evidence P5;
 
 `--mode offline` chỉ quản lý cấu hình và chuẩn bị gate. Start game thật vẫn trả `NETWORK_GATE_P5`. Chế độ `p5` yêu cầu policy đã được duyệt, còn hạn và khớp chính xác profile; không tự khởi động ô khi mở daemon.
 
+## Plan D — Quạt buff
+
+Trong **Nhóm / Buff**, bỏ chọn **Tất cả skill đã học** rồi kéo thả hoặc dùng ↑ ↓. Chọn **Ưu tiên từ trên xuống** để dùng skill khả dụng đầu tiên. Mặc định vẫn luân phiên. Mỗi ô được chọn có thể dùng danh sách riêng. Bỏ chọn ô sẽ xóa danh sách riêng của ô đó.
+
+Tự buff mặc định tắt. Khi bật, Quạt ưu tiên đồng đội, dùng skill loại 2 qua `bK.dp()` và chia sẻ khoảng cách gửi tối thiểu một giây. Với hiệu ứng đã nhận diện, chỉ buff lại khi thiếu hoặc còn tối đa 10 giây. Client tự dùng bình MP qua `aM.br` và `aM.do` khi đứng chờ. Không bật hỗ trợ tự động của client cho Quạt.
+
+Buff xa và hồi sinh xa tự bật đi rồi về. Với mục tiêu ngoài hệ thống, chuyến đi cần thấy nhân vật cùng khu. Chế độ bám theo tên giới hạn mặc định 20 lần dò trong 60 phút gần nhất của tiến trình. Đặt 0 để tắt dò. Hết lượt, Quạt quay về điểm chờ và ghi `FOLLOW_GAVE_UP`. Với ô được quản lý, daemon gửi vị trí cho Quạt phụ trách sau 1,5 giây ổn định kể từ lúc quan sát thay đổi.
+
 ## ALL_BUFF
 
 `LegacyGamePort` đọc **skill đã học** từ `aM.y:Lcu;`, template `bj.a:Lbt;`, thuộc nhân vật class `aM.a:Lbe;` với `be.E=6`. Dữ liệu lấy từ model do parser `bH` cập nhật:
@@ -289,17 +297,54 @@ Không tải danh sách từ Internet. Tên lấy từ chính dữ liệu server
 - `poc/farm/soak-offline.sh PHÚT SỐ_WORKER` chạy worker game thật (không đăng nhập, sandbox deny-all), gọi snapshot/frame như daemon và đánh giá độ dốc RSS (chỉ xét khi chạy từ 30 phút trở lên) cùng độ trôi thread/FD sau warm-up. Script không kiểm logic trong game hay mạng; phần đó thuộc soak P6.
 
 
+## Plan E — Lịch ngày và nhiệm vụ Ameji
+
+Trên ô đánh quái, đặt giờ trong từng tab hoặc mở **Lịch ngày** để sắp xếp bằng kéo thả và nút ↑ ↓. Khi chỉnh danh sách, lịch này thay thế giờ riêng trong các tab. **Dùng giờ trong từng tab** khôi phục chế độ cũ. Lịch cũ được chuyển thành các mục theo thứ tự NV ngày, Tà Thú, Hang động và Danh vọng nếu đã bật.
+
+- `schedule.items` nhận `kind` gồm `DAILY`, `TA_THU`, `CAVE`, `REPUTATION`, `REST`, giờ `at` theo HH:MM và `durationMinutes` từ 1 đến 1440. Các mục đã đến giờ chạy tuần tự theo vị trí trong danh sách. Có thể đặt nhiều giờ cho cùng hoạt động. Mỗi cặp loại và giờ chỉ xuất hiện một lần.
+- Mốc tính ngày theo múi giờ daemon. Kết quả trong `daily.json` dùng ngày bắt đầu, loại và giờ, giữ tối đa 256 mục mỗi ô. Thời lượng nhiệm vụ tính từ lúc chạy. Khoảng nghỉ tính từ giờ đặt, kể cả qua nửa đêm. Trong lúc nghỉ, nhân vật dừng đánh và về làng map 22, sau đó về bãi cũ. Khoảng nghỉ đã hết sẽ bị bỏ qua.
+- Hai nút trên thẻ ô gọi `POST /api/slots/<id>/cave` và `POST /api/slots/<id>/reputation` với `{"action":"start"}` hoặc `{"action":"stop"}`. Sau khi kết thúc, nhân vật trở về bãi theo cấu hình.
+
+### Hang động
+
+**VERIFIED offline** — `w.F()` kiểm tra giờ/phút `N.bp/bo` và cờ hang `N.aR`. Lệnh bài dùng `N.aS`, giờ/phút `N.br/bq`, ID 280. Form N dùng `B.aw` cho đan. Lịch web chạy riêng, không sửa các giờ trong form. `j.h()` chọn map 91, 94, 105, 114, 125 hoặc 157 theo cấp. Auto gọi `j.J()` rồi `B.a(c)` trên ngăn xếp rỗng. `j.F()` gọi `bK.dr()` khi nhóm có hơn một người, cũng là lệnh client dùng để rời nhóm. Auto chặn khởi chạy trong trường hợp này với `CAVE_SOLO_ONLY`. Không có bằng chứng cần phối hợp nhóm trong task này.
+
+**UNKNOWN live** — `aM.cY` khớp nhãn lượt vào hang còn lại của `bM.am[16]`. Chưa xác minh số lượt cấp mỗi ngày, thời điểm server cập nhật, điều kiện vào từng hang hay kết thúc mọi map. `aM.dr` dùng theo dõi tiến độ. Hết lượt thì dừng trừ khi chủ động bật dùng lệnh bài. Mỗi lần bắt đầu chỉ yêu cầu một lệnh bài, chờ lượt tăng rồi mới khởi chạy. Nếu chưa xác nhận, kiểm tra hành trang trước khi chạy lại.
+
+### NV ngày và Tà Thú
+
+`bn.E` phân biệt nhóm nhiệm vụ. `bn.cc` là mã quái. Chưa có model thì báo UNKNOWN. Với mã ngoài 0–254, nhiệm vụ chưa hoàn thành dừng bằng `UNSUPPORTED_QUEST_KIND`. Chưa xác minh menu hủy, vì vậy không tự hủy. Quy ước 255 cần kiểm tra với server.
+
+`v.F()` tự quay về khu lưu trong `c.G`. Khi đã tới map mà không thấy quái sống đúng mã trong `bP.U` và tiến độ đứng yên 3 phút, auto cập nhật khu đích ngay trên task v. Tối đa 5 lần, chỉnh bằng `taThu.waitMinutes` và `taThu.maxZoneTries` (0 để tắt). Chưa xác minh khu server cho phép vào khi tranh Tà Thú.
+
+### Danh vọng Ameji
+
+Chọn trường có Ameji trong tab **Danh vọng** (mặc định map 1). Mỗi lượt nhận một nhiệm vụ, tìm mục tiêu theo `aM.D` và `bn`, gọi `B.e(mob,map)`, theo dõi tiến độ rồi về trường trả. Nếu đang giữ nhiệm vụ nhận diện được thì tiếp tục. Chỉ gửi khi tìm thấy tên NPC và đủ hai lựa chọn nhận, trả trong cùng menu. Mỗi thao tác gửi một lần qua `bP.e`. Chờ nhiệm vụ biến mất sau khi trả, không suy ra điểm thưởng từ gói gửi.
+
+**UNKNOWN live** — kiểm thử dùng client thật với menu và nhiệm vụ giả lập. Chưa xác minh từng server có cung cấp đúng menu tĩnh `bf.a`, tên nhiệm vụ chứa “Danh vọng” hoặc “Ameji”, mã quái và map trong model này. Menu động, yêu cầu vật phẩm, tiêu tiền hoặc lựa chọn phần thưởng chưa được tự động hóa.
+
+### Khảo sát E5
+
+| Hoạt động | Bằng chứng client PC | Đề xuất |
+|---|---|---|
+| Lôi đài | VERIFIED lời mời `bM.eL`. UNKNOWN engine đấu theo lịch | Chưa bật tự nhận lời |
+| Chiến trường | VERIFIED nhãn điểm `bM.w`. UNKNOWN luồng đăng ký và tham chiến | Cần khảo sát thời gian và phe |
+| Nhiệm vụ và điểm danh gia tộc | VERIFIED `bM.eU`, `bM.gI` cho trạng thái và lời mời. UNKNOWN thao tác điểm danh | Chờ menu xác nhận |
+| Quà online và quà cấp | UNKNOWN handler nhận thưởng riêng trong các task đăng ký ở `B` | Chờ dữ liệu menu và xác nhận nhận quà |
+| Sự kiện | VERIFIED `z.toString()` là Auto vpsk, có `z.F()`. UNKNOWN khả năng áp dụng cho từng sự kiện | Khảo sát từng sự kiện |
+| Danh vọng | VERIFIED `NativeApp.reputation` đọc chỉ số. Auto Ameji được bổ sung theo yêu cầu riêng | Đối chiếu menu trên server trước khi treo dài |
+
 ## Nhiệm vụ hằng ngày (tự chạy theo giờ, xong về map up)
 
 Dùng chính auto nhiệm vụ có sẵn trong client PC, tức task `o` mà lệnh chat `anv` bật (`o.ab(); B.a(o)`). Task này tự đi tới trường/làng, nhận nhiệm vụ của hiệu trưởng (`bP.e(25,1,…)`), đánh quái theo nhiệm vụ (`bn`: map `bS`, quái `cc`, tiến độ `bR`/`a`), trả nhiệm vụ, tối đa 20 lượt mỗi ngày. Bộ đếm `o.g` đồng bộ từ lời hiệu trưởng ("Đây là lần nhận nhiệm vụ thứ N…"). Khi server báo "Hôm nay con đã làm hết nhiệm vụ…", bộ đếm thành 21 và task tự rời ngăn xếp `B.c` (`B.az()`).
 
 - **Chỉ dành cho ô Đánh quái.** Profile có thêm mục `daily`: `{"schedule":false,"time":"HH:MM","returnMap":-1}`. Bật lịch mà thiếu giờ, giờ sai dạng, hoặc bật lịch cho Quạt đều bị từ chối (`DAILY_TIME_REQUIRED`, `INVALID_DAILY_TIME`, `DAILY_GRINDER_ONLY`). Profile cũ được tự bổ sung mục này khi đọc.
-- **Chạy:** bấm **Làm NV ngày** trên thẻ ô đang chạy (`POST /api/slots/<id>/daily {"action":"start"|"stop"}`), hoặc tự chạy mỗi ngày từ giờ đã chọn (giờ máy Mac) cho tới nửa đêm. Ô vào game muộn thì vẫn chạy bù trong ngày. Mỗi ngày chạy một lần; kết quả lưu ở `daily.json`, nên daemon khởi động lại không chạy lặp.
+- **Chạy:** bấm **Làm NV ngày** trên thẻ ô đang chạy (`POST /api/slots/<id>/daily {"action":"start"|"stop"}`), hoặc tự chạy mỗi ngày từ giờ đã chọn (múi giờ daemon) cho tới nửa đêm. Ô vào game muộn thì vẫn chạy bù trong ngày. Mỗi ngày chạy một lần; kết quả lưu ở `daily.json`, nên daemon khởi động lại không chạy lặp.
 - **Luồng (daemon, `DailyQuestController`):** ghi nhớ map/khu đang up (hoặc `returnMap`) → tắt đánh quái, đặt task `o` lên ngăn xếp rỗng → chờ task tự kết thúc → đi về map rồi khu cũ (lệnh `daily travel/zone` của worker, chỉ khi không đánh quái) → bật lại đánh quái bằng đường activate thường.
-- **Dừng an toàn:** 10 phút không tiến triển (bộ đếm, tiến độ, map, khu, EXP không đổi; ví dụ đầy hành trang hoặc loại nhiệm vụ mà auto của client không làm được) → `STALLED`; quá 3 giờ → `TIMEOUT`. Cả hai đều gỡ task rồi vẫn về map up. Kết nối lại giữa chừng thì task được đặt lại, bộ đếm đồng bộ lại từ lời hiệu trưởng. Dừng ô hoặc chuyển sang điều khiển từ app sẽ huỷ lượt đang chạy.
+- **Dừng an toàn:** 5 phút không tiến triển với mục tiêu đánh quái hoặc 10 phút khi chưa rõ loại → `STALLED`; quá 3 giờ → `TIMEOUT`. Cả hai đều gỡ task rồi vẫn về map up. Kết nối lại giữa chừng thì task được đặt lại, bộ đếm đồng bộ lại từ lời hiệu trưởng. Dừng ô hoặc chuyển sang điều khiển từ app sẽ huỷ lượt đang chạy.
 - **Đã kiểm offline:** logic thuần (`FarmTests`); luồng đủ với fake worker: tới 06:00 thì chạy, về map up, bật lại đánh quái, không chạy lần 2, giữ qua khởi động lại daemon, ngày sau chạy tiếp. Trên `game.jar` thật (`PacketMappingTests`): task `o` nằm một mình trên ngăn xếp; bộ phân tích lời hiệu trưởng của client (`o.j`, được `bH` gọi khi nhận lời thoại từ server) đặt bộ đếm 7 từ câu thật, và vòng auto thật (`B.run`) tự gỡ task sau câu "đã làm hết". Có thêm UI test `UIDailyTests.js`.
-- **Chưa kiểm trên server thật (UNKNOWN):** những loại nhiệm vụ mà auto của client làm được (auto chỉ đánh quái `cc`; loại khác sẽ rơi vào `STALLED`), đường đi khi nhân vật chưa vào trường, và việc `aM.cS` có đúng là "Hoàn thành NV mỗi ngày: N/20" hay không (INFERRED từ nhãn hiển thị; chỉ để xem, không dùng để điều khiển).
-- Chưa làm: Hang động (task `j`) có engine riêng trong client nhưng chưa nối vào, vì cần nhóm.
+- **Chưa kiểm trên server thật (UNKNOWN):** những loại nhiệm vụ mà auto của client làm được (auto chỉ đánh quái `cc`; loại không có mã quái hợp lệ dừng sớm), đường đi khi nhân vật chưa vào trường, và việc `aM.cS` có đúng là "Hoàn thành NV mỗi ngày: N/20" hay không (INFERRED từ nhãn hiển thị; chỉ để xem, không dùng để điều khiển).
+- Hang động và Danh vọng dùng bộ điều phối riêng của Plan E bên trên.
 
 ## Truy bắt Tà Thú (tự chạy theo giờ, hết lượt thì về map up)
 

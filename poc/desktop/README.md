@@ -1,5 +1,17 @@
 # Farm tự động trên PC
 
+## Nhiệm vụ ngày
+
+Mở **Auto → Nhiệm vụ ngày** và chọn NV hằng ngày, Tà Thú, Hang động, Danh vọng Ameji hoặc Nghỉ ở làng. Mỗi mục có giờ và thời lượng riêng. Mặc định lịch tắt. Chọn **Chạy ngay** để làm một lượt hoặc bật lịch và **Lưu** để tự chạy trong lúc farm. Khi trùng giờ PC ưu tiên theo thứ tự trong menu. Bảng điều khiển web cho sắp xếp và đặt nhiều giờ hơn.
+
+Với **Danh vọng Ameji**, chọn map trường, mặc định 1. Auto nhận nhiệm vụ đánh quái, về trả rồi trở lại bãi. Chưa hỗ trợ menu động và nhiệm vụ yêu cầu vật phẩm. Với **Hang động**, đi một mình và chỉ bật lệnh bài nếu muốn dùng khi hết lượt. Xem [phạm vi đã kiểm tra](../farm/README.md#plan-e--lịch-ngày-và-nhiệm-vụ-ameji).
+
+## Farm và Quạt
+
+Mở **Auto → Quạt buff**, nhập tên đồng đội và chọn **Bật Quạt**. Mặc định Quạt đứng tại chỗ, luân phiên skill đã học, tắt tự buff, dự trữ 25% MP và tự uống bình dưới 20%. Có thể đặt thứ tự ID riêng cho đồng đội và bản thân. Để trống danh sách để dùng mọi skill phù hợp.
+
+Chọn **Đến buff rồi về** khi thấy đồng đội trong cùng khu. **Bám theo tên** cho phép dò khu, mặc định 20 lượt mỗi giờ. Chọn **Lưu** để dùng lại các cài đặt này trong **Vận hành 24/7**. Muốn phục vụ nhiều ô, dùng bảng điều khiển farm.
+
 Đến bãi quái, mở **Auto → Farm tự động → Bắt đầu tại bãi**. Muốn dừng, vào lại mục này và chọn **Dừng farm**. Không yêu cầu vũ khí đủ điều kiện nâng cấp. Cấu hình được lưu riêng theo nhân vật và máy chủ.
 
 | Nhóm | Mặc định lần đầu |
@@ -90,7 +102,7 @@ Vào nhân vật, mở **Auto → Vận hành 24/7** hoặc **F7**. Trên một 
 |---|---|
 | Theo dõi / Farm đá | Bật trước, sau đó dùng F6 chọn bãi, vũ khí và mức cộng. Có thể bật theo dõi mà chưa farm. |
 | Đánh quái tại bãi hiện tại | Đứng ở bãi, dừng tác vụ cũ rồi bật. Chọn về làng nếu muốn tự hồi sinh và quay lại bãi. |
-| Quạt tại chỗ | Đứng ở điểm chờ, nhập tên đồng đội và bật. Chỉ dùng với nhân vật Quạt. Khi chết, tạm dừng buff, mặc định chờ 30 giây, tự về làng rồi trở lại điểm chờ trước khi tiếp tục. |
+| Quạt buff | Đứng ở điểm chờ, nhập tên đồng đội và bật. Chỉ dùng với nhân vật Quạt. Khi chết, tạm dừng buff, mặc định chờ 30 giây, tự về làng rồi trở lại điểm chờ trước khi tiếp tục. |
 
 - **A1–A2**. Tự đăng nhập lại chỉ bật khi nhập đủ tài khoản và mật khẩu trong F7. Để trống cả hai để tắt. Chỉ dùng server đang chơi có trong danh sách của JAR và chọn đúng tên nhân vật. Chờ 2, 4, 8, 16, 32 giây cho tối đa 5 lượt thử lại, tối thiểu 30 giây khi bị từ chối đăng nhập. Sai mật khẩu, tài khoản bị khóa hoặc cần xác minh sẽ dừng. Sau 5 phút ổn định bộ đếm lỗi liên tiếp về 0. Nếu server báo bảo trì, thử lại mỗi 5 phút tối đa 8 giờ. Khi muốn tự đăng xuất hãy dừng F7 trước.
 - **A3**. Múi giờ áp dụng cho trạng thái, giờ thử lại, nhật ký và thông báo. Có thể đặt bằng `java -jar poc/desktop/NSO-Auto.jar --time-zone Asia/Ho_Chi_Minh` hoặc `NSO_FARM_TZ`. Cờ dòng lệnh ưu tiên khi mở JAR. Không có lịch nhiệm vụ ngày của Plan E trong màn hình này.

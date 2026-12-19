@@ -47,7 +47,7 @@ public final class SlotManager implements AutoCloseable {
         long loginDeadline,observedAt;
         Integer lastHp,lastLevel;long lastPointsSpent;
         long deadSince=-1,reviveRequestedAt=-1,selfVillageRequests;boolean reviveFailed,selfReviveFailed;
-        long farmSequence;
+        long farmSequence,followGaveUp;
         boolean forging,bagFull,safetyPaused,deathStopped,deathLimitNotified,potionLow,resupplying,villageVisit;long observedCursor,actionCursor,forgeCursor;
         final DeathTracker deaths=new DeathTracker();
         Map<String,Object> homeAnchor=Map.of();
@@ -63,6 +63,12 @@ public final class SlotManager implements AutoCloseable {
         String progressionEvent="MAP_PROGRESSED",progressionCommand="";long progressionStarted,progressionCommandAt=-1;
         final DailyQuestController mainQuest=new DailyQuestController(DailyQuestController.Spec.MAIN_QUEST);
         boolean mainQuestDone,schoolWaiting;
+        final DailyQuestController cave=new DailyQuestController(DailyQuestController.Spec.CAVE);
+        final DailyQuestController reputation=new DailyQuestController(DailyQuestController.Spec.REPUTATION);
+        final DailyQuestController rest=new DailyQuestController(DailyQuestController.Spec.REST);
+        final Map<String,Object> history=new TreeMap<>();
+        String itemKey="",pendingItem="";
+        List<DailyQuestController> quests(){return List.of(mainQuest,daily,taThu,cave,reputation,rest);}
         final DailyQuestController daily=new DailyQuestController();
         final DailyQuestController taThu=new DailyQuestController(DailyQuestController.Spec.TA_THU);
         String dailyDate="",dailyResult="",taThuDate="",taThuResult="",loginMessage="";
@@ -95,6 +101,27 @@ public final class SlotManager implements AutoCloseable {
     private boolean closed;
     private final Map<String,String> targetOwners=new TreeMap<>(),routeKeys=new HashMap<>();
     private final Map<String,Long> routeSince=new HashMap<>();
+    private java.util.function.Consumer<Runnable> stableTimer;
+    void stableTimer(java.util.function.Consumer<Runnable> timer){stableTimer=timer;}
+    private void observeRoute(Slot peer){
+        if(!Boolean.TRUE.equals(peer.snapshot.get("inGame"))||Boolean.TRUE.equals(peer.snapshot.get("travelActive"))){
+            routeKeys.remove(peer.id);routeSince.remove(peer.id);return;
+        }
+        String route=peer.snapshot.get("map")+":"+peer.snapshot.get("zone");
+        if(route.equals(routeKeys.put(peer.id,route)))return;
+        long since=peer.observedAt;
+        routeSince.put(peer.id,since);
+        if(stableTimer!=null&&targetOwners.containsKey(peer.id))
+            stableTimer.accept(()->pushStable(peer.id,since));
+    }
+    private synchronized void pushStable(String source,long since){
+        if(closed||!Objects.equals(routeSince.get(source),since)||clock.getAsLong()-since<1500)return;
+        String owner=targetOwners.get(source);
+        if(owner==null)return;
+        Slot fan=slots.get(owner);
+        if(fan==null||!fan.desired||fan.worker==null||!fan.applied||fan.appControl||!fan.worker.alive())return;
+        try{coordinate(fan);}catch(Exception ignored){/* regular supervisor tick retries and handles failures */}
+    }
     private final java.util.concurrent.ConcurrentHashMap<String,RateBucket> inputBuckets=new java.util.concurrent.ConcurrentHashMap<>();
     private ModStore mods;
     private Accounts accounts;
@@ -166,6 +193,7 @@ public final class SlotManager implements AutoCloseable {
         Path dailyFile=root.resolve("daily.json");
         if(Files.exists(dailyFile))try {
             for(var e:Data.object(Files.readString(dailyFile)).entrySet())if(slots.containsKey(e.getKey())&&e.getValue() instanceof Map<?,?> row) {
+                if(row.get("items") instanceof Map<?,?> items)slots.get(e.getKey()).history.putAll(Data.map(items));
                 Object date=row.get("date"),result=row.get("result");
                 if(date instanceof String d&&d.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}"))slots.get(e.getKey()).dailyDate=d;
                 if(result instanceof String r&&r.matches("[A-Z_]{1,60}"))slots.get(e.getKey()).dailyResult=r;
@@ -173,7 +201,8 @@ public final class SlotManager implements AutoCloseable {
                 if(row.get("taThuResult") instanceof String r&&r.matches("[A-Z_]{1,60}"))slots.get(e.getKey()).taThuResult=r;
                 if(row.get("pendingDate") instanceof String pd&&pd.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}")
                     &&row.get("returnMap") instanceof Number rm&&rm.intValue()>=0&&rm.intValue()<=255&&row.get("returnZone") instanceof Number rz&&rz.intValue()>=-1&&rz.intValue()<=127){
-                    Slot slot=slots.get(e.getKey());slot.pendingDate=pd;slot.pendingMap=rm.intValue();slot.pendingZone=rz.intValue();
+                    Slot slot=slots.get(e.getKey());slot.pendingDate=pd;
+                    slot.pendingItem=Objects.toString(row.get("pendingItem"),"");slot.pendingMap=rm.intValue();slot.pendingZone=rz.intValue();
                 }
             }
         }catch(RuntimeException|java.io.IOException corrupt){/* a lost record at worst repeats today's quests */}
@@ -237,7 +266,11 @@ public final class SlotManager implements AutoCloseable {
             slots.put(id,s);
         }else{
             boolean identityChanged=!Objects.equals(s.profile.get("account"),p.get("account"));
-            if(identityChanged){s.progression=new Progression();s.mainQuestDone=false;}
+            if(identityChanged){
+                s.progression=new Progression();s.mainQuestDone=false;
+                s.dailyDate=s.dailyResult=s.taThuDate=s.taThuResult=s.pendingItem=s.pendingDate="";
+                s.pendingMap=-1;s.history.clear();saveDaily();
+            }
             if(!Objects.equals(s.profile.get("newCharacter"),p.get("newCharacter"))){s.mainQuestDone=false;s.schoolWaiting=false;}
             s.profile=p;
             if("NOTIFY".equals(Data.section(p,"support").get("onDeathLimit")))s.deathStopped=false;
@@ -287,7 +320,7 @@ public final class SlotManager implements AutoCloseable {
         s.catalogRetryAt=0;
         s.wasRunning=false;
         s.reconnects=0;
-        s.farmSequence=0;s.schoolWaiting=false;s.potionLow=false;s.resupplying=false;s.villageVisit=false;s.connectedSince=0;s.lastHp=null;s.lastLevel=null;s.bagFull=false;s.safetyPaused=false;s.deathStopped=false;s.deathLimitNotified=false;s.deaths.reset();s.deadSince=-1;s.reviveRequestedAt=-1;s.reviveFailed=false;s.selfVillageRequests=0;s.selfReviveFailed=false;
+        routeKeys.remove(s.id);routeSince.remove(s.id);s.farmSequence=0;s.followGaveUp=0;s.schoolWaiting=false;s.potionLow=false;s.resupplying=false;s.villageVisit=false;s.connectedSince=0;s.lastHp=null;s.lastLevel=null;s.bagFull=false;s.safetyPaused=false;s.deathStopped=false;s.deathLimitNotified=false;s.deaths.reset();s.deadSince=-1;s.reviveRequestedAt=-1;s.reviveFailed=false;s.selfVillageRequests=0;s.selfReviveFailed=false;
         s.rates.reset();s.progression.resetObservation();s.progressionMap=-1;
         s.state=State.STARTING;
         saveRunning();
@@ -308,7 +341,7 @@ public final class SlotManager implements AutoCloseable {
             s.worker=null;
         }
         interruptQuests(s,"STOPPED");
-        s.daily.reset();s.taThu.reset();s.mainQuest.reset();
+        s.quests().forEach(DailyQuestController::reset);s.itemKey="";
         s.state=State.CONFIGURED;
         s.snapshot=Map.of();
         s.observedAt=0;
@@ -365,7 +398,7 @@ public final class SlotManager implements AutoCloseable {
             }else{
                 s.worker.game(null,null,null);
             }
-            s.mainQuest.workerReplaced(clock.getAsLong());s.daily.workerReplaced(clock.getAsLong());s.taThu.workerReplaced(clock.getAsLong());
+            for(var q:s.quests())q.workerReplaced(clock.getAsLong());
             s.worker.start();
             s.state=State.LOGGING_IN;
             s.worker.request(Map.of("cmd","configure","profile",effectiveProfile(s),"observed",observedHints(s)));
@@ -389,6 +422,10 @@ public final class SlotManager implements AutoCloseable {
 
         s.snapshot=Data.map(ProcessWorker.result(s.worker.snapshot()));
         s.observedAt=clock.getAsLong();
+        observeRoute(s);
+        if(s.snapshot.get("followGaveUpCount") instanceof Number count&&count.longValue()>s.followGaveUp){
+            s.followGaveUp=count.longValue();event(s,"FOLLOW_GAVE_UP",Map.of("searches",number(s.snapshot,"followSearches",0)));
+        }
         if(s.snapshot.get("forge") instanceof Map<?,?> state){
             if("FORGE_DISCONNECTED".equals(state.get("lastReason")))throw new IllegalStateException("FORGE_DISCONNECTED");
             s.forging=Boolean.TRUE.equals(state.get("running"));
@@ -465,9 +502,7 @@ public final class SlotManager implements AutoCloseable {
         }
         if("GRINDER".equals(s.profile.get("role"))&&!s.bagFull&&!s.deathStopped&&s.applied&&activeQuest(s)==null&&s.progressionMap<0) {
             var local=java.time.LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(clock.getAsLong()),zone);
-            // Both due at once: the daily quests first; Tà Thú on a later tick, once grinding was re-activated.
-            if(DailyQuestController.due(s.profile,"daily",s.dailyDate,local))beginQuest(s,s.daily,"SCHEDULE");
-            else if(DailyQuestController.due(s.profile,"taThu",s.taThuDate,local))beginQuest(s,s.taThu,"SCHEDULE");
+            scheduleNext(s,local);
         }
         var quest=activeQuest(s);
         if(quest!=null){runQuest(s,quest);s.state=State.RUNNING;return;}
@@ -649,10 +684,33 @@ public final class SlotManager implements AutoCloseable {
         if(s.safetyPaused){s.safetyPaused=false;s.applied=false;s.lastBuff=null;}
         return false;
     }
-    private static DailyQuestController activeQuest(Slot s){return s.mainQuest.active()?s.mainQuest:s.daily.active()?s.daily:s.taThu.active()?s.taThu:null;}
+    private static DailyQuestController activeQuest(Slot s){for(var q:s.quests())if(q.active())return q;return null;}
     /** Remember where the slot grinds (profile daily/taThu.returnMap, else its current map/zone) and start the quest run. */
+    private void scheduleNext(Slot s,java.time.LocalDateTime local){
+        long now=clock.getAsLong();
+        boolean legacy=Data.bool(Data.section(s.profile,"schedule"),"legacy");
+        var today=local.toLocalDate();
+        for(var item:DayPlan.items(s.profile)){
+            boolean rest=item.kind().equals("REST");
+            var date=rest&&item.start(today,zone)>now?today.minusDays(1):today;
+            long at=item.start(date,zone),duration=item.minutes()*60000L;
+            if(at>now||rest&&now>=at+duration)continue;
+            String key=date+"/"+item.key();
+            if(s.history.containsKey(key))continue;
+            var q=s.quests().stream().filter(x->x.spec().prefix().equals(item.kind())).findFirst().orElseThrow();
+            if(legacy&&(q==s.daily&&date.toString().equals(s.dailyDate)||q==s.taThu&&date.toString().equals(s.taThuDate)))continue;
+            s.itemKey=key;
+            beginQuest(s,q,"SCHEDULE");
+            limits(s,q,rest?at+duration:now+duration);
+            break;
+        }
+    }
+    private void limits(Slot s,DailyQuestController q,long deadline){
+        var hunt=Data.section(s.profile,"taThu");
+        q.limits(Data.integer(hunt,"maxZoneTries",0,30),Data.integer(hunt,"waitMinutes",1,9),deadline);
+    }
     private void beginQuest(Slot s,DailyQuestController quest,String trigger) {
-        int fixed=quest==s.mainQuest?-1:Data.integer(Data.section(s.profile,quest.spec().section()),"returnMap",-1,255);
+        int fixed=quest==s.mainQuest||quest==s.rest?-1:Data.integer(Data.section(s.profile,quest.spec().section()),"returnMap",-1,255);
         int map=fixed>=0?fixed:((Number)s.snapshot.getOrDefault("map",-1)).intValue();
         int zone=fixed>=0?-1:((Number)s.snapshot.getOrDefault("zone",-1)).intValue();
         var band=progressionBand(s);
@@ -660,16 +718,19 @@ public final class SlotManager implements AutoCloseable {
         String today=java.time.LocalDate.ofInstant(java.time.Instant.ofEpochMilli(clock.getAsLong()),this.zone).toString();
         // A run cut short today (slot stopped, daemon restarted) left the character on a quest map: go back to the
         // original grind spot, not to wherever the quest stopped.
-        if(fixed<0&&band==null&&s.pendingMap>=0&&today.equals(s.pendingDate)){map=s.pendingMap;zone=s.pendingZone;}
+        boolean continuing="SCHEDULE".equals(trigger)&&!s.itemKey.isEmpty()&&s.itemKey.equals(s.pendingItem);
+        if(fixed<0&&band==null&&s.pendingMap>=0&&(today.equals(s.pendingDate)||continuing)){map=s.pendingMap;zone=s.pendingZone;}
         quest.start(trigger,map,zone,clock.getAsLong());
+        if(!"SCHEDULE".equals(trigger))s.itemKey="";
+        limits(s,quest,Long.MAX_VALUE);
         event(s,quest.spec().prefix()+"_STARTED",Map.of("trigger",trigger));
-        s.pendingMap=map;s.pendingZone=zone;s.pendingDate=today;saveDaily();
+        s.pendingMap=map;s.pendingZone=zone;s.pendingDate=today;s.pendingItem=s.itemKey;saveDaily();
     }
     /** Perform one controller action; the worker command is named like the snapshot section ("daily" / "taThu"). */
     private void runQuest(Slot s,DailyQuestController quest)throws Exception {
         long now=clock.getAsLong();
         String cmd=quest.spec().section();
-        if(quest==s.mainQuest||Data.integer(Data.section(s.profile,quest.spec().section()),"returnMap",-1,255)<0) {
+        if(quest==s.mainQuest||quest==s.rest||Data.integer(Data.section(s.profile,quest.spec().section()),"returnMap",-1,255)<0) {
             var band=progressionBand(s);if(band!=null)quest.returnTo(band.map(),band.zone());
         }
         if(quest==s.mainQuest&&quest.phase()==DailyQuestController.Phase.QUESTING&&number(s.snapshot,"level",0)>=Data.integer(Data.section(s.profile,"newCharacter"),"untilLevel",2,20)) {
@@ -688,7 +749,12 @@ public final class SlotManager implements AutoCloseable {
             case RESUME->{
                 // Today counts as run whatever the outcome, so a stalled run is not repeated all day by the schedule.
                 String today=java.time.LocalDate.ofInstant(java.time.Instant.ofEpochMilli(now),zone).toString();
-                if(quest==s.mainQuest){s.mainQuestDone=true;saveProgression();}else if(quest==s.daily){s.dailyDate=today;s.dailyResult=quest.result();}else{s.taThuDate=today;s.taThuResult=quest.result();}
+                if(!s.itemKey.isEmpty())today=s.itemKey.substring(0,10);
+                if(quest==s.mainQuest){s.mainQuestDone=true;saveProgression();}else if(quest==s.daily){s.dailyDate=today;s.dailyResult=quest.result();}else if(quest==s.taThu){s.taThuDate=today;s.taThuResult=quest.result();}
+                if(!s.itemKey.isEmpty()){
+                    s.history.put(s.itemKey,quest.result());s.itemKey="";
+                    while(s.history.size()>256)s.history.remove(s.history.keySet().iterator().next());
+                }else if(quest==s.cave||quest==s.reputation)s.history.put(today+"/"+quest.spec().prefix()+"@manual",quest.result());
                 event(s,quest.spec().prefix()+"_FINISHED",Map.of("result",quest.result()));
                 s.pendingMap=-1;s.pendingZone=-1;s.pendingDate="";saveDaily();
                 s.applied=false;s.lastBuff=null; // the normal path re-activates grinding on the next tick
@@ -699,34 +765,36 @@ public final class SlotManager implements AutoCloseable {
     private void saveDaily() {
         Map<String,Object> out=new TreeMap<>();
         for(Slot s:slots.values()) {
-            if(s.dailyDate.isEmpty()&&s.taThuDate.isEmpty()&&s.pendingMap<0)continue;
-            Map<String,Object> row=new LinkedHashMap<>();row.put("date",s.dailyDate);row.put("result",s.dailyResult);
+            if(s.dailyDate.isEmpty()&&s.taThuDate.isEmpty()&&s.history.isEmpty()&&s.pendingMap<0)continue;
+            Map<String,Object> row=new LinkedHashMap<>();row.put("items",s.history);row.put("date",s.dailyDate);row.put("result",s.dailyResult);
             if(!s.taThuDate.isEmpty()){row.put("taThuDate",s.taThuDate);row.put("taThuResult",s.taThuResult);}
-            if(s.pendingMap>=0){row.put("pendingDate",s.pendingDate);row.put("returnMap",s.pendingMap);row.put("returnZone",s.pendingZone);}
+            if(s.pendingMap>=0){row.put("pendingDate",s.pendingDate);row.put("pendingItem",s.pendingItem);row.put("returnMap",s.pendingMap);row.put("returnZone",s.pendingZone);}
             out.put(s.id,row);
         }
         try{Data.save(root.resolve("daily.json"),Json.write(out));}catch(java.io.IOException ignored){/* advisory */}
     }
     /** Dashboard action: start or stop today's quests on a running GRINDER slot. */
-    public synchronized Map<String,Object> daily(String id,String action)throws Exception {
+    public synchronized Map<String,Object> daily(String id,String action)throws Exception {return activity(id,"daily",action);}
+    public synchronized Map<String,Object> activity(String id,String section,String action)throws Exception {
+        Slot slot=required(id);
+        var q=switch(section){case "daily"->slot.daily;case "cave"->slot.cave;case "reputation"->slot.reputation;default->throw new IllegalArgumentException("INVALID_ACTIVITY");};
         Slot s=required(id);
         switch(action) {
             case "start"->{
-                if(!"GRINDER".equals(s.profile.get("role")))throw new IllegalStateException("DAILY_GRINDER_ONLY");
+                if(!"GRINDER".equals(s.profile.get("role")))throw new IllegalStateException(q.spec().prefix()+"_GRINDER_ONLY");
                 if(s.appControl)throw new IllegalStateException("APP_CONTROL_ACTIVE");
                 if(s.deathStopped)throw new IllegalStateException("DEATH_LIMIT");
                 if(s.progressionMap>=0)throw new IllegalStateException("TRAVEL_IN_PROGRESS");
                 if(s.bagFull)throw new IllegalStateException("BAG_FULL");
                 if(!s.desired||s.worker==null||s.state!=State.RUNNING||!Boolean.TRUE.equals(s.snapshot.get("inGame")))throw new IllegalStateException("DAILY_REQUIRES_RUNNING_SLOT");
                 if(s.snapshot.get("automation") instanceof Map<?,?> a&&Boolean.TRUE.equals(a.get("busy")))throw new IllegalStateException("ITEM_ACTION_PENDING");
-                if(s.mainQuest.active())throw new IllegalStateException("QUEST_ALREADY_RUNNING");
-                if(s.taThu.active())throw new IllegalStateException("QUEST_ALREADY_RUNNING");
-                beginQuest(s,s.daily,"MANUAL");
+                if(activeQuest(s)!=null)throw new IllegalStateException("QUEST_ALREADY_RUNNING");
+                beginQuest(s,q,"MANUAL");
             }
-            case "stop"->s.daily.stop(clock.getAsLong());
+            case "stop"->stopQuest(s,q);
             default->throw new IllegalArgumentException("UNSUPPORTED_DAILY_ACTION");
         }
-        return dailyStatus(s);
+        return q==s.daily?dailyStatus(s):q.status();
     }
     /** Dashboard action: start or stop the Tà Thú hunt on a running GRINDER slot. */
     public synchronized Map<String,Object> taThu(String id,String action)throws Exception {
@@ -740,11 +808,10 @@ public final class SlotManager implements AutoCloseable {
                 if(s.bagFull)throw new IllegalStateException("BAG_FULL");
                 if(!s.desired||s.worker==null||s.state!=State.RUNNING||!Boolean.TRUE.equals(s.snapshot.get("inGame")))throw new IllegalStateException("TA_THU_REQUIRES_RUNNING_SLOT");
                 if(s.snapshot.get("automation") instanceof Map<?,?> a&&Boolean.TRUE.equals(a.get("busy")))throw new IllegalStateException("ITEM_ACTION_PENDING");
-                if(s.mainQuest.active())throw new IllegalStateException("QUEST_ALREADY_RUNNING");
-                if(s.daily.active())throw new IllegalStateException("QUEST_ALREADY_RUNNING");
+                if(activeQuest(s)!=null)throw new IllegalStateException("QUEST_ALREADY_RUNNING");
                 beginQuest(s,s.taThu,"MANUAL");
             }
-            case "stop"->s.taThu.stop(clock.getAsLong());
+            case "stop"->stopQuest(s,s.taThu);
             default->throw new IllegalArgumentException("UNSUPPORTED_TA_THU_ACTION");
         }
         return questStatus(s,s.taThu,s.taThuDate,s.taThuResult);
@@ -763,6 +830,11 @@ public final class SlotManager implements AutoCloseable {
         }
         if("stop".equals(action))return Data.map(ProcessWorker.result(s.worker.request(Map.of("cmd","forge","action","stop"))));
         throw new IllegalArgumentException("UNSUPPORTED_FORGE_ACTION");
+    }
+    private void stopQuest(Slot s,DailyQuestController q)throws Exception{
+        if(q.phase()==DailyQuestController.Phase.QUESTING&&s.worker!=null)
+            s.worker.request(Map.of("cmd",q.spec().section(),"action","stop"));
+        q.stop(clock.getAsLong());
     }
     private Map<String,Object> dailyStatus(Slot s){return questStatus(s,s.daily,s.dailyDate,s.dailyResult);}
     private Map<String,Object> questStatus(Slot s,DailyQuestController quest,String lastDate,String lastResult) {
@@ -798,12 +870,11 @@ public final class SlotManager implements AutoCloseable {
         var hints=SharedTargets.resolveAll(s.id,s.profile,peers,now);
         for(var hint:hints)if(Boolean.TRUE.equals(hint.get("available"))) {
             String source=Data.str(hint,"sourceSlot"),route=hint.get("map")+":"+hint.get("zone");
-            if(!route.equals(routeKeys.put(source,route)))routeSince.put(source,now);
-            hint.put("stable",now-routeSince.getOrDefault(source,now)>=1500&&!Boolean.TRUE.equals(slots.get(source).snapshot.get("travelActive")));
+            hint.put("stable",route.equals(routeKeys.get(source))&&now-routeSince.getOrDefault(source,now)>=1500&&!Boolean.TRUE.equals(slots.get(source).snapshot.get("travelActive")));
             hint.put("assigned",s.id.equals(targetOwners.get(source)));
-        }else {String source=Data.str(hint,"sourceSlot");routeKeys.remove(source);routeSince.remove(source);}
+        }
         // Keep the legacy single-target command shape for older worker fixtures.
-        var hint=hints.isEmpty()?Map.<String,Object>of("managed",true,"available",false,"reason","WAITING_SHARED_TARGET"):hints.get(0);
+        var hint=hints.isEmpty()?Map.<String,Object>of("managed",false,"available",false,"reason","EXTERNAL_TARGET"):hints.get(0);
         s.worker.request(Map.of("cmd","coordination","target",hint,"targets",hints,"home",s.homeAnchor,"buffEffects",buffEffects(Data.str(Data.section(s.profile,"account"),"server"))));
     }
     private final Map<String,Map<String,Object>> buffEffects=new HashMap<>();
@@ -864,7 +935,7 @@ public final class SlotManager implements AutoCloseable {
         return profile;
     }
     private void interruptQuests(Slot s,String result) {
-        for(var quest:List.of(s.daily,s.taThu,s.mainQuest))if(quest.active())event(s,quest.spec().prefix()+"_FINISHED",Map.of("result",quest.result().isEmpty()?result:quest.result()));
+        for(var quest:s.quests())if(quest.active())event(s,quest.spec().prefix()+"_FINISHED",Map.of("result",quest.result().isEmpty()?result:quest.result()));
     }
     private void event(Slot s,String code,Map<String,Object> detail){
         var event=events.add(s.id,clock.getAsLong(),code,detail);
@@ -905,14 +976,14 @@ public final class SlotManager implements AutoCloseable {
                 if(s.worker.alive()){
                     s.desired=false;
                     s.state=State.ERROR;
-                    s.error="STOP_FAILED";interruptQuests(s,"ERROR_STOP_FAILED");s.daily.reset();s.taThu.reset();s.mainQuest.reset();event(s,"ERROR",Map.of("error",s.error));
+                    s.error="STOP_FAILED";interruptQuests(s,"ERROR_STOP_FAILED");s.quests().forEach(DailyQuestController::reset);s.itemKey="";event(s,"ERROR",Map.of("error",s.error));
                     return;
                 }
             }
         }catch(Exception e){
             s.desired=false;
             s.state=State.ERROR;
-            s.error="STOP_FAILED";interruptQuests(s,"ERROR_STOP_FAILED");s.daily.reset();s.taThu.reset();s.mainQuest.reset();event(s,"ERROR",Map.of("error",s.error));
+            s.error="STOP_FAILED";interruptQuests(s,"ERROR_STOP_FAILED");s.quests().forEach(DailyQuestController::reset);s.itemKey="";event(s,"ERROR",Map.of("error",s.error));
             return;
         }
         s.worker=null;
@@ -949,7 +1020,7 @@ public final class SlotManager implements AutoCloseable {
         }
         if(error.endsWith("_TOO_LONG")||TERMINAL.contains(error)||!Data.bool(Data.section(s.profile,"support"),"autoReconnect")||s.retries>=5){
             s.appControl=false;
-            interruptQuests(s,"ERROR_"+error);s.daily.reset();s.taThu.reset();s.mainQuest.reset();
+            interruptQuests(s,"ERROR_"+error);s.quests().forEach(DailyQuestController::reset);s.itemKey="";
             s.desired=false;
             s.state=State.ERROR;
             event(s,"ERROR",Map.of("error",s.error));
@@ -1012,7 +1083,7 @@ public final class SlotManager implements AutoCloseable {
             row.put("rates",s.rates.summary(clock.getAsLong()));
             row.put("resumable",s.wasRunning&&!s.desired);
             row.put("mainQuest",s.mainQuest.status());row.put("mainQuestDone",s.mainQuestDone);row.put("schoolWaiting",s.schoolWaiting);
-            row.put("daily",dailyStatus(s));
+            row.put("daily",dailyStatus(s));row.put("cave",s.cave.status());row.put("reputation",s.reputation.status());row.put("rest",s.rest.status());row.put("scheduleResults",new TreeMap<>(s.history));
             row.put("taThu",questStatus(s,s.taThu,s.taThuDate,s.taThuResult));
             row.put("snapshot",s.snapshot);
             out.add(row);
@@ -1199,7 +1270,7 @@ public final class SlotManager implements AutoCloseable {
             boolean enabled=Data.bool(request,"enabled");
             Object result=ProcessWorker.result(s.worker.request(Map.of("cmd","appControl","enabled",enabled)));
             interruptQuests(s,"APP_CONTROL");
-            s.progressionMap=-1;s.progression.resetObservation();s.appControl=enabled;s.applied=enabled;s.lastBuff=null;s.watchdog=false;s.daily.reset();s.taThu.reset();s.mainQuest.reset();
+            s.progressionMap=-1;s.progression.resetObservation();s.appControl=enabled;s.applied=enabled;s.lastBuff=null;s.watchdog=false;s.quests().forEach(DailyQuestController::reset);s.itemKey="";
             s.reason=enabled?"APP_CONTROL":"WAITING_ACTIVATION";
             return result;
         }

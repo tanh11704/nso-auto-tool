@@ -1,5 +1,9 @@
 # Plan D — Quạt buff
 
+**Cập nhật triển khai** — D1, D2, D3, D5 và D6 đã có trong mã. Xem [cấu hình farm](../../../poc/farm/README.md#plan-d--quạt-buff) và [bản PC](../../../poc/desktop/README.md). Kiểm thử với đồng hồ giả và bốn JVM ghi nhận chưa gửi vị trí ổn định ở 1.499 ms và gửi ở 1.500 ms. Chưa đo độ trễ máy chủ thật.
+
+**D4 vẫn khóa** vì tác vụ đánh `w` dùng chung `B.c` với các tác vụ mà watchdog phải dừng. Chưa xác minh được cách giới hạn bán kính và gỡ trong một tick. Tương tự, chưa dùng tác vụ `d` cho D5 vì chưa chứng minh dừng sạch. Khi đi rồi về theo tên, mục tiêu phải hiện trong cùng khu.
+
 **Mục tiêu:** Quạt tự lo cho bản thân (buff mình, bình MP, lên cấp), buff theo thứ tự ưu tiên hợp lý, và bớt giới hạn ở buff xa/bám theo.
 
 **Phụ thuộc:** Plan A, đặc biệt A8 (Quạt chết tự về).

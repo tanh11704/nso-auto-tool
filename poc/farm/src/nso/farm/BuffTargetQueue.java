@@ -55,6 +55,7 @@ public final class BuffTargetQueue {
         if(!Boolean.TRUE.equals(hint.get("available"))||Boolean.FALSE.equals(hint.get("assigned"))||Boolean.FALSE.equals(hint.get("stable"))||now<blocked.getOrDefault(key(hint),0L))return false;
         if(!(hint.get("observedAt") instanceof Number at)||now<at.longValue()||now-at.longValue()>5000)return false;
         boolean alive=number(hint,"hp")>0;
+        cfg=SkillScheduler.forTarget(cfg,hint);
         for(var skill:skills) {
             if(tripCasts.contains(key(hint)+":"+skill.learnedId()))continue;
             if(!"ALL_BUFF".equals(cfg.get("skills"))&&((List<?>)cfg.get("skills")).stream().noneMatch(v->((Number)v).intValue()==skill.id()))continue;

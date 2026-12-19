@@ -409,6 +409,7 @@ public final class WorkerMain {
                 case "mainQuest": return bridge.mainQuest(command);
                 case "daily": return bridge.daily(command);
                 case "taThu": return bridge.taThu(command);
+                case "rest": case "cave": case "reputation": return bridge.activity(command);
                 case "forge": return bridge.forge(command);
                 case "setServers": return bridge.setServers((java.util.List<?>)command.get("servers"));
                 case "frame": return framePng();

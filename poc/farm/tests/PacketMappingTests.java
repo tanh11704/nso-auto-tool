@@ -30,6 +30,15 @@ public final class PacketMappingTests {
     }
     static byte[] payload(Object packet)throws Exception{return (byte[])r.invoke("by","a",byte[].class,packet,new Class<?>[0]);}
     static int command(Object packet)throws Exception{return ((Byte)r.get("by","C",byte.class,packet))&255;}
+    static boolean npcPacket(List<Object> sent,int option)throws Exception{
+        var expected=capture(()->r.invoke("bK","a",void.class,singleton("bK"),new Class<?>[]{byte.class,int.class,int.class,int.class},(byte)0,7,1,option)).get(0);
+        int count=0;
+        for(Object packet:sent)if(command(packet)==command(expected)){
+            if(!Arrays.equals(payload(packet),payload(expected)))return false;
+            count++;
+        }
+        return count==1;
+    }
     static Object skill(int id,int kind)throws Exception {
         Object t=construct("bt"),s=construct("bj");
         put("bt","B",byte.class,t,(byte)id);put("bt","ao",int.class,t,kind);put("bt","n",String.class,t,"Fixture skill "+id);
@@ -102,6 +111,22 @@ public final class PacketMappingTests {
                 check(e.get("template").equals(2)&&e.get("type").equals(2)&&e.get("length").equals(90)&&e.get("param").equals(7),"effect fields "+e);
                 int left=(Integer)e.get("remaining");check(left>=68&&left<=70,"remaining computed like the client: "+left);
                 put("aM","A",type("cu"),self,construct("cu"));check(port.effects(self).isEmpty(),"empty effect list");
+                var ownPort=new LegacyGamePort(r);
+                var own=Data.copy(p);var settings=Data.section(own,"buff");
+                settings.put("targetName","notVisible");settings.put("selfBuff",true);settings.put("selfSkills",List.of(67));
+                ownPort.activate(own,true);ownPort.buffEffects(Map.of("67",2));
+                put("aM","A",type("cu"),self,effects);
+                long when=System.currentTimeMillis();
+                check(capture(()->ownPort.tickBuff(own,when)).isEmpty(),"covered self skill recast");
+                put("aM","A",type("cu"),self,construct("cu"));
+                var selfPackets=capture(()->ownPort.tickBuff(own,when+100));
+                var referenceSelf=capture(()->r.invoke("bK","dp",void.class,singleton("bK"),new Class<?>[0]));
+                check(selfPackets.size()==2&&command(selfPackets.get(1))==command(referenceSelf.get(0))&&Arrays.equals(payload(selfPackets.get(1)),payload(referenceSelf.get(0))),"self dp packet");
+                check(capture(()->ownPort.tickBuff(own,when+500)).isEmpty(),"shared interval");
+                settings.put("targetName","fixtureTarget");
+                check("BUFFING".equals(ownPort.tickBuff(own,when+12000).get("reason")),"target should precede self");
+                ownPort.deactivate();world();
+                ok("Plan D: self dp, server effect suppression, shared interval and target priority");
                 ok("real an/bp model: own effect template, length (ms/1000 in the client constructor) and remaining time read back");
             }
             char[] password="packet-fixture-canary".toCharArray();List<Object> loginPackets=capture(()->port.login("fixture",password));check(password[0]==0,"credential buffer");
@@ -271,6 +296,23 @@ public final class PacketMappingTests {
                     put("aM","bs",boolean.class,null,false);
                     var off=capture(()->r.invoke("aM","bN",void.class,self,new Class<?>[0]));
                     for(Object packet:off)check(command(packet)!=use,"ate with auto food off");
+                    int oldMp=(int)r.get("aM","cx",int.class,self),oldLevel=(int)r.get("aM","cw",int.class,self);
+                    try{
+                        var fan=Profiles.defaults("02");fan.put("role","BUFFER");
+                        Data.section(fan,"buff").put("targetName","fixtureTarget");
+                        bridge.apply(fan);port.activate(fan,true);
+                        int mpKind=((int[])r.get("bP","$np_vy7xTf",int[].class,null))[36];
+                        ((Object[])bag)[0]=observedItem(0,200,mpKind,1,1);
+                        put("aM","cw",int.class,self,10);
+                        for(int value:new int[]{20,19,-1}){
+                            put("aM","cx",int.class,self,Math.abs(value));put("aM","br",boolean.class,null,value>=0);
+                            put("a","f",int.class,null,0);
+                            var frames=capture(()->r.invoke("aM","bN",void.class,self,new Class<?>[0]));
+                            int count=0;for(Object pkt:frames)if(command(pkt)==use&&payload(pkt)[0]==0)count++;
+                            check(count==(value==19?1:0),"idle MP threshold "+value+" count="+count);
+                        }
+                        ok("Plan D: idle Fan MP potion below threshold only, disabled stays off");
+                    }finally{port.deactivate();put("aM","cx",int.class,self,oldMp);put("aM","cw",int.class,self,oldLevel);bridge.apply(fed);}
                 }finally{put("aM","b",bag.getClass(),self,oldBag);put("aM","A",type("cu"),self,oldEffects);}
                 ok("client's own update eats exactly the configured food level (type 18) when no food effect is active, and never with auto food off");
             }
@@ -314,12 +356,60 @@ public final class PacketMappingTests {
             }
             {
                 // Daily quests drive the client's own task o (chat "anv"): pushed on an EMPTY stack, so it pops back to nothing.
-                var daily=Profiles.defaults("01");port.activate(daily,false);check(port.grindActive(),"grinder before daily");
+                var daily=Profiles.defaults("01");
+                Object oldNpcs=r.get("bP","V",type("cu"),null),oldQuests=r.get("aM","D",type("cu"),self);
+                Object oldTemplates=r.get("cD","a",type("[Lbf;"),null);
+                short schoolBefore=(short)r.get("cF","W",short.class,null);
+                try{
+                    Object amejiTemplate=construct("bf"),amejiNPCs=construct("cu"),quests=construct("cu");
+                    put("bf","fc",int.class,amejiTemplate,7);put("bf","C",String.class,amejiTemplate,"Ameji");
+                    put("bf","a",String[][].class,amejiTemplate,new String[][]{{"Khác"},{"Nhiệm vụ Danh Vọng","Hủy","Nhận nhiệm vụ","Trả nhiệm vụ"}});
+                    Object[] amejiTemplates=(Object[])java.lang.reflect.Array.newInstance(type("bf"),8);amejiTemplates[7]=amejiTemplate;
+                    put("cD","a",type("[Lbf;"),null,amejiTemplates);
+                    add(amejiNPCs,type("cD").getConstructor(int.class,int.class,int.class,int.class,int.class).newInstance(0,1,100,100,7));
+                    put("bP","V",type("cu"),null,amejiNPCs);put("aM","D",type("cu"),self,quests);put("cF","W",short.class,null,(short)1);
+                    var a=port.ameji;a.start(1,1000);
+                    var request=capture(()->a.tick(1001));
+                    check(npcPacket(request,1)&&capture(()->a.tick(2000)).isEmpty(),"Ameji accept once "+a.status());
+                    Object commission=type("bn").getConstructor(byte.class,int.class,int.class,String.class,String.class,int.class,int.class)
+                        .newInstance((byte)3,0,4,"Nhiệm vụ Danh vọng","Ameji",6,22);
+                    add(quests,commission);put("cF","W",short.class,null,(short)22);a.tick(3000);
+                    check(port.grindActive()&&"HUNTING".equals(a.status().get("phase")),"Ameji hunt "+a.status());
+                    put("bn","bR",int.class,commission,4);put("cF","W",short.class,null,(short)1);
+                    var submit=capture(()->a.tick(4000));
+                    check(npcPacket(submit,2)&&!port.grindActive()&&capture(()->a.tick(5000)).isEmpty(),"Ameji submit once");
+                    clear(quests);a.tick(6000);check("DONE".equals(a.status().get("result")),"no hand-in confirmation");
+                    ok("Plan E Ameji: real NPC interaction with synthetic menu and quest, targeted hunt, submit once and await removal");
+                }finally{
+                    port.ameji.finish("STOPPED");put("cD","a",type("[Lbf;"),null,oldTemplates);put("bP","V",type("cu"),null,oldNpcs);
+                    put("aM","D",type("cu"),self,oldQuests);put("cF","W",short.class,null,schoolBefore);
+                }
+                int oldLv=(int)r.get("aM","cw",int.class,self),oldTurns=(int)r.get("aM","cY",int.class,self);
+                Object oldParty=r.get("bP","L",type("cu"),null);
+                try{
+                    put("bP","L",type("cu"),null,construct("cu"));
+                    put("aM","cw",int.class,self,50);put("aM","cY",int.class,self,1);
+                    check(((int[])r.get("w","$np_G3G8yH",int[].class,null))[9]==280,"token");
+                    put("aM","cY",int.class,self,0);
+                    try{port.startCave(daily);throw new AssertionError("cave without turns");}
+                    catch(IllegalStateException expected){check("CAVE_NO_TURNS".equals(expected.getMessage()),"wrong cave refusal");}
+                    put("aM","cY",int.class,self,1);port.startCave(daily);
+                    Object cave=r.get("B","c",type("c"),null);
+                    check(type("j").isInstance(cave)&&r.get("c","a",type("c"),cave)==null,"cave isolated");
+                    port.stopCave();check(r.get("B","c",type("c"),null)==null,"cave stop");
+                    ok("Plan E cave task j starts alone and stops, token ID pinned");
+                }finally{port.stopCave();put("aM","cw",int.class,self,oldLv);put("aM","cY",int.class,self,oldTurns);put("bP","L",type("cu"),null,oldParty);}
+                port.activate(daily,false);check(port.grindActive(),"grinder before daily");
                 var started=port.startDaily(daily);Object task=r.get("B","c",type("c"),null);
                 check(type("o").isInstance(task)&&r.get("c","a",type("c"),task)==null,"quest task not alone on the stack");
                 check(((Number)r.get("B","aF",int.class,null)).intValue()==-1,"attack range still limited while questing");
                 check(!port.grindActive()&&Boolean.TRUE.equals(started.get("running"))&&Boolean.TRUE.equals(r.get("B","ac",boolean.class,null)),"daily start state "+started);
                 r.invoke("o","j",void.class,null,new Class<?>[]{String.class},"Đây là lần nhận nhiệm vụ thứ 7 trong ngày hôm nay. Mỗi ngày được nhận tối đa 20 lần con nhé.");
+                Object other=type("bn").getConstructor(byte.class,int.class,int.class,String.class,String.class,int.class,int.class)
+                    .newInstance((byte)0,0,1,"other","other",255,255);
+                put("o","a",type("bn"),task,other);
+                check("OTHER".equals(port.dailyStatus().get("questKind")),"non-kill quest");
+                put("o","a",type("bn"),task,null);
                 check(((Number)port.dailyStatus().get("count")).intValue()==7,"headmaster count text not parsed by the real engine");
                 r.invoke("o","j",void.class,null,new Class<?>[]{String.class},"Hôm nay con đã làm hết nhiệm vụ ta giao. Hãy quay lại vào ngày hôm sau.");
                 long until=System.currentTimeMillis()+5000;
@@ -347,6 +437,7 @@ public final class PacketMappingTests {
                     check(type("v").isInstance(task)&&task==r.get("B","a",type("v"),null)&&r.get("c","a",type("c"),task)==null,"Tà Thú task not alone on the stack");
                     check(((Number)r.get("B","aF",int.class,null)).intValue()==-1,"attack range still limited while hunting");
                     check(!port.grindActive()&&Boolean.TRUE.equals(started.get("running"))&&((Number)started.get("remaining")).intValue()==2&&Boolean.FALSE.equals(started.get("hasQuest")),"Tà Thú start state "+started);
+                    port.huntZone(7);check((int)r.get("c","G",int.class,task)==7,"hunt route");
                     check("Auto Tà Thú".equals(task.toString()),"task name "+task);
                     port.stopTaThu();check(r.get("B","c",type("c"),null)==null&&!Boolean.TRUE.equals(port.taThuStatus().get("running")),"stopTaThu");
                     var fanHunt=Data.copy(p);fanHunt.put("role","BUFFER");

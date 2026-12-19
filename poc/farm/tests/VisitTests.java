@@ -72,6 +72,18 @@ public final class VisitTests {
         check(BuffPolicy.decide(fan,Map.of("inGame",true),Map.of("inGame",false),false).buffActive(),"station disabled before return");ok("old profiles retain behaviour; visit automation remains enabled while target is away");
         var configured=profile("01","fan",true);var destination=profile("02","fighter",false);
         Profiles.validate("01",configured,Map.of("02",destination),Map.of(),Set.of("Bokken","Tessen"));
+        var legacy=Data.copy(configured);var settings=Data.section(legacy,"buff");
+        for(String key:List.of("skillOrder","perTarget","selfBuff","selfSkills","grindWhenIdle","idleGrindRange","followMaxSearchesPerHour"))settings.remove(key);
+        settings.put("farBuff",true);settings.put("returnAfterBuff",false);
+        var upgraded=Profiles.validate("01",legacy,Map.of("02",destination),Map.of(),Set.of("Bokken"));
+        var merged=Data.section(upgraded,"buff");
+        check(Profiles.buffTrips(upgraded)&&"ROUND_ROBIN".equals(merged.get("skillOrder"))&&!Data.bool(merged,"selfBuff")&&Data.integer(merged,"followMaxSearchesPerHour",0,3600)==20,"D migration");
+        merged.put("perTarget",Map.of("02",List.of(67,10)));
+        Profiles.validate("01",upgraded,Map.of("02",destination),Map.of(),Set.of("Bokken"));
+        merged.put("perTarget",Map.of("03",List.of(67)));
+        try{Profiles.validate("01",upgraded,Map.of("02",destination),Map.of(),Set.of("Bokken"));throw new AssertionError("unselected override");}
+        catch(IllegalArgumentException ex){check(ex.getMessage().equals("BUFF_TARGET_SLOT_NOT_SELECTED"),ex.toString());}
+        ok("Plan D migration, automatic far trips and selected slots only");
         for(String mode:List.of("self","missing","server","duplicate","type")) {
             var invalid=Data.copy(configured);var other=Data.copy(destination);
             if(mode.equals("self"))Data.section(invalid,"buff").put("targetSlots",List.of("01"));
@@ -219,8 +231,20 @@ public final class VisitTests {
             owners.clear();
             for(int i=0;i<2;i++)for(Object row:(List<?>)Data.section(Data.map(m.statuses().get(i)),"snapshot").get("sharedTargets"))if(Data.bool(Data.map(row),"assigned"))owners.merge(Data.str(Data.map(row),"sourceSlot"),1,Integer::sum);
             check(owners.equals(Map.of("03",1,"04",1)),"joining Fan did not rebalance: "+owners);
+            var timers=new ArrayList<Runnable>();m.stableTimer(timers::add);
             workers.get("03").request(Map.of("cmd","simulate","map",16));clock.addAndGet(1000);m.tick();clock.addAndGet(1000);m.tick();
             var h=Data.map(((List<?>)Data.section(Data.map(m.statuses().get(1)),"snapshot").get("sharedTargets")).get(0));check(!Data.bool(h,"stable"),"route change did not wait for stability");
+            check(!timers.isEmpty(),"missing stability timer");
+            for(int delay:new int[]{499,1}){
+                clock.addAndGet(delay);timers.forEach(Runnable::run);
+                int stableOwners=0;
+                for(String id:List.of("01","02"))for(Object raw:(List<?>)Data.map(ProcessWorker.result(workers.get(id).snapshot())).get("sharedTargets")){
+                    var row=Data.map(raw);
+                    if("03".equals(row.get("sourceSlot"))&&Data.bool(row,"assigned")&&Data.bool(row,"stable"))stableOwners++;
+                }
+                check(stableOwners==(delay==499?0:1),"early or missing location push");
+            }
+            ok("Plan D: no hint at 1499 ms, assigned Fan receives stable route at 1500 ms without supervisor tick");
         }
         ok("four offline JVMs exchange per-target positions, split ownership, reassign after stop and wait on changed routes; checked slots cannot be deleted");
     }

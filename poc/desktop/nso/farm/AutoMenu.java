@@ -53,8 +53,8 @@ final class AutoMenu {
                 else sessionCommand(c);
             }));
         }else{
-            var mode=choice(f,"Chế độ",prefs.getInt("mode",DesktopSession.GRIND),"Theo dõi / Farm đá","Đánh quái tại bãi hiện tại","Quạt tại chỗ");
-            f.append("Farm đá: bật Theo dõi, rồi chọn bãi và nâng cấp. Quạt: đứng tại điểm chờ trước khi bật.");
+            var mode=choice(f,"Chế độ",prefs.getInt("mode",DesktopSession.GRIND),"Theo dõi / Farm đá","Đánh quái tại bãi hiện tại","Quạt buff");
+            f.append("Farm đá: bật Theo dõi, rồi chọn bãi và nâng cấp. Cài di chuyển và skill trong mục Quạt buff.");
             f.append("Đánh quái · Hồi sinh");
             var remap=choice(f,"Hồi sinh khi đánh quái",prefs.getInt("remap",1),"Chờ đồng đội","Về làng rồi quay lại");
             var wait=number(f,"Chờ hồi sinh (giây)",prefs.getInt("wait",60));
@@ -204,7 +204,9 @@ final class AutoMenu {
     void openLevels(){open(false,true);}
     void open(boolean ops){open(ops,false);}
     private void open(boolean ops,boolean levels){open(ops,levels,false);}
-    private void open(boolean ops,boolean levels,boolean farm){
+    private void open(boolean ops,boolean levels,boolean farm){open(ops,levels,farm,false);}
+    private void open(boolean ops,boolean levels,boolean farm,boolean fan){open(ops,levels,farm,fan,false);}
+    private void open(boolean ops,boolean levels,boolean farm,boolean fan,boolean day){
         safe(()->{
             canvas=(Displayable)r.get("cj","a",r.type("cj"),null);
             if(!port.inGame()&&session!=null){operations();return;}
@@ -217,6 +219,8 @@ final class AutoMenu {
             String identity=r.get("nso.GameMidlet","a",String.class,null)+"/"+r.get("aM","s",String.class,self);
             prefs=Preferences.userNodeForPackage(AutoMenu.class).node(java.util.UUID.nameUUIDFromBytes(identity.getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString());
             if(session==null)session=new DesktopSession(this,key);
+            if(day){session.day.open();return;}
+            if(fan){session.fan.open(false);return;}
             if(farm){session.farm.home();return;}
             if(levels){new LevelMenu(this,session).home();return;}
             if(ops){operations();return;}
@@ -235,7 +239,7 @@ final class AutoMenu {
             canvas=(Displayable)r.get("cj","a",r.type("cj"),null);
             List menu=new List("Tự động",List.IMPLICIT);
             menu.append("Farm tự động",null);menu.append("Lên cấp",null);
-            menu.append("Farm đá",null);menu.append("Vận hành 24/7",null);
+            menu.append("Farm đá",null);menu.append("Vận hành 24/7",null);menu.append("Quạt buff",null);menu.append("Nhiệm vụ ngày",null);
             menu.addCommand(exit);
             menu.setCommandListener((cmd,d)->{
                 if(cmd==exit){game();return;}
@@ -244,6 +248,8 @@ final class AutoMenu {
                     case 1 -> openLevels();
                     case 2 -> open();
                     case 3 -> open(true);
+                    case 4 -> open(false,false,false,true);
+                    case 5 -> open(false,false,false,false,true);
                 }
             });
             show(menu);

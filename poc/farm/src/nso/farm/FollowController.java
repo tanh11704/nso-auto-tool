@@ -9,6 +9,13 @@ public final class FollowController {
     public record Context(boolean inGame,boolean alive,boolean travelling,int map,int zone,int wantedMap,
                           int x,int y,String wantedName,Target target,int rangeX,int rangeY,int zoneCount) {}
     public record Action(Kind kind,String reason,int first,int second) {}
+    private final ArrayDeque<Long> searches=new ArrayDeque<>();
+    private int hourlyLimit=20;
+    public void hourlyLimit(int limit){hourlyLimit=limit;}
+    public int searches(long now){
+        while(!searches.isEmpty()&&now-searches.peekFirst()>=3600000L)searches.removeFirst();
+        return searches.size();
+    }
     private String wanted="";
     private String knownRoute="";
     private int zoneAttempts;
@@ -111,6 +118,8 @@ public final class FollowController {
         if(now-lostSince<3000)return waitFor("FOLLOW_WAITING_VISIBILITY");
         if(now<nextAction)return waitFor("FOLLOW_ZONE_COOLDOWN");
         if(c.zoneCount==1)return waitFor("WAITING_TARGET");
+        if(searches(now)>=hourlyLimit)return waitFor("FOLLOW_GAVE_UP");
+        searches.addLast(now);
         pendingZone=nextZone(c);pendingUntil=now+12000;nextAction=now+6000;
         return new Action(Kind.ZONE,"FOLLOW_SEARCHING_ZONE",pendingZone,0);
     }

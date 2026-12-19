@@ -15,6 +15,8 @@ run() {
   java -Djava.awt.headless=true -Dnso.poc.home="$here" -cp "$out/test-classes:$out/nso-poc.jar:$here/../NSO-CLI/lib/MICRO_NST.jar" nso.farm.BridgeTests "$out/nso-poc.jar" || return
   node --check "$here/farm/resources/farm/app.js" || return
   node "$here/farm/tests/UIVisitTests.js" || return
+  node "$here/farm/tests/UICaveTests.js" || return
+  node "$here/farm/tests/UIScheduleTests.js" || return
   node "$here/farm/tests/UIAuthTests.js" || return
   node "$here/farm/tests/UISettingsTests.js" || return
   node "$here/farm/tests/UICatalogTests.js" || return

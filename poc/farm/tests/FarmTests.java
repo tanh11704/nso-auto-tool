@@ -673,15 +673,15 @@ public final class FarmTests {
                     check(Files.readString(policyFile).equals(approvedBytes),"preflight revoked or renewed policy");
                     check(!response.body().contains("reuse-secret-canary"),"credential leak");
                 }
-                Data.section(edited,"buff").put("farBuff",true);
+                Data.section(edited,"buff").put("grindWhenIdle",true);
                 var invalidPut=HttpRequest.newBuilder(URI.create(base+"/api/slots/01/profile")).header("Authorization","Bearer "+token).header("Content-Type","application/json").PUT(HttpRequest.BodyPublishers.ofString(Json.write(edited))).build();
                 check(client.send(invalidPut,HttpResponse.BodyHandlers.ofString()).statusCode()==200,"configuration edit blocked");
                 var diagnostic=HttpRequest.newBuilder(URI.create(base+"/api/slots/01/prepare-p5")).header("Authorization","Bearer "+token).POST(HttpRequest.BodyPublishers.noBody()).build();
                 var invalid=Data.object(client.send(diagnostic,HttpResponse.BodyHandlers.ofString()).body());
                 check(Data.bool(invalid,"networkApprovalActive")&&!Data.bool(invalid,"networkEnabled")&&!Data.bool(invalid,"secondaryAccountConfirmationRequired"),"unsupported option incorrectly revoked approval");
-                check(((List<?>)invalid.get("blocking")).equals(List.of("UNSUPPORTED_FAR_BUFF")),"unsupported option requested another approval");
+                check(((List<?>)invalid.get("blocking")).equals(List.of("UNSUPPORTED_IDLE_GRIND")),"unsupported option requested another approval");
                 check(Files.readString(policyFile).equals(approvedBytes),"diagnostic changed policy");
-                Data.section(edited,"buff").put("farBuff",false);
+                Data.section(edited,"buff").put("grindWhenIdle",false);
                 var reset=HttpRequest.newBuilder(URI.create(base+"/api/slots/01/profile")).header("Authorization","Bearer "+token).header("Content-Type","application/json").PUT(HttpRequest.BodyPublishers.ofString(Json.write(edited))).build();
                 check(client.send(reset,HttpResponse.BodyHandlers.ofString()).statusCode()==200,"reset fixture");
                 var request=HttpRequest.newBuilder(URI.create(base+"/api/slots")).header("Authorization","Bearer "+token).build();
@@ -1148,6 +1148,55 @@ public final class FarmTests {
             rejects(()->Profiles.validate("02",fan,Map.of(),Map.of(),servers),"TA_THU_GRINDER_ONLY");
             var noon=java.time.LocalDateTime.of(2026,12,8,12,0);
             check(DailyQuestController.due(on,"taThu","",noon)&&!DailyQuestController.due(on,"taThu","2026-12-08",noon)&&!DailyQuestController.due(on,"",noon),"due per section");
+        });
+        test("Plan E quest kind, bounded searches and Ameji menu safety",()->{
+            check(Ameji.findMenu(new String[][]{{"Khác","Nhận nhiệm vụ","Trả nhiệm vụ"}})==null,"wrong menu");
+            check(Ameji.findMenu(new String[][]{{"Nhiệm vụ Danh vọng","Nhận nhiệm vụ","Nhận nhiệm vụ","Trả nhiệm vụ"}})==null,"ambiguous menu");
+            var q=new DailyQuestController();q.start("MANUAL",1,0,10000);q.started(10000);
+            check(q.tick(Map.of("daily",Map.of("running",true,"questKind","OTHER")),11000).kind()==DailyQuestController.Kind.STOP&&q.result().equals("UNSUPPORTED_QUEST_KIND"),"other quest");
+            q=new DailyQuestController(DailyQuestController.Spec.TA_THU);q.start("MANUAL",1,0,10000);q.started(10000);q.limits(1,3,Long.MAX_VALUE);
+            var snap=Map.<String,Object>of("map",22,"zone",3,"taThu",Map.of("running",true,"hasQuest",true,"questMap",22,"mobVisible",false,"progress",0));
+            q.tick(snap,11000);q.tick(snap,12000);
+            check(q.tick(snap,191999).kind()==DailyQuestController.Kind.NONE&&q.tick(snap,192000).value()==4,"search at 3 minutes");
+            check(q.tick(snap,372000).kind()==DailyQuestController.Kind.NONE,"search cap");
+        });
+        test("Plan E Tà Thú requests a new zone through the worker while the hunt stays active",()->{
+            var clock=new AtomicLong(1000000);var workers=new HashMap<String,ProcessWorker>();
+            var work=Files.createTempDirectory(nso.poc.common.Platform.runtimeRoot(),"hunt-");
+            try(var m=new SlotManager(Files.createTempDirectory("zones"),id->{var w=new ProcessWorker(work.resolve(id),true);workers.put(id,w);return w;},new Secrets.Memory(),true,clock::get)){
+                m.save("01",profile("01"));m.start("01");m.tick();m.taThu("01","start");m.tick();
+                workers.get("01").request(Map.of("cmd","simulate","map",30,"zone",2,"taThuStepMs",600000));
+                clock.addAndGet(1000);m.tick();clock.addAndGet(1000);m.tick();clock.addAndGet(180000);m.tick();
+                clock.addAndGet(1000);m.tick();
+                var snap=Data.section(first(m),"snapshot");
+                check(((Number)snap.get("zone")).intValue()==3&&Data.bool(Data.section(snap,"taThu"),"running"),"hunt zone "+snap.get("zone"));
+            }
+        });
+        test("Plan E overlap, cave, Ameji and rest across midnight survive restart",()->{
+            var clock=new AtomicLong(java.time.Instant.parse("2026-12-08T23:59:00Z").toEpochMilli());
+            Path root=Files.createTempDirectory("day-plan"),work=Files.createTempDirectory(nso.poc.common.Platform.runtimeRoot(),"planE-");
+            for(int pass=0;pass<2;pass++)try(var m=new SlotManager(root,id->new ProcessWorker(work.resolve(id),true),new Secrets.Memory(),true,clock::get)){
+                m.zone(java.time.ZoneOffset.UTC);
+                if(pass==0){
+                    var p=profile("01");
+                    Data.section(p,"schedule").put("items",List.of(new DayPlan.Item("CAVE","23:59",5).json(),
+                        new DayPlan.Item("REPUTATION","23:59",5).json(),new DayPlan.Item("REST","23:59",2).json()));
+                    m.save("01",p);
+                }
+                m.start("01");m.tick();clock.addAndGet(1000);m.tick();
+                if(pass==0){
+                    check(Data.section(first(m),"cave").get("phase").equals("QUESTING"),"cave first "+first(m).get("reason"));
+                    for(int i=0;i<20;i++){clock.addAndGet(1000);m.tick();}
+                    check(Data.section(first(m),"rest").get("phase").equals("QUESTING"),"overlap "+first(m).get("reason"));
+                    clock.set(java.time.Instant.parse("2026-12-09T00:00:20Z").toEpochMilli());
+                }else{
+                    check(Data.section(first(m),"rest").get("phase").equals("QUESTING"),"midnight rest");
+                    clock.addAndGet(45000);
+                    for(int i=0;i<6;i++){clock.addAndGet(1000);m.tick();}
+                    var history=Data.section(first(m),"scheduleResults");
+                    for(String kind:List.of("CAVE","REPUTATION","REST"))check("DONE".equals(history.get("2026-12-08/"+kind+"@23:59")),"missing item "+history);
+                }
+            }
         });
         test("Tà Thú with a fake worker: after the daily quests, every turn, back to the grind map, once a day, refusals",()->{
             AtomicLong clock=new AtomicLong(java.time.Instant.parse("2026-12-08T06:59:00Z").toEpochMilli());Path root=Files.createTempDirectory("nso-tathu");

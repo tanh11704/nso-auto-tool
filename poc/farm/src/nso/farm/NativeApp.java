@@ -364,7 +364,7 @@ public final class NativeApp {
         for(int i=0;i<values.length;i++)text(view,"reputation-"+i,labels[i+1],r.get("aM",values[i],int.class,self).toString(),11,TextField.NUMERIC|TextField.UNEDITABLE,value->{});
         for(var row:List.of(new String[]{"cH",labels[0]},new String[]{"cS",labels[11]},new String[]{"cT",labels[12]},new String[]{"cY",labels[16]}))
             text(view,"reputation-"+row[0],row[1]+(row[0].equals("cS")?"(/20)":""),r.get("aM",row[0],int.class,self).toString(),11,TextField.NUMERIC|TextField.UNEDITABLE,value->{});
-        fields(view).add(Map.of("type","text","label","","text","Số liệu hiện có trong client. Yêu cầu cập nhật gửi lệnh đọc thông tin chính nhân vật; chờ phản hồi rồi Làm mới số liệu. Chưa xác định được chức năng tự làm nhiệm vụ danh vọng riêng trong bản PC."));
+        fields(view).add(Map.of("type","text","label","","text","Số liệu hiện có trong client. Yêu cầu cập nhật gửi lệnh đọc thông tin chính nhân vật; chờ phản hồi rồi Làm mới số liệu. Mở tab Danh vọng trong cài đặt để bật tự làm nhiệm vụ Ameji."));
         String id="action-"+view.actions.size();actions(view).add(Map.of("id",id,"label","Làm mới số liệu","commandType",Command.SCREEN));view.actions.put(id,()->{});
         id="action-"+view.actions.size();actions(view).add(Map.of("id",id,"label","Yêu cầu cập nhật từ server","commandType",Command.SCREEN));
         view.actions.put(id,()->{

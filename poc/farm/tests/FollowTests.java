@@ -11,6 +11,14 @@ public final class FollowTests {
     private static FollowController.Target target(int x,int y){return new FollowController.Target("leader",15,5,x,y);}
     private static void ok(String name){pass++;System.out.println("PASS "+name);}
     public static void main(String[] args)throws Exception {
+        var limited=new FollowController();limited.hourlyLimit(1);
+        var missing=context(15,5,10,10,null);
+        limited.choose(missing,0);
+        check(limited.choose(missing,3000).kind()==FollowController.Kind.ZONE,"first search");
+        limited.reset();limited.choose(missing,16000);
+        check(limited.choose(missing,20000).reason().equals("FOLLOW_GAVE_UP"),"reset bypassed hourly limit");
+        check(limited.choose(missing,3603000).kind()==FollowController.Kind.ZONE,"rolling hour");
+        ok("Plan D external searches stop at the hourly budget, then resume");
         var f=new FollowController();var c=context(15,5,100,100,target(150,100));
         check(f.choose(c,0).reason().equals("FOLLOW_IN_RANGE"),"in-range movement");ok("visible target already in skill range causes no movement");
         f.reset();c=context(15,5,0,100,target(1000,100));var a=f.choose(c,0);

@@ -147,6 +147,9 @@ public final class FarmDaemon implements AutoCloseable {
         http.setExecutor(executor);
         http.createContext("/",this::handle);
         var expired=new java.util.concurrent.atomic.AtomicBoolean();
+        manager.stableTimer(send->supervisor.schedule(()->{
+            if(!closed&&(p5==null||java.time.Instant.now().isBefore(p5.deadline())))send.run();
+        },1500,TimeUnit.MILLISECONDS));
         supervisor.scheduleWithFixedDelay(()->{
             if(p5!=null&&!java.time.Instant.now().isBefore(p5.deadline())) {
                 if(expired.compareAndSet(false,true))for(String id:p5.allowedSlots())try{manager.expireP5(id);}catch(Exception ignored){}
@@ -538,6 +541,9 @@ public final class FarmDaemon implements AutoCloseable {
                         manager.stop(id);
                         ok(x);
                         return;
+                    }
+                    if((op.equals("cave")||op.equals("reputation"))&&method.equals("POST")){
+                        json(x,200,manager.activity(id,op,Data.str(body(x),"action")));return;
                     }
                     if(op.equals("daily")&&method.equals("POST")){
                         json(x,200,manager.daily(id,Data.str(body(x),"action")));

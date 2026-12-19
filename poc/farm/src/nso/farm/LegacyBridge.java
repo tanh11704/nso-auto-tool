@@ -198,7 +198,7 @@ public final class LegacyBridge {
             m.putAll(progression.telemetry());
             m.put("mainQuest",port.mainQuestStatus());
             m.put("daily",port.dailyStatus());
-            m.put("taThu",port.taThuStatus());
+            m.put("taThu",port.taThuStatus());m.put("cave",port.caveStatus());m.put("reputation",port.ameji.status());
         }
         m.put("hudHidden",LegacyGuardAgent.hudHidden());
         m.put("loginPhase",login.phase().name());
@@ -291,7 +291,27 @@ public final class LegacyBridge {
             default: throw new IllegalArgumentException("UNSUPPORTED_DAILY_ACTION");
         }
     }
-    /** Tà Thú for a GRINDER: the same shape as {@link #daily}, driving the client's own task v. */
+    /** Mutually exclusive activities use the same travel and return commands as the daily task. */
+    public Map<String,Object> activity(Map<String,Object> command)throws Exception{
+        requireGameplay();
+        if(trip.busy()||appControl||profile==null||!"GRINDER".equals(profile.get("role")))throw new IllegalStateException("ACTIVITY_NOT_READY");
+        String kind=Data.str(command,"cmd");
+        switch(Data.str(command,"action")){
+            case "start"->{
+                switch(kind){
+                    case "cave"->port.startCave(profile);
+                    case "reputation"->port.ameji.start(Data.integer(Data.section(profile,kind),"schoolMap",0,254),System.currentTimeMillis());
+                    case "rest"->{port.deactivate();port.travel(DailyQuestController.REST_MAP);}
+                    default->throw new IllegalArgumentException("INVALID_ACTIVITY");
+                }
+            }
+            case "stop"->{if(kind.equals("cave"))port.stopCave();if(kind.equals("reputation"))port.ameji.finish("STOPPED");}
+            case "travel"->{return port.travel(Data.integer(command,"map",0,255));}
+            case "zone"->{return port.changeZone(Data.integer(command,"zone",0,127));}
+            default->throw new IllegalArgumentException("INVALID_ACTIVITY");
+        }
+        return Map.of("accepted",true);
+    }
     public Map<String,Object> taThu(Map<String,Object> command)throws Exception {
         requireGameplay();
         if(trip.busy())throw new IllegalStateException("FARM_TRIP_ACTIVE");
@@ -302,7 +322,7 @@ public final class LegacyBridge {
             case "start": return port.startTaThu(profile);
             case "stop": return port.stopTaThu();
             case "travel": return port.travel(Data.integer(command,"map",0,255));
-            case "zone": return port.changeZone(Data.integer(command,"zone",0,127));
+            case "zone": return port.huntZone(Data.integer(command,"zone",0,127));
             default: throw new IllegalArgumentException("UNSUPPORTED_TA_THU_ACTION");
         }
     }
@@ -355,13 +375,14 @@ public final class LegacyBridge {
     /** Dotted profile paths the dashboard must keep off, and those a GRINDER must keep on. */
     public static List<String> unsupportedPaths(){
         var paths=new ArrayList<String>();for(String f:UNSUPPORTED_SUPPORT)paths.add("support."+f);
-        for(String f:UNSUPPORTED_COMBAT)paths.add("combat."+f);return List.copyOf(paths);
+        for(String f:UNSUPPORTED_COMBAT)paths.add("combat."+f);paths.add("buff.grindWhenIdle");return List.copyOf(paths);
     }
     public static List<String> grinderRequiredPaths(){
         return List.of();
     }
     public static void validateActivation(Map<String,Object> p) {
         var support=Data.section(p,"support");var combat=Data.section(p,"combat");var buff=Data.section(p,"buff");
+        if(Boolean.TRUE.equals(buff.get("grindWhenIdle")))throw new IllegalArgumentException("UNSUPPORTED_IDLE_GRIND");
         for(String field:UNSUPPORTED_SUPPORT)
             if(Data.bool(support,field))throw new IllegalArgumentException("UNSUPPORTED_SETTING");
         foodLevel(p);
@@ -386,6 +407,8 @@ public final class LegacyBridge {
         if(appControl){if(profile!=null&&port.inGame())observation.poll(System.currentTimeMillis());return Map.of("reason","APP_CONTROL");}
         if(profile!=null && port.inGame()) {
             observation.checkFoodMap();
+            if(port.ameji.active()){port.ameji.tick(System.currentTimeMillis());return port.ameji.status();}
+            if(port.tickCave(profile,System.currentTimeMillis()))return port.caveStatus();
             if(port.tickSelfRecovery(profile,System.currentTimeMillis()))return Map.of("reason",port.buffReason());
             if(forge.running()){forge.tick(profile,System.currentTimeMillis());return Map.of("reason","FORGE_RUNNING");}
             if("GRINDER".equals(profile.get("role"))&&!automation.busy()&&trip.tick(profile,System.currentTimeMillis()))
@@ -445,6 +468,7 @@ public final class LegacyBridge {
     }
     public Map<String,Object> returnToVillage()throws Exception {requireGameplay();return port.returnToVillage();}
     public Map<String,Object> deactivate()throws Exception {
+        if(port.ameji.active())port.ameji.finish("STOPPED");
         login.close();if(forge.running())forge.stop("STOPPED");port.deactivate();trip.reset();farmPolicy.restore();return Map.of("activated",false,"buffActive",false,"grindActive",false);
     }
     public Map<String,Object> appControl(boolean enabled)throws Exception {

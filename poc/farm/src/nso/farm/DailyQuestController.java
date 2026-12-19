@@ -27,6 +27,9 @@ public final class DailyQuestController {
     /** prefix: reason/status code prefix. section: the snapshot key the worker reports the task in. */
     public record Spec(String prefix,String section,String countKey,boolean repeat) {
         public static final Spec MAIN_QUEST=new Spec("MAIN_QUEST","mainQuest","questIndex",false);
+        public static final Spec CAVE=new Spec("CAVE","cave","score",false);
+        public static final Spec REPUTATION=new Spec("REPUTATION","reputation","progress",false);
+        public static final Spec REST=new Spec("REST","rest","minutes",false);
         public static final Spec DAILY=new Spec("DAILY","daily","count",false);
         public static final Spec TA_THU=new Spec("TA_THU","taThu","remaining",true);
     }
@@ -46,7 +49,11 @@ public final class DailyQuestController {
     private List<Object> progressKey=List.of();
     private boolean sawRunning;
     private int rounds,roundStartCount=-1;
-    private long noQuestSince;
+    private long noQuestSince,missingSince,deadline=Long.MAX_VALUE;
+    static final int REST_MAP=22;
+    private int lastRequested=-1;
+    private int maxSearches=5,waitMinutes=3,searches,lastProgress=-1;
+    void limits(int tries,int minutes,long until){maxSearches=tries;waitMinutes=minutes;deadline=until;}
 
     public DailyQuestController(){this(Spec.DAILY);}
     public DailyQuestController(Spec spec){this.spec=Objects.requireNonNull(spec);}
@@ -63,6 +70,7 @@ public final class DailyQuestController {
     public void start(String trigger,int returnMap,int returnZone,long now) {
         if(active())throw new IllegalStateException(spec.prefix()+"_ALREADY_RUNNING");
         if(returnMap<0||returnMap>255||returnZone<-1||returnZone>127)throw new IllegalArgumentException("INVALID_RETURN_MAP");
+        searches=0;missingSince=0;lastProgress=lastRequested=-1;deadline=Long.MAX_VALUE;
         this.trigger=trigger;this.returnMap=returnMap;this.returnZone=returnZone;
         phase=Phase.STARTING;startedAt=progressAt=phaseAt=now;lastCommandAt=zoneCommandAt=0;zoneTries=0;count=-1;
         progressKey=List.of();sawRunning=false;result="";reason=code("STARTING");rounds=0;roundStartCount=-1;noQuestSince=0;
@@ -93,20 +101,47 @@ public final class DailyQuestController {
             case IDLE: return Action.none("");
             case STARTING:
                 if(now-phaseAt>START_ACK_MS){finishQuests("START_TIMEOUT",now);return tick(snapshot,now);}
-                if(now-lastCommandAt<5_000L)return Action.none(reason);
+                if(lastCommandAt>0&&now-lastCommandAt<5_000L)return Action.none(reason);
                 // The turn counter before this round's START: a round that did not lower it took no new quest.
                 if(section(snapshot).get(spec.countKey()) instanceof Number n)roundStartCount=n.intValue();
                 lastCommandAt=now;return new Action(Kind.START,-1,code("STARTING"));
             case QUESTING: {
+                if(spec==Spec.REST){
+                    if(now>=deadline){finishQuests(intValue(snapshot.get("map"))==REST_MAP?"DONE":"REST_NOT_REACHED",now);return tick(snapshot,now);}
+                    if(intValue(snapshot.get("map"))!=REST_MAP&&!Boolean.TRUE.equals(snapshot.get("travelActive"))&&now-lastCommandAt>=TRAVEL_RETRY_MS){
+                        lastCommandAt=now;return new Action(Kind.TRAVEL,REST_MAP,code("TRAVEL"));
+                    }
+                    return Action.none(code("RESTING"));
+                }
+                if(now>=deadline){finishQuests("TIMEOUT",now);return new Action(Kind.STOP,-1,reason);}
                 Map<String,Object> quest=section(snapshot);
                 boolean running=Boolean.TRUE.equals(quest.get("running"));
+                if(spec==Spec.REPUTATION&&!running&&quest.get("result") instanceof String outcome&&!outcome.isEmpty()){
+                    finishQuests(outcome,now);return tick(snapshot,now);
+                }
                 if(quest.get(spec.countKey()) instanceof Number n)count=n.intValue();
                 if(running) {
                     sawRunning=true;
-                    List<Object> key=Arrays.asList(quest.get(spec.countKey()),quest.get("progress"),quest.get("questMap"),snapshot.get("map"),snapshot.get("zone"),snapshot.get("exp"));
+                    if(spec==Spec.DAILY&&"OTHER".equals(quest.get("questKind"))&&!(intValue(quest.get("target"))>0&&intValue(quest.get("progress"))>=intValue(quest.get("target")))){
+                        finishQuests("UNSUPPORTED_QUEST_KIND",now);return new Action(Kind.STOP,-1,reason);
+                    }
+                    if(spec==Spec.TA_THU){
+                        int progress=intValue(quest.get("progress")),zone=intValue(snapshot.get("zone"));
+                        if(progress!=lastProgress)lastRequested=-1;
+                        if(progress!=lastProgress||zone<0||!Boolean.FALSE.equals(quest.get("mobVisible"))||
+                            intValue(quest.get("questMap"))!=intValue(snapshot.get("map"))||Boolean.TRUE.equals(snapshot.get("travelActive")))missingSince=0;
+                        else if(missingSince==0)missingSince=now;
+                        else if(now-missingSince>=waitMinutes*60000L&&searches<maxSearches){
+                            searches++;missingSince=now;progressAt=now;
+                            lastRequested=((lastRequested<0?zone:lastRequested)+1)%128;
+                            return new Action(Kind.ZONE,lastRequested,code("SEARCH_ZONE"));
+                        }
+                        lastProgress=progress;
+                    }
+                    List<Object> key=Arrays.asList(quest.get(spec.countKey()),quest.get("progress"),quest.get("questMap"),snapshot.get("map"),snapshot.get("zone"),spec==Spec.DAILY||spec==Spec.TA_THU?null:snapshot.get("exp"));
                     if(!key.equals(progressKey)){progressKey=key;progressAt=now;}
-                    if(now-progressAt>STALL_MS){finishQuests("STALLED",now);return new Action(Kind.STOP,-1,reason);}
-                    if(now-startedAt>MAX_RUN_MS){finishQuests("TIMEOUT",now);return new Action(Kind.STOP,-1,reason);}
+                    if(now-progressAt>(spec==Spec.DAILY&&"KILL".equals(quest.get("questKind"))?300000L:STALL_MS)){finishQuests("STALLED",now);return new Action(Kind.STOP,-1,reason);}
+                    if(deadline==Long.MAX_VALUE&&now-startedAt>MAX_RUN_MS){finishQuests("TIMEOUT",now);return new Action(Kind.STOP,-1,reason);}
                     // Only reported by engines that must first be handed a quest (Tà Thú): no quest for this long
                     // means the headmaster refused (no turns left, level too low), and the engine would retry forever.
                     if(Boolean.FALSE.equals(quest.get("hasQuest"))) {
@@ -155,7 +190,7 @@ public final class DailyQuestController {
     public Map<String,Object> status() {
         Map<String,Object> out=new LinkedHashMap<>();
         out.put("phase",phase.name());out.put("reason",reason);out.put("trigger",trigger);out.put("result",result);
-        out.put("count",count);out.put("rounds",rounds);out.put("returnMap",returnMap);out.put("returnZone",returnZone);
+        out.put("count",count);out.put("rounds",rounds);out.put("zoneSearches",searches);out.put("returnMap",returnMap);out.put("returnZone",returnZone);
         if(active())out.put("startedAt",startedAt);
         return out;
     }

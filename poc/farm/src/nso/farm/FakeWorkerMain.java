@@ -33,6 +33,7 @@ public final class FakeWorkerMain {
             // Simulated daily quests: one quest per dailyStepMs at the "school" map 22, 20 a day, then the task ends.
             long dailyStartedAt=0,dailyStepMs=2000;int dailyCount=0;boolean dailyRunning=false,dailyStalled=false;String loginError="",loginMessage="";
             // Simulated Tà Thú: each start takes one turn (when no quest is held) and kills the quest mob after taThuStepMs.
+            int caveTicks=0,repTicks=0;
             long taThuStartedAt=0,taThuStepMs=2000;int taThuRemaining=2;boolean taThuRunning=false,taThuQuest=false,taThuRefused=false;
             long started=System.currentTimeMillis();
             String name="";
@@ -94,7 +95,10 @@ public final class FakeWorkerMain {
                     snap.put("mainQuest",Map.of("running",mainQuestRunning,"questIndex",level));
                     snap.put("daily",dailyRunning?Map.of("running",true,"count",dailyCount,"progress",0,"target",10,"questMap",2):Map.of("running",false,"count",dailyCount));
                     if(taThuRunning&&taThuQuest&&System.currentTimeMillis()-taThuStartedAt>=taThuStepMs){taThuRunning=false;taThuQuest=false;}
-                    snap.put("taThu",taThuRunning?Map.of("running",true,"remaining",taThuRemaining,"hasQuest",taThuQuest,"progress",0,"target",1,"questMap",30)
+                    snap.put("cave",Map.of("running",caveTicks>0,"score",caveTicks,"hasQuest",true));
+                    snap.put("reputation",Map.of("running",repTicks>0,"progress",repTicks,"result",repTicks>0?"":"DONE"));
+                    if(caveTicks>0)caveTicks--;if(repTicks>0)repTicks--;
+                    snap.put("taThu",taThuRunning?Map.of("running",true,"remaining",taThuRemaining,"hasQuest",taThuQuest,"progress",0,"target",1,"questMap",30,"mobVisible",false)
                         :Map.of("running",false,"remaining",taThuRemaining));
                     snap.put("forge",Map.of("running",forgeRunning,"phase",forgeRunning?"OPENING":"IDLE","attempts",0,"successes",0,"failures",0,"failStreak",0,"lastReason",forgeLastReason,"resumeRequired",false,"events",List.of()));
                     result=snap;
@@ -122,6 +126,19 @@ public final class FakeWorkerMain {
                         default->throw new IllegalArgumentException("UNSUPPORTED_DAILY_ACTION");
                     }
                     result=Map.of("running",mainQuestRunning);break;
+                    case "cave":case "rest":case "reputation":
+                    switch(Data.str(cmd,"action")){
+                        case "start"->{grind=false;map=1;zone=0;
+                            if("rest".equals(cmd.get("cmd")))map=DailyQuestController.REST_MAP;
+                            if("cave".equals(cmd.get("cmd"))){map=91;caveTicks=2;}
+                            if("reputation".equals(cmd.get("cmd")))repTicks=2;
+                        }
+                        case "stop"->{caveTicks=repTicks=0;}
+                        case "travel"->map=Data.integer(cmd,"map",0,255);
+                        case "zone"->zone=Data.integer(cmd,"zone",0,127);
+                        default->throw new IllegalArgumentException("INVALID_ACTIVITY");
+                    }
+                    result=Map.of("map",map);break;
                     case "daily":
                     if(profile==null)throw new IllegalStateException("CONFIGURE_REQUIRED");
                     if(!"GRINDER".equals(profile.get("role")))throw new IllegalStateException("DAILY_GRINDER_ONLY");

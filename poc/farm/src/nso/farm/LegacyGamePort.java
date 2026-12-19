@@ -23,9 +23,71 @@ public final class LegacyGamePort implements LoginController.Port {
     private boolean bufferActive,grinderActive;
     private long buffCasts,reviveCasts,partyCycles,lastCastAt;
     private int lastCastSkill=-1;
+    private FollowController.Target searchHome,lastSeen;
+    private long lastSeenAt,gaveUpCount;
+    private boolean gaveUp;
+    private final Map<Integer,Long> selfDue=new HashMap<>();
     private Thread travelThread;
     private volatile String travelError="";
-    public LegacyGamePort(LegacyAccess reflection) { r=reflection; }
+    final Ameji ameji;
+    public LegacyGamePort(LegacyAccess reflection) { r=reflection;ameji=new Ameji(r,this); }
+    void huntMob(int mob,int map)throws Exception{
+        LegacyGuardAgent.require();
+        if(!inGame()||mob<0||mob>=255||number("cF","W",short.class,null)!=map)throw new IllegalStateException("INVALID_HUNT");
+        r.put("B","aF",int.class,null,-1);
+        if(!Boolean.TRUE.equals(r.invoke("B","e",boolean.class,null,new Class<?>[]{int.class,int.class},mob,map)))throw new IllegalStateException("GRIND_ACTIVATION_REJECTED");
+        grinderActive=true;
+        r.invoke("B","J",void.class,r.get("B","a",type("B"),null),new Class<?>[0]);
+    }
+    private long tokenAt;
+    private boolean caveOwned;
+    public Map<String,Object> caveStatus()throws Exception{
+        boolean running=type("j").isInstance(r.get("B","c",type("c"),null));
+        return Map.of("running",running||tokenAt!=0,"remaining",number("aM","cY",int.class,character()),
+            "score",number("aM","dr",int.class,null),"hasQuest",running);
+    }
+    public void startCave(Map<String,Object> profile)throws Exception{
+        LegacyGuardAgent.require();
+        if(!"GRINDER".equals(profile.get("role")))throw new IllegalStateException("CAVE_GRINDER_ONLY");
+        if(!inGame())throw new IllegalStateException("NOT_IN_GAME");
+        if(travelThread!=null&&travelThread.isAlive())throw new IllegalStateException("TRAVEL_IN_PROGRESS");
+        if(party().size()>1)throw new IllegalStateException("CAVE_SOLO_ONLY");
+        if((int)r.invoke("j","h",int.class,null,new Class<?>[0])<0)throw new IllegalStateException("CAVE_LEVEL_REQUIRED");
+        if(number("aM","cY",int.class,character())<=0){
+            if(!Data.bool(Data.section(profile,"cave"),"useToken")||tokenAt!=0)throw new IllegalStateException("CAVE_NO_TURNS");
+            Object token=r.invoke("B","a",type("aT"),null,new Class<?>[]{int.class},280);
+            if(token==null)throw new IllegalStateException("CAVE_NO_TOKEN");
+            deactivate();tokenAt=System.currentTimeMillis();
+            service("F",new Class<?>[]{int.class},number("aT","eQ",int.class,token));return;
+        }
+        deactivate();
+        r.put("B","aF",int.class,null,-1);
+        synchronized(type("B")){
+            Object task=r.get("B","a",type("j"),null);
+            r.put("j","M",boolean.class,null,false);r.put("j","N",boolean.class,null,true);
+            r.invoke("j","J",void.class,task,new Class<?>[0]);
+            r.invoke("B","a",void.class,null,new Class<?>[]{type("c")},task);
+            caveOwned=true;
+        }
+        r.invoke("B","J",void.class,r.get("B","a",type("B"),null),new Class<?>[0]);
+    }
+    boolean tickCave(Map<String,Object> profile,long now)throws Exception{
+        if(tokenAt!=0){
+            if(number("aM","cY",int.class,character())>0)startCave(profile);
+            return true;
+        }
+        if(!caveOwned)return false;
+        if(!type("j").isInstance(r.get("B","c",type("c"),null))){stopCave();return false;}
+        return true;
+    }
+    void stopCave()throws Exception{
+        tokenAt=0;
+        if(!caveOwned)return;
+        synchronized(type("B")){
+            if(type("j").isInstance(r.get("B","c",type("c"),null)))r.put("B","c",type("c"),null,null);
+            r.put("j","N",boolean.class,null,false);caveOwned=false;
+        }
+    }
     private Class<?> type(String s)throws Exception{return r.type(s);}
     private Object singleton(String owner)throws Exception{return r.invoke(owner,"a",type(owner),null,new Class<?>[0]);}
     private Object character()throws Exception{return r.invoke("aM","f",type("aM"),null,new Class<?>[0]);}
@@ -239,6 +301,11 @@ public final class LegacyGamePort implements LoginController.Port {
             .findFirst().orElse(Map.of("managed",true,"available",false));
         validateHint(profile,hint,!Profiles.targetSlots(profile).isEmpty());
         if(Profiles.targetSlots(profile).isEmpty())sharedTarget=Data.copy(hint);
+        if(sharedFresh(System.currentTimeMillis())&&sharedTarget.get("observedAt") instanceof Number at&&at.longValue()>lastSeenAt){
+            lastSeenAt=at.longValue();
+            lastSeen=new FollowController.Target(Data.str(sharedTarget,"name"),Data.integer(sharedTarget,"map",0,255),
+                Data.integer(sharedTarget,"zone",0,127),Data.integer(sharedTarget,"selfX",0,32767),Data.integer(sharedTarget,"selfY",0,32767));
+        }
         if(visit.home()==null&&!home.isEmpty()) {
             visit.home(new FollowController.Target("home",Data.integer(home,"map",0,255),Data.integer(home,"zone",0,127),Data.integer(home,"x",0,32767),Data.integer(home,"y",0,32767)));
             anchorSource=Objects.toString(home.get("source"),"RESTORED");
@@ -275,6 +342,11 @@ public final class LegacyGamePort implements LoginController.Port {
         }
         return null;
     }
+    private static void validateSelection(Object selection,List<SkillScheduler.Skill> learned,boolean self){
+        if("ALL_BUFF".equals(selection))return;
+        for(Object id:(List<?>)selection)if(learned.stream().noneMatch(s->(!self||s.type()==2)&&s.id()==((Number)id).intValue()))
+            throw new IllegalStateException("SKILL_NOT_LEARNED");
+    }
     public Map<String,Object> activate(Map<String,Object> profile,boolean enableBuff)throws Exception {return activate(profile,enableBuff,-1);}
     public Map<String,Object> activate(Map<String,Object> profile,boolean enableBuff,int requestedMap)throws Exception {
         LegacyGuardAgent.require();
@@ -286,11 +358,12 @@ public final class LegacyGamePort implements LoginController.Port {
             stationSettings=settings;
             Object job=r.get("aM","a",type("be"),character());
             if(job==null||number("be","E",int.class,job)!=6)throw new IllegalStateException("FAN_CLASS_REQUIRED");
-            Object selection=Data.section(profile,"buff").get("skills");
-            if(!"ALL_BUFF".equals(selection)) {
-                Set<Integer> known=new HashSet<>();for(var skill:learnedSkills())known.add(skill.id());
-                for(Object id:(List<?>)selection)if(!known.contains(((Number)id).intValue()))throw new IllegalStateException("SKILL_NOT_LEARNED");
-            }
+            if(Boolean.TRUE.equals(cfg.get("grindWhenIdle")))throw new IllegalArgumentException("UNSUPPORTED_IDLE_GRIND");
+            var learned=learnedSkills();
+            validateSelection(cfg.get("skills"),learned,false);
+            if(cfg.get("perTarget") instanceof Map<?,?> overrides)
+                for(Object selection:overrides.values())validateSelection(selection,learned,false);
+            if(Boolean.TRUE.equals(cfg.get("selfBuff")))validateSelection(cfg.get("selfSkills"),learned,true);
             // The scheduler owns buff execution; clear every legacy task, including Tàn sát.
             r.put("B","c",type("c"),null,null);r.put("B","as",boolean.class,null,false);
             grinderActive=false;bufferActive=enableBuff;
@@ -350,6 +423,17 @@ public final class LegacyGamePort implements LoginController.Port {
         if(travelThread!=null&&travelThread.isAlive())return Map.of("travel","IN_PROGRESS","map",map);
         return startRoute("ab",map);
     }
+    public Map<String,Object> huntZone(int zone)throws Exception{
+        synchronized(type("B")){
+            Object task=r.get("B","c",type("c"),null);
+            if(!type("v").isInstance(task))return changeZone(zone);
+            if(zone<0||zone>127)throw new IllegalArgumentException("INVALID_TARGET_ZONE");
+            if(travelThread!=null&&travelThread.isAlive())throw new IllegalStateException("TRAVEL_IN_PROGRESS");
+            // v.F() routes to c.G itself. A second aa thread would race it.
+            r.put("c","G",int.class,task,zone);
+            return Map.of("zone",zone);
+        }
+    }
     public Map<String,Object> changeZone(int zone)throws Exception {
         LegacyGuardAgent.require();if(!inGame())throw new IllegalStateException("NOT_IN_GAME");
         if(zone<0||zone>127)throw new IllegalArgumentException("INVALID_TARGET_ZONE");
@@ -368,6 +452,8 @@ public final class LegacyGamePort implements LoginController.Port {
         Map<String,Object> out=new LinkedHashMap<>();out.put("buffCastsSent",buffCasts);out.put("reviveCastsSent",reviveCasts);
         out.put("partyCycles",partyCycles);out.put("lastCastAt",lastCastAt);out.put("lastCastSkillId",lastCastSkill);
         out.put("travelActive",travelThread!=null&&travelThread.isAlive());out.put("travelError",travelError);
+        out.put("followGaveUpCount",gaveUpCount);out.put("followSearches",follower.searches(System.currentTimeMillis()));
+        if(lastSeen!=null)out.put("lastSeenTarget",Map.of("map",lastSeen.map(),"zone",lastSeen.zone(),"at",lastSeenAt,"name",lastSeen.name()));
         out.put("followReason",followReason);out.put("followMoves",followMoves);out.put("followZoneRequests",followZoneRequests);
         List<String> members=new ArrayList<>();for(Object row:party())members.add(Objects.toString(r.get("bg","a",String.class,row),""));
         out.put("partyMembers",members);
@@ -412,6 +498,7 @@ public final class LegacyGamePort implements LoginController.Port {
         }
         if(name.equals(r.get("aM","s",String.class,self))){followReason="FOLLOW_SELF_TARGET";return Map.of("reason",followReason);}
         int map=number("cF","W",short.class,null),zone=number("cF","Y",byte.class,null),rangeX=Integer.MAX_VALUE,rangeY=Integer.MAX_VALUE;
+        buff=SkillScheduler.forTarget(buff,sharedTarget);
         Set<Integer> selected=null;
         if(!"ALL_BUFF".equals(buff.get("skills"))) {selected=new HashSet<>();for(Object value:(List<?>)buff.get("skills"))selected.add(((Number)value).intValue());}
         boolean alive=seen!=null?number("aM","cz",int.class,seen)>0:sharedFresh(now)&&((Number)sharedTarget.get("hp")).intValue()>0;
@@ -432,7 +519,20 @@ public final class LegacyGamePort implements LoginController.Port {
             travelThread!=null&&travelThread.isAlive(),map,zone,wantedMap,
             number("aM","ck",int.class,self),number("aM","cl",int.class,self),name,visible,rangeX,rangeY,
             ((Number)buff.getOrDefault("followZoneCount",30)).intValue());
-        var decision=Boolean.TRUE.equals(sharedTarget.get("managed"))?follower.known(context,sharedPosition(now),now):follower.choose(context,now);
+        if(visible!=null){lastSeen=visible;lastSeenAt=now;}
+        if(Boolean.TRUE.equals(sharedTarget.get("managed")))return executeMovement(follower.known(context,sharedPosition(now),now),now);
+        if(searchHome==null&&context.alive()&&!context.travelling())
+            searchHome=new FollowController.Target("home",map,zone,context.x(),context.y());
+        int limit=((Number)buff.getOrDefault("followMaxSearchesPerHour",20)).intValue();
+        follower.hourlyLimit(limit);
+        if(visible!=null||follower.searches(now)<limit)gaveUp=false;
+        var decision=gaveUp?null:follower.choose(context,now);
+        if(gaveUp||"FOLLOW_GAVE_UP".equals(decision.reason())){
+            if(!gaveUp){gaveUp=true;gaveUpCount++;returnNavigator.reset();}
+            var back=new FollowController.Context(true,context.alive(),context.travelling(),map,zone,map,context.x(),context.y(),"home",null,12,12,128);
+            executeMovement(returnNavigator.known(back,searchHome,now),now);
+            followReason="FOLLOW_GAVE_UP";return Map.of("reason",followReason);
+        }
         return executeMovement(decision,now);
     }
     private Map<String,Object> executeMovement(FollowController.Action decision,long now)throws Exception {
@@ -517,7 +617,8 @@ public final class LegacyGamePort implements LoginController.Port {
             number("aM","cx",int.class,self),number("aM","cy",int.class,self),x,y,info);
         var navigationSkills=visitSkills(now);
         if(multiple&&visit.phase()==BuffVisitController.Phase.OUTBOUND)navigationSkills=navigationSkills.stream().map(s->s.cooldownMs()==Integer.MAX_VALUE?s:new SkillScheduler.Skill(s.id(),s.learnedId(),s.name(),s.type(),s.mp(),s.cooldownMs(),s.rangeX(),s.rangeY(),0,s.effectDurationMs())).toList();
-        var ready=scheduler.preview(navigationSkills,buff,context,now);
+        if(seen!=null){lastSeen=destination;lastSeenAt=now;}
+        var ready=scheduler.preview(navigationSkills,SkillScheduler.forTarget(buff,sharedTarget),context,now);
         var home=visit.home();boolean atHome=map==home.map()&&zone==home.zone()&&Math.abs((long)x-home.x())<=12&&Math.abs((long)y-home.y())<=12;
         var previousPhase=visit.phase();
         visitReason=visit.update(atHome,destination!=null,ready.skill()!=null,travelling,now);
@@ -568,12 +669,16 @@ public final class LegacyGamePort implements LoginController.Port {
         }
         buffReason=followReason=alive?"SELF_RETURNING":"SELF_DEAD";return true;
     }
+    public long followGaveUpCount(){return gaveUpCount;}
     public boolean followSettled(long now){return now>=followSettlingUntil&&(travelThread==null||!travelThread.isAlive());}
     public Map<String,Object> tickBuff(Map<String,Object> profile,long now)throws Exception {
         if(!bufferActive)return Map.of("reason",buffReason);
         if(recovery.recovering()||number("aM","cz",int.class,character())<=0){buffReason="SELF_DEAD";return Map.of("reason",buffReason);}
         boolean station=Profiles.buffTrips(profile);
-        if(station&&!visit.canCast())return Map.of("reason",visitReason);
+        var cfg=Data.section(profile,"buff");
+        boolean homeOnly=station&&!visit.canCast();
+        if(homeOnly&&(!Boolean.TRUE.equals(cfg.get("selfBuff"))||visit.phase()!=BuffVisitController.Phase.HOME||visit.home()==null||"BUFF_RETURNING".equals(visitReason)))
+            return Map.of("reason",visitReason);
         if(r.get("B","c",type("c"),null)!=null) {
             deactivate();buffReason="BUFF_WATCHDOG_DISABLED";return Map.of("reason",buffReason);
         }
@@ -588,14 +693,40 @@ public final class LegacyGamePort implements LoginController.Port {
         if(self==null||job==null){buffReason="WAITING_IN_GAME";return Map.of("reason",buffReason);}
         var context=new SkillScheduler.Context(inGame(),number("be","E",int.class,job),number("aM","cz",int.class,self),
             number("aM","cx",int.class,self),number("aM","cy",int.class,self),number("aM","ck",int.class,self),number("aM","cl",int.class,self),info);
-        var decision=scheduler.choose(station?visitSkills(now):learnedSkills(),Data.section(profile,"buff"),context,now);buffReason=decision.reason();
+        if(info!=null){lastSeenAt=now;lastSeen=new FollowController.Target(info.name(),number("cF","W",short.class,null),number("cF","Y",byte.class,null),info.x(),info.y());}
+        var decision=homeOnly?new SkillScheduler.Decision(null,"WAITING_TARGET"):
+            scheduler.choose(station?visitSkills(now):learnedSkills(),SkillScheduler.forTarget(cfg,sharedTarget),context,now);
+        boolean castSelf=false;
+        var own=Boolean.TRUE.equals(cfg.get("selfBuff"))?BuffEffects.validate(effects(self)):List.<Map<String,Object>>of();
+        if(Boolean.TRUE.equals(cfg.get("selfBuff"))){
+            var effects=visit.queue.effects;
+            effects.observe("self",own,now);
+            if(decision.skill()==null&&(!station||homeOnly)&&followSettled(now)
+                &&(info==null||info.alive())&&Set.of("WAITING_TARGET","WAITING_COOLDOWN_OR_TARGET").contains(decision.reason())){
+                var selfConfig=new HashMap<>(cfg);selfConfig.put("skills",cfg.get("selfSkills"));
+                selfConfig.put("revive",false);selfConfig.put("buff",true);
+                var me=new SkillScheduler.Target(number("aM","cq",int.class,self),"self",context.x(),context.y(),true,true);
+                var ready=new ArrayList<SkillScheduler.Skill>();
+                for(var s:learnedSkills()){
+                    Boolean covered=effects.covered(s.id(),own,now,now);
+                    boolean skip=Boolean.TRUE.equals(covered)||covered==null&&now<selfDue.getOrDefault(s.id(),0L);
+                    ready.add(!skip?s:new SkillScheduler.Skill(s.id(),s.learnedId(),s.name(),s.type(),s.mp(),Integer.MAX_VALUE,s.rangeX(),s.rangeY(),now));
+                }
+                decision=scheduler.chooseSelf(ready,selfConfig,new SkillScheduler.Context(context.inGame(),context.classId(),context.hp(),context.mp(),context.maxMp(),context.x(),context.y(),me),now);
+                castSelf=decision.skill()!=null;
+            }
+        }
+        buffReason=castSelf?"SELF_BUFFING":decision.reason();
         if(decision.skill()==null)return Map.of("reason",buffReason);
         var selected=decision.skill();
         // Resolve the learned instance again; only this character's currently learned support skills may be sent.
         for(Object skill:r.list(r.get("aM","y",type("cu"),self)))if(skill!=null&&number("bj","O",short.class,skill)==selected.learnedId()) {
             service("G",new Class<?>[]{int.class},selected.id());
             if(selected.type()==4)service("X",new Class<?>[]{int.class},info.id());else service("dp",new Class<?>[0]);
-            if(station){visit.cast(selected.learnedId());visit.queue.sent(selected,now);}
+            if(castSelf){
+                visit.queue.effects.sent("self",selected.id(),now,own);
+                selfDue.put(selected.id(),now+Math.max(1000,selected.effectDurationMs()-10000));
+            }else if(station){visit.cast(selected.learnedId());visit.queue.sent(selected,now);}
             r.put("bj","aH",long.class,skill,now);r.put("bj","cm",boolean.class,skill,true);scheduler.sent(now);
             if(selected.type()==4)reviveCasts++;else buffCasts++;lastCastAt=now;lastCastSkill=selected.id();
             return Map.of("reason",buffReason,"sentSkillId",selected.id(),"learnedId",selected.learnedId());
@@ -654,9 +785,10 @@ public final class LegacyGamePort implements LoginController.Port {
         Map<String,Object> out=new LinkedHashMap<>();
         boolean running=type("o").isInstance(r.get("B","c",type("c"),null));
         out.put("running",running);
-        out.put("count",number("o","g",int.class,null));
+        out.put("count",number("o","g",int.class,null));out.put("questKind","UNKNOWN");
         Object task=r.get("B","a",type("o"),null),quest=task==null?null:r.get("o","a",type("bn"),task);
         if(running&&quest!=null) {
+            out.put("questKind",number("bn","cc",int.class,quest)>=0&&number("bn","cc",int.class,quest)<255?"KILL":"OTHER");
             out.put("progress",number("bn","bR",int.class,quest));out.put("target",number("bn","a",int.class,quest));
             out.put("questMap",number("bn","bS",int.class,quest));out.put("questMob",number("bn","cc",int.class,quest));
         }
@@ -712,6 +844,11 @@ public final class LegacyGamePort implements LoginController.Port {
             Object quest=taThuQuest();
             out.put("hasQuest",quest!=null);
             if(quest!=null) {
+                int mob=number("bn","cc",int.class,quest);
+                boolean visible=false;
+                for(Object unit:r.list(r.get("bP","U",type("cu"),null)))
+                    if(unit!=null&&number("cC","b",int.class,unit)==mob&&number("cC","dU",int.class,unit)>0&&number("cC","id",int.class,unit)>1){visible=true;break;}
+                out.put("mobVisible",visible);
                 out.put("progress",number("bn","bR",int.class,quest));out.put("target",number("bn","a",int.class,quest));
                 out.put("questMap",number("bn","bS",int.class,quest));out.put("questMob",number("bn","cc",int.class,quest));
             }
@@ -722,6 +859,8 @@ public final class LegacyGamePort implements LoginController.Port {
     public boolean grindActive()throws Exception{return grinderActive&&type("w").isInstance(r.get("B","c",type("c"),null));}
     public String buffReason(){return buffReason;}
     public void deactivate()throws Exception {
+        stopCave();
+        searchHome=lastSeen=null;lastSeenAt=0;gaveUp=false;selfDue.clear();
         bufferActive=false;grinderActive=false;scheduler.reset();recovery.reset();buffReason="DISABLED";
         follower.reset();returnNavigator.reset();visit.reset();sharedTarget=Map.of();sharedTargets=List.of();visitReason="DISABLED";followReason="DISABLED";followSettlingUntil=0;
         r.put("B","c",type("c"),null,null);r.put("B","as",boolean.class,null,false);

@@ -18,14 +18,17 @@ public final class Profiles {
         "loot":{"range":150,"filter":[],"yen":true,"equipment":true,"potions":true,"quest":false,"svc":false,"stones":false,"stoneLevel":1,"equipmentLevel":1,"potionLevel":1},
         "inventory":{"action":"NONE","keep":[],"sellIds":[],"dropIds":[],"storeIds":[],"whenFreeBelow":3,"village":22},
         "party":{"autoParty":false,"role":"REQUEST","leaderName":"","leaderSlot":"","members":[]},
-        "buff":{"buff":true,"revive":true,"reviveSelf":false,"reviveSelfWaitSeconds":30,"target":"BY_NAME","targetName":"","skills":"ALL_BUFF","farBuff":false,"farRevive":false,"mpReserve":30,"targetSlot":"","targetSlots":[],"returnAfterBuff":false,"anchorMode":"ZONE_POLE","followTarget":false,"followZoneCount":30,"followMap":-1},
+        "buff":{"skillOrder":"ROUND_ROBIN","perTarget":{},"selfBuff":false,"selfSkills":"ALL_BUFF","grindWhenIdle":false,"idleGrindRange":150,"followMaxSearchesPerHour":20,"buff":true,"revive":true,"reviveSelf":false,"reviveSelfWaitSeconds":30,"target":"BY_NAME","targetName":"","skills":"ALL_BUFF","farBuff":false,"farRevive":false,"mpReserve":30,"targetSlot":"","targetSlots":[],"returnAfterBuff":false,"anchorMode":"ZONE_POLE","followTarget":false,"followZoneCount":30,"followMap":-1},
         "progression":{"enabled":false,"bands":[],"checkEverySeconds":60},
         "newCharacter":{"enabled":false,"untilLevel":20,"school":0},
         "equip":{"autoEquip":false,"rule":"LEVEL_HIGHER","allowUpgradeLoss":false,"keepHpMp":true,"mpWeight":3,"hpWeight":2,"atkWeight":2,"defWeight":1,"minScoreGain":1},
         "forge":{"yenOnly":true,"targetItem":-1,"targetSlot":-1,"fromEquipment":false,"enabled":false,"runAtVillage":false,"targetLevel":4,"maxStoneLevel":6,"useCareful":false,"useInsurance":false,"insuranceFromLevel":8,"allowLockUnbound":false,"allowExcessStones":false,"reserveYen":50000,"reserveGold":0,"maxAttempts":10,"stopOnFailStreak":3,"itemKinds":[1]},
         "points":{"autoPotential":false,"autoSkill":false,"potentialPlan":{"str":0,"agi":0,"vit":0,"chakra":0}},
         "daily":{"schedule":false,"time":"","returnMap":-1},
-        "taThu":{"schedule":false,"time":"","returnMap":-1},
+        "taThu":{"schedule":false,"time":"","returnMap":-1,"maxZoneTries":5,"waitMinutes":3},
+        "reputation":{"schedule":false,"time":"","returnMap":-1,"schoolMap":1},
+        "cave":{"schedule":false,"time":"","returnMap":-1,"useToken":false},
+        "schedule":{"items":[],"legacy":true,"generated":[]},
         "display":{"screen":"176x220","hideHud":false}}
         """.formatted(id,id));
     }
@@ -75,6 +78,11 @@ public final class Profiles {
         incomingSupport.putIfAbsent("deathLimitPerHour",0);incomingSupport.putIfAbsent("onDeathLimit","NOTIFY");
         incomingSupport.putIfAbsent("onBagFull","NOTIFY");incomingSupport.putIfAbsent("bagFullBelow",1);
         var incomingBuff=Data.section(p,"buff");
+        var fanDefaults=Data.section(defaults(id),"buff");
+        for(String key:List.of("skillOrder","perTarget","selfBuff","selfSkills","grindWhenIdle","idleGrindRange","followMaxSearchesPerHour"))
+            incomingBuff.putIfAbsent(key,fanDefaults.get(key));
+        if("BUFFER".equals(p.get("role"))&&(Boolean.TRUE.equals(incomingBuff.get("farBuff"))||Boolean.TRUE.equals(incomingBuff.get("farRevive"))))
+            incomingBuff.put("returnAfterBuff",true);
         incomingBuff.putIfAbsent("reviveSelf",false);incomingBuff.putIfAbsent("reviveSelfWaitSeconds",30);
         incomingBuff.putIfAbsent("targetSlot","");
         // An explicit list (including []) wins over the obsolete single selector.
@@ -94,6 +102,10 @@ public final class Profiles {
         Data.section(baseline,"loot").forEach(Data.section(p,"loot")::putIfAbsent);
         Data.section(p,"combat").putIfAbsent("onPk","NONE");
         p.putIfAbsent("inventory",Data.section(baseline,"inventory"));
+        for(String key:List.of("cave","schedule","taThu","reputation")){
+            p.putIfAbsent(key,Data.copy(Data.section(baseline,key)));
+            Data.section(baseline,key).forEach(Data.section(p,key)::putIfAbsent);
+        }
         shape(p,baseline,"");
         Data.integer(p,"schemaVersion",1,1);
         if(!id.equals(Data.str(p,"slot")))throw new IllegalArgumentException("SLOT_MISMATCH");
@@ -187,6 +199,14 @@ public final class Profiles {
         Data.integer(buff,"reviveSelfWaitSeconds",10,600);
         if(Data.bool(buff,"reviveSelf")&&!"BUFFER".equals(p.get("role")))throw new IllegalArgumentException("SELF_REVIVE_BUFFER_ONLY");
         Data.integer(buff,"mpReserve",0,100);
+        choice(buff,"skillOrder","ROUND_ROBIN","PRIORITY");
+        Data.integer(buff,"idleGrindRange",1,2000);
+        Data.integer(buff,"followMaxSearchesPerHour",0,3600);
+        if(!"ALL_BUFF".equals(buff.get("selfSkills")))skillList(buff.get("selfSkills"));
+        for(var row:Data.section(buff,"perTarget").entrySet()){
+            if(!targetSlots(p).contains(row.getKey()))throw new IllegalArgumentException("BUFF_TARGET_SLOT_NOT_SELECTED");
+            skillList(row.getValue());
+        }
         Data.integer(buff,"followZoneCount",1,128);
         Data.integer(buff,"followMap",-1,255);
         if(!SCREENS.contains(Data.str(Data.section(p,"display"),"screen")))throw new IllegalArgumentException("INVALID_SCREEN_SIZE");
@@ -201,7 +221,17 @@ public final class Profiles {
         int taThuAt=DailyQuestController.minuteOfDay(Data.str(taThu,"time"),"INVALID_TA_THU_TIME");
         if(Data.bool(taThu,"schedule")&&taThuAt<0)throw new IllegalArgumentException("TA_THU_TIME_REQUIRED");
         if(Data.bool(taThu,"schedule")&&!"GRINDER".equals(p.get("role")))throw new IllegalArgumentException("TA_THU_GRINDER_ONLY");
-        if(!"BUFFER".equals(p.get("role"))){buff.put("followTarget",false);buff.put("returnAfterBuff",false);buff.put("targetSlot","");buff.put("targetSlots",List.of());}
+        Data.integer(taThu,"maxZoneTries",0,30);Data.integer(taThu,"waitMinutes",1,9);
+        var cave=Data.section(p,"cave");
+        int caveAt=DailyQuestController.minuteOfDay(Data.str(cave,"time"),"INVALID_CAVE_TIME");
+        Data.integer(cave,"returnMap",-1,255);
+        if(Data.bool(cave,"schedule")&&!"GRINDER".equals(p.get("role")))throw new IllegalArgumentException("CAVE_GRINDER_ONLY");
+        if(Data.bool(cave,"schedule")&&caveAt<0)throw new IllegalArgumentException("CAVE_TIME_REQUIRED");
+        var rep=Data.section(p,"reputation");
+        Data.integer(rep,"schoolMap",0,254);Data.integer(rep,"returnMap",-1,255);
+        if(DailyQuestController.minuteOfDay(Data.str(rep,"time"),"INVALID_REPUTATION_TIME")<0&&Data.bool(rep,"schedule"))throw new IllegalArgumentException("REPUTATION_TIME_REQUIRED");
+        DayPlan.migrate(p);
+        if(!"BUFFER".equals(p.get("role"))){buff.put("perTarget",Map.of());buff.put("selfBuff",false);buff.put("followTarget",false);buff.put("returnAfterBuff",false);buff.put("targetSlot","");buff.put("targetSlots",List.of());}
         Object skills=buff.get("skills");
         if(!"ALL_BUFF".equals(skills)){
             if(!(skills instanceof List<?> list)||list.isEmpty())throw new IllegalArgumentException("INVALID_SKILLS");
@@ -285,6 +315,12 @@ public final class Profiles {
         }
         return "slot-"+Data.str(profile,"slot");
     }
+    private static void skillList(Object value){
+        if(!(value instanceof List<?> list)||list.isEmpty()||list.size()>128)throw new IllegalArgumentException("INVALID_SKILLS");
+        var seen=new HashSet<Long>();
+        for(Object id:list)if(!(id instanceof Integer||id instanceof Long)||((Number)id).longValue()<0||((Number)id).longValue()>32767||!seen.add(((Number)id).longValue()))
+            throw new IllegalArgumentException("INVALID_SKILLS");
+    }
     public static boolean buffTrips(Map<String,Object> profile) {
         return Boolean.TRUE.equals(Data.section(profile,"buff").get("returnAfterBuff"))||targetSlots(profile).size()>1;
     }
@@ -307,7 +343,7 @@ public final class Profiles {
     private static void rejectSecrets(Object v){
         if(v instanceof Map<?,?> m){
             for(var e:m.entrySet()){
-                if(e.getKey().toString().toLowerCase(Locale.ROOT).matches(".*(password|secret|token).*" )&&!e.getKey().equals("passwordRef"))throw new IllegalArgumentException("SECRETS_NOT_ALLOWED_IN_PROFILE");
+                if(e.getKey().toString().toLowerCase(Locale.ROOT).matches(".*(password|secret|token).*" )&&!e.getKey().equals("passwordRef")&&!("useToken".equals(e.getKey())&&e.getValue() instanceof Boolean))throw new IllegalArgumentException("SECRETS_NOT_ALLOWED_IN_PROFILE");
                 rejectSecrets(e.getValue());
             }
         }else if(v instanceof List<?> l)l.forEach(Profiles::rejectSecrets);
@@ -318,10 +354,11 @@ public final class Profiles {
             String k=e.getKey();
             Object a=value.get(k),b=e.getValue();
             if(path.equals("combat.")&&k.equals("skillBar")&&"AUTO".equals(a))continue;
-            if(path.equals("buff.")&&k.equals("skills")&&a instanceof List<?>)continue;
+            if(path.equals("buff.")&&k.equals("perTarget")){Data.map(a);continue;}
+            if(path.equals("buff.")&&(k.equals("skills")||k.equals("selfSkills"))&&a instanceof List<?>)continue;
             if(b instanceof Map<?,?>)shape(Data.map(a),Data.map(b),path+k+".");
             else if(b instanceof Boolean)Data.bool(value,k);
-            else if(b instanceof Number)Data.integer(value,k,Set.of("forge.targetItem","forge.targetSlot","buff.followMap","daily.returnMap","taThu.returnMap","support.foodPurchase.item").contains(path+k)?-1:0,Integer.MAX_VALUE);
+            else if(b instanceof Number)Data.integer(value,k,Set.of("forge.targetItem","forge.targetSlot","buff.followMap","daily.returnMap","taThu.returnMap","cave.returnMap","reputation.returnMap","support.foodPurchase.item").contains(path+k)?-1:0,Integer.MAX_VALUE);
             else if(b instanceof String)Data.str(value,k);
             else if(!(a instanceof List<?>))throw new IllegalArgumentException("LIST_REQUIRED: "+path+k);
         }
