@@ -15,6 +15,7 @@ final class Leveling {
     final StoneRoute route;
     final Path file,locks,template;
     final MapStats stats;
+    final MobLevels mobs;
     final String server;
     private final LegacyProgression points;
     private final LegacyAutomation items;
@@ -38,7 +39,8 @@ final class Leveling {
         file=parent.root.resolve("level.json");locks=parent.root.resolve("level-state.json");
         server=UUID.nameUUIDFromBytes(key.substring(0,key.lastIndexOf('/')).getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
         template=parent.root.getParent().resolve("catalog").resolve(server+"-progression.json");
-        stats=new MapStats(parent.root);points=new LegacyProgression(r);
+        stats=new MapStats(parent.root);
+        mobs=new MobLevels(r,menu.inv,parent.root.getParent().resolve("catalog").resolve(server+"-mob-levels.json"));points=new LegacyProgression(r);
         items=new LegacyAutomation(menu.inv,new LegacyObservation(menu.inv));
         items.stopBeforeUse(()->{stoneUse=route.active();port.deactivate();});
         var raw=Files.exists(file)?Data.object(Files.readString(file)):Map.<String,Object>of();

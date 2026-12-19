@@ -18,6 +18,7 @@ final class DesktopSession {
     private final Map<String,Object> profile=Profiles.defaults("01");
     private final SlotEvents events;
     final Leveling levels;
+    final FarmMenu farm;
     final Path root;
     final String character;
     private final String identity;
@@ -46,7 +47,7 @@ final class DesktopSession {
         this.loginPort=loginPort;
         r=ui.r;port=ui.port;route=ui.route;identity=key;character=key.substring(key.lastIndexOf('/')+1);
         root=Path.of(System.getProperty("user.home"),".nso-auto",UUID.nameUUIDFromBytes(key.getBytes(UTF_8)).toString());
-        events=new SlotEvents(root);levels=new Leveling(this,ui,key);
+        events=new SlotEvents(root);levels=new Leveling(this,ui,key);farm=new FarmMenu(ui,this);
         zone=ZoneId.of(System.getProperty("nso.zone",ui.prefs.get("zone",ZoneId.systemDefault().getId())));
         server=Map.of("host",r.get("nso.GameMidlet","a",String.class,null),"port",r.get("nso.GameMidlet","a",int.class,null),
             "index",((Number)r.get("nso.GameMidlet","b",byte.class,null)).intValue());
@@ -134,7 +135,7 @@ final class DesktopSession {
             if(!anchor.isEmpty())port.restoreFanAnchor(profile,anchor);
             status="Quạt · "+options.target();
         }else if(options.mode()==GRIND){
-            started=true;status="Đánh quái";levels.activateGrind();
+            farm.apply();started=true;status="Đánh quái";levels.activateGrind();
         }else if(resumeRoute){
             resumeRoute=false;route.resumeAfterLogin();
         }
@@ -148,6 +149,7 @@ final class DesktopSession {
         r.put("aM","bW",boolean.class,null,savedRemap);
         levels.end();
         if(started)port.deactivate();
+        farm.restore();
         if(route.active())route.stop();
         event("STOPPED");
     }
@@ -203,9 +205,14 @@ final class DesktopSession {
         paused=true;resumeRoute=false;
         if(route.active())route.stop();
         if(started){port.deactivate();started=false;}
+        farm.restore();
         status="Đã dừng tác vụ · cần bật lại";
     }
-    boolean allowsFarm(){return !levels.busy()&&(!active||options.mode()==WATCH&&!paused&&policy.online>=0&&resumeAt<0);}
+    /** Revive wait for an active stone route: the 24/7 setting when watching, otherwise 60 seconds. */
+    int reviveWait(){
+        return active&&options!=null&&options.remap()?options.waitSeconds():60;
+    }
+        boolean allowsFarm(){return !levels.busy()&&(!active||options.mode()==WATCH&&!paused&&policy.online>=0&&resumeAt<0);}
     String summary(){
         long now=System.currentTimeMillis();
         return status+(active&&!levels.status.isEmpty()?" · "+levels.status:"")+(active&&policy.next>=0?" · "+time(policy.next)+" ("+Math.max(0,(policy.next-now+999)/1000)+"s)":"")+
@@ -272,7 +279,8 @@ final class DesktopSession {
             }
             if(!busy)port.tickBuff(profile,now);
             status=busy?"Quạt · chờ hồi sinh hoặc về chỗ":"Quạt · "+options.target();
-        }else if(options.remap()&&(port.grindActive()||levels.waitingForRevive())&&policy.due(now,options.waitSeconds())){
+        }else if(options.remap()&&(!route.active()||levels.busy())&&(port.grindActive()||levels.waitingForRevive())&&policy.due(now,options.waitSeconds())){
+            // While stone farming, StoneRoute owns the return to village and the trip back to its field.
             try{port.returnToVillage();policy.requested=now;event("REVIVE_TIMEOUT");}
             catch(IllegalStateException e){if(!Set.of("NOT_DEAD","TRAVEL_IN_PROGRESS","NOT_IN_GAME").contains(e.getMessage()))throw e;}
         }

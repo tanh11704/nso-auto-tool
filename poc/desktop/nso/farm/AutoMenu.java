@@ -28,6 +28,7 @@ final class AutoMenu {
     private boolean wasRunning;
     Preferences prefs;
     private DesktopSession session;
+    DesktopSession session(){return session;}
     private Form dashboard;
     private StringItem sessionInfo;
     private final Command enable=new Command("Bật",Command.OK,1);
@@ -52,12 +53,15 @@ final class AutoMenu {
                 else sessionCommand(c);
             }));
         }else{
-            var mode=choice(f,"Chế độ",prefs.getInt("mode",0),"Theo dõi / Farm đá","Đánh quái tại bãi hiện tại","Quạt tại chỗ");
+            var mode=choice(f,"Chế độ",prefs.getInt("mode",DesktopSession.GRIND),"Theo dõi / Farm đá","Đánh quái tại bãi hiện tại","Quạt tại chỗ");
             f.append("Farm đá: bật Theo dõi, rồi chọn bãi và nâng cấp. Quạt: đứng tại điểm chờ trước khi bật.");
-            var remap=choice(f,"Hồi sinh khi đánh quái",prefs.getInt("remap",0),"Chờ đồng đội","Về làng rồi quay lại");
+            f.append("Đánh quái · Hồi sinh");
+            var remap=choice(f,"Hồi sinh khi đánh quái",prefs.getInt("remap",1),"Chờ đồng đội","Về làng rồi quay lại");
             var wait=number(f,"Chờ hồi sinh (giây)",prefs.getInt("wait",60));
+            f.append("Quạt · Chỉ dùng khi chọn Quạt");
             var target=new TextField("Quạt · tên đồng đội",prefs.get("target",""),40,TextField.ANY);f.append(target);
             var fanWait=number(f,"Quạt · chờ về làng (giây)",prefs.getInt("fanWait",30));
+            f.append("Hành trang và giới hạn");
             var bag=number(f,"Báo khi còn ≤ ô trống",prefs.getInt("bag",1));
             var bagAction=choice(f,"Khi túi đầy",prefs.getInt("bagAction",0),"Thông báo","Dừng tác vụ","Tiếp tục");
             var deaths=number(f,"Số lần chết/giờ (0 tắt)",prefs.getInt("deaths",0));
@@ -69,7 +73,7 @@ final class AutoMenu {
             f.append(user);f.append(pass);f.addCommand(enable);
             f.setCommandListener((c,d)->safe(()->{
                 if(c!=enable){pass.setString("");user.setString("");sessionCommand(c);return;}
-                int m=mode.getSelectedIndex(),seconds=read(wait,10,600),fan=read(fanWait,10,600);
+                int m=mode.getSelectedIndex(),seconds=read(wait,10,600),fan=m==DesktopSession.FAN?read(fanWait,10,600):prefs.getInt("fanWait",30);
                 int field=(short)r.get("cF","W",short.class,null);
                 if(m==DesktopSession.GRIND&&inv.village(field)&&!session.levels.starter())throw new IllegalArgumentException("Hãy đến bãi quái trước");
                 java.time.ZoneId tz;
@@ -119,6 +123,7 @@ final class AutoMenu {
         owner=midlet;display=Display.getDisplay(owner);touch=new TouchPanel(this);
         r=new LegacyAccess(owner.getClass().getClassLoader());
         inv=new LegacyInventory(r);port=new LegacyGamePort(r);route=new StoneRoute(r,inv,port);
+        route.reviveWait=()->session==null?60:session.reviveWait();
     }
     void extendMenu(){
         try{
@@ -146,6 +151,13 @@ final class AutoMenu {
             Object lv=r.type("bZ").getConstructor(String.class,callback,int.class,Object.class)
                 .newInstance("Lên cấp",levelButton,3,null);
             rows.getClass().getMethod("insertElementAt",Object.class,int.class).invoke(rows,lv,3);
+            Object farm=Proxy.newProxyInstance(callback.getClassLoader(),new Class<?>[]{callback},(proxy,method,args)->{
+                if(method.getName().equals("a"))display.callSerially(()->open(false,false,true));
+                return null;
+            });
+            Object quick=r.type("bZ").getConstructor(String.class,callback,int.class,Object.class)
+                .newInstance("Farm tự động",farm,4,null);
+            rows.getClass().getMethod("insertElementAt",Object.class,int.class).invoke(rows,quick,1);
             r.invoke("ci","b",void.class,menu,new Class<?>[]{r.type("cu")},rows);
         }catch(Exception e){error="Chọn Auto → Farm đá";}
     }
@@ -175,6 +187,10 @@ final class AutoMenu {
                 if(!visible(dashboard))alert(notice);
             }
         }
+        if(session!=null&&port.inGame()){
+            // Learning mob levels must never stop a running task.
+            try{session.levels.mobs.observe(System.currentTimeMillis());}catch(Exception ignored){}
+        }
         if(route.active()&&(session==null||!session.levels.busy()))route.tick();
         if(route.active())wasRunning=true;
         if(!wasRunning&&!route.active()||!port.inGame()||session!=null&&session.active&&session.policy.online<0)return;
@@ -187,7 +203,8 @@ final class AutoMenu {
     void open(){open(false);}
     void openLevels(){open(false,true);}
     void open(boolean ops){open(ops,false);}
-    private void open(boolean ops,boolean levels){
+    private void open(boolean ops,boolean levels){open(ops,levels,false);}
+    private void open(boolean ops,boolean levels,boolean farm){
         safe(()->{
             canvas=(Displayable)r.get("cj","a",r.type("cj"),null);
             if(!port.inGame()&&session!=null){operations();return;}
@@ -200,6 +217,7 @@ final class AutoMenu {
             String identity=r.get("nso.GameMidlet","a",String.class,null)+"/"+r.get("aM","s",String.class,self);
             prefs=Preferences.userNodeForPackage(AutoMenu.class).node(java.util.UUID.nameUUIDFromBytes(identity.getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString());
             if(session==null)session=new DesktopSession(this,key);
+            if(farm){session.farm.home();return;}
             if(levels){new LevelMenu(this,session).home();return;}
             if(ops){operations();return;}
             if(route.active()){monitor();return;}
@@ -216,14 +234,16 @@ final class AutoMenu {
         safe(()->{
             canvas=(Displayable)r.get("cj","a",r.type("cj"),null);
             List menu=new List("Tự động",List.IMPLICIT);
-            menu.append("Farm đá",null);menu.append("Vận hành 24/7",null);menu.append("Lên cấp",null);
+            menu.append("Farm tự động",null);menu.append("Lên cấp",null);
+            menu.append("Farm đá",null);menu.append("Vận hành 24/7",null);
             menu.addCommand(exit);
             menu.setCommandListener((cmd,d)->{
                 if(cmd==exit){game();return;}
                 switch(menu.getSelectedIndex()){
-                    case 0 -> open();
-                    case 1 -> open(true);
-                    case 2 -> openLevels();
+                    case 0 -> open(false,false,true);
+                    case 1 -> openLevels();
+                    case 2 -> open();
+                    case 3 -> open(true);
                 }
             });
             show(menu);

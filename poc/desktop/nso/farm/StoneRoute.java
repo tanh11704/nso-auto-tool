@@ -26,6 +26,11 @@ final class StoneRoute {
     private boolean savedPick,savedMerge,stopRequested;
     private int savedMin;
     String status="Chưa chạy";
+    /** Seconds to wait before returning to the village after death. Set by the menu from the 24/7 settings. */
+    java.util.function.IntSupplier reviveWait=()->60;
+    java.util.function.LongSupplier clock=System::currentTimeMillis;
+    private long diedAt=-1,reviveAsked=-1,missingSince=-1;
+    private boolean revived;
     StoneRoute(LegacyAccess access, LegacyInventory inventory, LegacyGamePort game)throws Exception{
         r=access;inv=inventory;port=game;forge=new AutoUpgradeController(r,inv,port::deactivate);
     }
@@ -79,6 +84,7 @@ final class StoneRoute {
         if(inv.village(cfg.field())||!inv.village(cfg.village()))throw new IllegalArgumentException("Chọn map quái và làng khác nhau");
         if(!inv.idle()||r.get("B","c",r.type("c"),null)!=null)throw new IllegalStateException("Hãy dừng tác vụ cũ");
         settings=cfg;weapon=selected;lastGrade=selected.upgrade();tries=fails=merged=0;stopRequested=false;
+        diedAt=reviveAsked=missingSince=-1;revived=false;
         Need n=need(lastGrade,cfg.limit());
         savedPick=(boolean)r.get("aM","bQ",boolean.class,null);
         savedMin=(int)r.get("aM","eD",int.class,null);
@@ -93,7 +99,7 @@ final class StoneRoute {
             }
         }catch(Exception e){finish("Không thể khởi động");throw e;}
     }
-    private void move(Step next,String message){step=next;status=message;since=System.currentTimeMillis();}
+    private void move(Step next,String message){step=next;status=message;since=clock.getAsLong();}
     int field(){return settings.field();}
     void retarget(int field){
         var s=settings;
@@ -188,10 +194,32 @@ final class StoneRoute {
         if(power(w,table("W"),n.maxGrade())>=n.power()){finish("Quá nhiều viên nhỏ. Tăng cấp ghép hoặc kiểm tra đá khóa.");return;}
         farm(w);
     }
+    private boolean dead()throws Exception{
+        Object self=r.invoke("aM","f",r.type("aM"),null,new Class<?>[0]);
+        return self!=null&&(int)r.get("aM","cz",int.class,self)<=0;
+    }
+    private void death(long now)throws Exception{
+        if(diedAt<0){diedAt=now;reviveAsked=-1;}
+        since=now; // travel deadlines restart after revival
+        int wait=Math.max(0,reviveWait.getAsInt());
+        if(reviveAsked<0){
+            if(now-diedAt<wait*1000L){status="Đã chết · về làng sau "+Math.max(1,(wait*1000L-(now-diedAt)+999)/1000)+" giây";return;}
+            try{port.returnToVillage();reviveAsked=now;status="Về làng hồi sinh";}
+            catch(IllegalStateException e){if(!Set.of("NOT_DEAD","TRAVEL_IN_PROGRESS","NOT_IN_GAME").contains(e.getMessage()))throw e;}
+        }else if(now-reviveAsked>=60000)finish("Hồi sinh thất bại. Kiểm tra nhân vật.");
+    }
+    private void afterRevive(World w,Need n)throws Exception{
+        if(step==Step.HOME){home();return;}
+        if(w.map()==settings.field()&&port.grindActive()){status="Đã hồi sinh · tiếp tục đánh";return;}
+        if(power(w,table("W"),n.maxGrade())>=n.power()||inv.bagFree()<=settings.free()){home();return;}
+        if(port.grindActive())port.deactivate();
+        farm(w);
+        if(active())status="Đã hồi sinh · quay lại bãi "+settings.field();
+    }
     void tick()throws Exception{
         if(!active())return;
         if(!port.connected()){finish("Mất kết nối. Kiểm tra lại hành trang.");return;}
-        long now=System.currentTimeMillis(),elapsed=now-since;
+        long now=clock.getAsLong(),elapsed=now-since;
         if(!port.inGame()){if(elapsed>180000)finish("Quá hạn chuyển map");return;}
         World w=inv.world();
         if(step==Step.FORGING){
@@ -205,8 +233,22 @@ final class StoneRoute {
             if(stopRequested||tries>=settings.attempts()||fails>=settings.streak()){finish("Đã dừng · "+stats());return;}
             move(Step.CHECK,"Tính trần mới");return;
         }
-        if(weapon(w).id()!=weapon.id()||!weapon(w).signature().equals(weapon.signature())||weapon(w).object()!=weapon.object()||weapon(w).upgrade()!=lastGrade){finish("Vũ khí đã thay đổi");return;}
+        if(step==Step.OUTBOUND||step==Step.FARM||step==Step.HOME){
+            if(dead()){death(now);return;}
+            if(diedAt>=0){diedAt=reviveAsked=-1;revived=true;}
+        }
+        // The client may rebuild equipment objects on death, revival or map load: compare the stable identity.
+        Item current=w.gear().stream().filter(i->i.type()==1&&i.slot()==1).findFirst().orElse(null);
+        if(current==null){
+            if(missingSince<0)missingSince=now;
+            if(now-missingSince>60000)finish("Không thấy vũ khí đang mặc");
+            return;
+        }
+        missingSince=-1;
+        if(current.id()!=weapon.id()||!current.signature().equals(weapon.signature())||current.upgrade()!=lastGrade||current.bound()!=weapon.bound()){finish("Vũ khí đã thay đổi");return;}
+        weapon=current;
         Need n=need(lastGrade,settings.limit());
+        if(revived){revived=false;afterRevive(w,n);return;}
         switch(step){
             case OUTBOUND -> {
                 if(w.map()==settings.field())move(Step.FARM,"Đang nhặt đá");

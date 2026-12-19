@@ -62,6 +62,8 @@ final class LevelMenu {
             menu.append(b.get("minLevel")+"–"+b.get("maxLevel")+" → "+map(((Number)b.get("map")).intValue())+
                 " · K"+b.get("zone")+" · lùi "+b.getOrDefault("fallbackMap","tự chọn"),null);
         }
+        int seen=level.mobs.seen().size();
+        menu.append("Tạo từ quái đã gặp ("+seen+" bãi)",null);
         menu.append("Dùng mẫu server đã lưu",null);
         menu.append("Lưu các bãi thành mẫu server",null);
         menu.addCommand(back);
@@ -69,7 +71,8 @@ final class LevelMenu {
             if(c==back){home();return;}
             int i=menu.getSelectedIndex()-1;
             if(i<rows().size()){edit(i);return;}
-            if(i==rows().size()){
+            if(i==rows().size()){suggest();return;}
+            if(i==rows().size()+1){
                 if(!Files.exists(level.template)){ui.alert("Server chưa có mẫu");return;}
                 var data=Data.object(Files.readString(level.template));Progression.bands(data);
                 progress.put("bands",data.get("bands"));bands();return;
@@ -77,6 +80,31 @@ final class LevelMenu {
             Progression.bands(progress);
             Data.save(level.template,Json.write(Map.of("bands",rows())));ui.alert("Đã lưu mẫu bãi cho server");
         }));show(menu);
+    }
+    private void suggest()throws Exception{
+        var seen=level.mobs.seen();
+        if(seen.isEmpty()){
+            ui.alert("Chưa có dữ liệu. Đi qua các bãi quái (đứng vài giây ở mỗi bãi), auto sẽ ghi cấp quái server gửi về rồi tạo bảng.");
+            return;
+        }
+        var rows=MobLevels.bands(seen);
+        Form f=new Form("Bãi từ quái đã gặp");
+        f.append("Cấp quái đọc từ dữ liệu server ở "+seen.size()+" bãi đã đi qua. Mỗi bãi dùng từ cấp quái thấp nhất của nó đến trước bãi kế tiếp. Kiểm tra lại rồi chạm Dùng bảng này, sau đó Xem lại và lưu.");
+        for(var b:rows){
+            int id=((Number)b.get("map")).intValue();
+            var s=seen.stream().filter(x->x.map()==id).findFirst().orElseThrow();
+            f.append(b.get("minLevel")+"–"+b.get("maxLevel")+" → "+map(id)+" · quái cấp "+s.min()+(s.max()>s.min()?"–"+s.max():""));
+        }
+        if(rows.size()<seen.size())f.append("Bỏ "+(seen.size()-rows.size())+" bãi có cùng cấp quái thấp nhất với bãi khác.");
+        Command use=new Command("Dùng bảng này",Command.OK,1);
+        f.addCommand(use);f.addCommand(back);
+        f.setCommandListener((c,d)->ui.safe(()->{
+            if(c==use){
+                Progression.bands(Map.of("bands",rows));
+                progress.put("bands",new ArrayList<Object>(rows));
+            }
+            bands();
+        }));show(f);
     }
     private void edit(int index)throws Exception{
         var b=index<0?Map.<String,Object>of():Data.map(rows().get(index));

@@ -44,12 +44,34 @@ public final class DesktopGame {
         String javaBin=Path.of(System.getProperty("java.home"),"bin","java").toString();
         var cmd=new java.util.ArrayList<>(java.util.List.of(javaBin,"-Dnso.desktop=true","-javaagent:"+jar+"="+game,
             "-cp",jar+java.io.File.pathSeparator+dir.resolve("MICRO_NST.jar"),DesktopGame.class.getName(),"--client",game));
-        if(args.length==1&&args[0].equals("--verify"))cmd.add(1,"-Dnso.verify=true");
-        String zone=System.getenv("NSO_FARM_TZ");
-        if(args.length==2&&args[0].equals("--time-zone"))zone=args[1];
+        String zone=System.getenv("NSO_FARM_TZ"),size=null;
+        for(int i=0;i<args.length;i++){
+            switch(args[i]){
+                case "--verify" -> cmd.add(1,"-Dnso.verify=true");
+                case "--time-zone" -> {if(++i>=args.length)usage();zone=args[i];}
+                case "--size" -> {
+                    if(++i>=args.length)usage();
+                    try{size=size(args[i]);}catch(IllegalArgumentException e){System.err.println(e.getMessage());System.exit(2);}
+                }
+                default -> usage();
+            }
+        }
         if(zone!=null&&!zone.isBlank())cmd.add(1,"-Dnso.zone="+java.time.ZoneId.of(zone).getId());
+        if(size!=null)cmd.add(1,"-Dnso.size="+size);
         int exit=new ProcessBuilder(cmd).inheritIO().start().waitFor();
         if(exit!=0)System.exit(exit);
+    }
+    private static void usage(){
+        System.err.println("Dùng: java -jar NSO-Auto.jar [--size RỘNGxCAO] [--time-zone Asia/Ho_Chi_Minh] [--verify]");
+        System.exit(2);
+    }
+    /** Screen size of the resizable device, e.g. 528x491. Bounded so the touch panel stays usable. */
+    static String size(String value){
+        var m=java.util.regex.Pattern.compile("(\\d{3,4})[xX×](\\d{3,4})").matcher(value.trim());
+        if(!m.matches())throw new IllegalArgumentException("Kích thước phải dạng RỘNGxCAO, ví dụ 528x491");
+        int w=Integer.parseInt(m.group(1)),h=Integer.parseInt(m.group(2));
+        if(w<240||h<240||w>1920||h>1440)throw new IllegalArgumentException("Kích thước từ 240x240 đến 1920x1440");
+        return w+"x"+h;
     }
     private static void run(Path game)throws Exception{
         if(Boolean.getBoolean("nso.verify")){
@@ -76,6 +98,10 @@ public final class DesktopGame {
                 });}catch(Exception e){queued.set(false);}
             }
         },500,500);
-        org.microemu.app.Main.main(new String[]{game.toString()});
+        String size=System.getProperty("nso.size");
+        if(size!=null){
+            String[] wh=size(size).split("x");
+            org.microemu.app.Main.main(new String[]{"--resizableDevice",wh[0],wh[1],game.toString()});
+        }else org.microemu.app.Main.main(new String[]{game.toString()});
     }
 }

@@ -1,12 +1,32 @@
-# Farm đá và nâng vũ khí trên PC
+# Farm tự động trên PC
+
+Đến bãi quái, mở **Auto → Farm tự động → Bắt đầu tại bãi**. Muốn dừng, vào lại mục này và chọn **Dừng farm**. Không yêu cầu vũ khí đủ điều kiện nâng cấp. Cấu hình được lưu riêng theo nhân vật và máy chủ.
+
+| Nhóm | Mặc định lần đầu |
+|---|---|
+| Đánh quái | Thường, tinh anh và thủ lĩnh. Tầm tự do. Tắt săn TATL và đổi khu. |
+| Nhặt đồ | Yên, bình HP/MP và trang bị từ cấp 1, tầm 150. Tắt vật phẩm nhiệm vụ và SVC. |
+| Nhặt đá | Tắt. Khi bật, nhặt từ cấp 1. Không ghép hay đập. |
+| Hồi phục | HP dưới 50%, MP dưới 20%. |
+| Kỹ năng và né PK | Tắt kỹ năng hỗ trợ, phân thân, né PK, TTTT và TTTC. |
+
+Chạm từng nhóm, đổi từng mục rồi **Lưu** ngay trong lúc farm. **Mặc định nhóm → Lưu** chỉ đặt lại nhóm đang mở. Khi farm, bộ lọc nhóm tạm thay danh sách ID của game trong bộ nhớ. Dừng farm trước khi sửa Lọc đồ gốc.
+
+Bắt đầu nhanh dùng thiết lập hồi sinh, túi và giới hạn chết đã lưu trong **Vận hành 24/7**. Lần đầu chờ 60 giây rồi về làng và quay lại, báo khi còn 1 ô, không giới hạn số lần chết. Để tự đăng nhập lại, bật qua **Vận hành 24/7 → Đánh quái tại bãi hiện tại** và nhập thông tin phiên. **Lên cấp** có thể đổi bãi nếu đã bật.
+
+## Farm đá và nâng vũ khí
+
+Đây là quy trình riêng có thể tiêu Yên. Dừng farm thường trước khi chạy. Quy trình này tự nhặt đá từ cấp 1 và có thể đưa nhân vật về làng để ghép hoặc đập. Khi chỉ muốn tích đá, bật **Nhặt đá** trong **Farm tự động**.
 
 Chạy bằng Java 21 từ thư mục NSO với `java -jar poc/desktop/NSO-Auto.jar`. Bản này dùng client PC đi kèm, không cần chạy web.
+
+Chọn kích thước màn hình game bằng `--size RỘNGxCAO` (240x240 đến 1920x1440), ví dụ `java -jar poc/desktop/NSO-Auto.jar --size 528x491 --time-zone Asia/Ho_Chi_Minh`. Không có `--size` thì dùng kích thước lần trước (nút **Resize**). Màn hình càng lớn, nút cảm ứng và bàn phím trên màn hình càng dễ chạm.
 
 ## Điều khiển cảm ứng
 
 Mọi màn hình Auto dùng được hoàn toàn bằng chạm, không cần F6, F7, F8 hay bàn phím. Các phím F vẫn giữ làm phím tắt.
 
-- **Mở**: chạm **Auto** trong menu game (Farm đá, Vận hành 24/7, Lên cấp) hoặc nút **Auto** trên thanh menu cửa sổ để mở màn hình **Tự động**.
+- **Mở**: chạm **Auto** trong menu game (Farm tự động, Farm đá, Vận hành 24/7, Lên cấp) hoặc nút **Auto** trên thanh menu cửa sổ để mở màn hình **Tự động**.
 - **Chọn**: chạm một dòng để mở. Dòng **Tắt/Bật** đổi trạng thái ngay khi chạm. Dòng có nhiều lựa chọn (map, chế độ, cấp đá, phái…) mở danh sách, chạm mục muốn chọn hoặc **Quay lại** để giữ nguyên.
 - **Nhập**: chạm ô số hoặc chữ để mở bàn phím trên màn hình. Ô số có bàn phím số. Ô chữ có **ABC** (hoa/thường), **#+=** (ký hiệu), **Cách**, **⌫**, **Xóa**. **Xong** để lưu, **Hủy** để bỏ. Mật khẩu hiện dạng •••.
 - **Cuộn**: vuốt lên/xuống, kéo thanh cuộn bên phải hoặc dùng phím mũi tên. Vuốt không kích hoạt dòng đang chạm.
@@ -21,6 +41,8 @@ Các hướng dẫn bên dưới nhắc F6, F7, F8 là phím tắt tương ứng
 4. Nhấn **Xem trước**, kiểm tra tên và ID vũ khí, rồi **Bắt đầu**. F6 mở tiến độ và nút dừng. Nếu đã gửi giao dịch, hãy chờ phản hồi.
 
 Khi đủ điểm hoặc túi chạm ngưỡng, nhân vật về làng. Nếu đủ điểm trong số ô cho phép, nhân vật tháo vũ khí, đập bằng Yên rồi mặc lại. Nếu cần thu gọn đá, ghép 4 viên khóa cùng cấp thành 1 viên cấp kế tiếp. Ghép có phí và giữ nguyên điểm. Thiếu điểm thì tiếp tục farm. Túi chật và không ghép được thì dừng để bạn dọn túi. Đá vượt giới hạn được giữ lại.
+
+Khi nhân vật chết lúc đang ra bãi, farm hoặc về làng, auto chờ rồi tự về làng hồi sinh và quay lại bãi (hoặc về làng đập nếu đã đủ đá hay túi chạm ngưỡng). Thời gian chờ lấy từ **Vận hành 24/7 → Về làng rồi quay lại** nếu đang bật, nếu không thì 60 giây. Chỉ gửi một lệnh về làng; sau 60 giây vẫn chưa hồi sinh thì dừng và báo lỗi.
 
 Đạt trần vẫn có thể trượt. Khi tụt cấp, mất kết nối hoặc phản hồi bất thường, kiểm tra lại đồ đang mặc, túi và số dư trước khi chạy lại. Mất kết nối giữa chừng có thể khiến vũ khí còn trong túi.
 
@@ -78,6 +100,7 @@ Kiểm thử ngoại tuyến bằng `poc/desktop/test.sh` (gồm `tests/TouchTes
 ### Bãi, giới hạn chết và số liệu
 
 - **B1**. Tối đa 30 khoảng cấp từ 1 đến 150, không chồng lấn. Chọn tên bãi đọc từ client hoặc nhập ID. Khu −1 để client chọn, 0–29 để chọn khu cụ thể. Cấp phải ổn định ít nhất 60 giây, sau một lần chuyển thành công phải chờ 10 phút để tự chuyển theo cấp lần nữa. Ngoài bảng thì giữ bãi hiện tại. Nếu quá 3 phút chưa tới bãi hoặc khu, tác vụ dừng và ghi lỗi. Khi về làng đập đồ, bãi đã chuyển thành công trở thành bãi quay lại của F6.
+- **Tạo bãi từ quái đã gặp**. Khi đã mở Auto trong phiên, auto ghi cấp quái thấp nhất và cao nhất mà server gửi về ở mỗi bãi nhân vật đứng ít nhất vài giây (không tính làng/trường). Dữ liệu lưu theo server tại `~/.nso-auto/catalog/<mã>-mob-levels.json`. Vào **Bãi theo cấp → Tạo từ quái đã gặp** để xem bảng gợi ý: mỗi bãi dùng từ cấp quái thấp nhất của nó tới trước bãi kế tiếp, bãi đầu từ cấp 1, bãi cuối tới 150, khu do client chọn. Chạm **Dùng bảng này**, sửa nếu cần rồi **Xem lại và lưu**. Có thể **Lưu các bãi thành mẫu server** để nhân vật khác dùng lại. Cấp quái đọc từ `cC.U` theo thứ tự đọc gói tin map của client (INFERRED, chưa nghiệm thu live).
 - **B7**. Trong F7, bật **Về làng rồi quay lại**, đặt giới hạn chết lớn hơn 0 và chọn **Lùi bãi theo F8**. Khi đạt giới hạn, nhân vật chờ hồi sinh rồi về bãi dự phòng hoặc khoảng cấp trước. Bãi gây chết bị tránh trong 2 giờ. Thiếu bãi an toàn thì dừng.
 - **B5**. Mở F8 → **So sánh EXP/giờ** trong lúc chạy. Cần ít nhất 2 phút dữ liệu liên tục cùng bãi. Xem trung vị EXP/giờ, chết/giờ và phút đã đo theo nhóm 5 cấp. Số liệu chỉ để tham khảo. Không tự sửa bảng, không suy đoán DPS.
 
