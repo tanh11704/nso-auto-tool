@@ -15,7 +15,9 @@ final class DesktopSession {
     private final LegacyGamePort port;
     private final StoneRoute route;
     private final Secrets.Memory secrets=new Secrets.Memory();
-    private final Map<String,Object> profile=Profiles.defaults("01");
+    final FarmTrip trip;
+    private long farmSequence;
+    final Map<String,Object> profile=Profiles.defaults("01");
     private final SlotEvents events;
     final Leveling levels;
     final FarmMenu farm;
@@ -47,7 +49,7 @@ final class DesktopSession {
         this.loginPort=loginPort;
         r=ui.r;port=ui.port;route=ui.route;identity=key;character=key.substring(key.lastIndexOf('/')+1);
         root=Path.of(System.getProperty("user.home"),".nso-auto",UUID.nameUUIDFromBytes(key.getBytes(UTF_8)).toString());
-        events=new SlotEvents(root);levels=new Leveling(this,ui,key);farm=new FarmMenu(ui,this);
+        events=new SlotEvents(root);levels=new Leveling(this,ui,key);farm=new FarmMenu(ui,this);trip=new FarmTrip(ui.inv,port);
         zone=ZoneId.of(System.getProperty("nso.zone",ui.prefs.get("zone",ZoneId.systemDefault().getId())));
         server=Map.of("host",r.get("nso.GameMidlet","a",String.class,null),"port",r.get("nso.GameMidlet","a",int.class,null),
             "index",((Number)r.get("nso.GameMidlet","b",byte.class,null)).intValue());
@@ -149,7 +151,7 @@ final class DesktopSession {
         r.put("aM","bW",boolean.class,null,savedRemap);
         levels.end();
         if(started)port.deactivate();
-        farm.restore();
+        trip.reset();farm.restore();
         if(route.active())route.stop();
         event("STOPPED");
     }
@@ -163,6 +165,7 @@ final class DesktopSession {
         if(login!=null){login.close();login=null;port.resetDesktopAttempt();}
         if(policy.online>=0){
             event("DISCONNECTED",Map.of("error",code));
+            if(trip.busy()){error("TRIP_DISCONNECTED");return;}
             if(levels.pendingItem()){if(route.active())route.finish("Kiểm tra hành trang");error("ITEM_UNCONFIRMED");return;}
             levels.cancel();
             if(route.active()){
@@ -205,7 +208,7 @@ final class DesktopSession {
         paused=true;resumeRoute=false;
         if(route.active())route.stop();
         if(started){port.deactivate();started=false;}
-        farm.restore();
+        trip.reset();farm.restore();
         status="Đã dừng tác vụ · cần bật lại";
     }
     /** Revive wait for an active stone route: the 24/7 setting when watching, otherwise 60 seconds. */
@@ -246,7 +249,7 @@ final class DesktopSession {
             if(policy.bag(free,options.bagThreshold())){
                 event("BAG_FULL",Map.of("bagFree",free,"bagSize",size));
                 if(options.bagAction()!=2)notice="Hành trang còn "+free+" ô";
-                if(options.bagAction()==1)pause();
+                if(options.bagAction()==1&&!(options.mode()==GRIND&&"CLEAN".equals(Data.section(profile,"support").get("onBagFull"))))pause();
             }
         }
         String change=policy.health(hp,now);
@@ -263,6 +266,20 @@ final class DesktopSession {
                 if(now-resumeAt>30000)error("MAP_TIMEOUT");return;
             }
             activate();
+        }
+        if(options.mode()==GRIND&&!levels.busy()){
+            boolean busy=trip.tick(profile,now);
+            var report=trip.report();
+            if(report.get("sequence") instanceof Number seq&&seq.longValue()>farmSequence){
+                farmSequence=seq.longValue();event(Data.str(report,"code"),Data.section(report,"details"));
+                if("FARM_PAUSED".equals(report.get("code")))notice=trip.status();
+            }
+            status=trip.status();
+            if(busy)return;
+            if(hp<=0&&policy.requested<0&&port.grindActive()&&(boolean)r.get("B","aq",boolean.class,null)&&(int)r.get("aM","df",int.class,self)>0){
+                r.invoke("c","a",void.class,null,new Class<?>[]{boolean.class},true);
+                policy.requested=now;event("REVIVE_HSL");
+            }
         }
         levels.tick(self,hp,lv,now);
         if(paused)return;

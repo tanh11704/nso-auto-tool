@@ -112,7 +112,7 @@ Danh sách 14 server/pin nằm tại `resources/farm/servers.json` và `.sha256`
 - Supervisor retry 5 lần, backoff 2–32 s, stop có xác nhận process chết; delete dọn state/ref. Desired RUNNING không tự phục hồi khi mở daemon (chỉ hiện `resumable`, chạy lại bằng `POST /api/resume` khi người dùng bấm).
 - HTTP loopback + token/Host/Origin/CSP; SSE mỗi giây, tối đa 4 stream; card/panel/tab, PNG (tab Xem game: chọn 1/2/5/10/15 FPS, mặc định 2, trình duyệt nhớ lựa chọn; khung cao hết panel, giữ đúng tỉ lệ; nút **Phóng to** hoặc bấm đúp để xem toàn màn hình, Esc để thoát) và pool proxy.
 - Snapshot/readback, năm mảng server trùng tên khác descriptor, frame PNG và key input.
-- Các mục chưa mở vẫn bị từ chối khi activate: lọc loot/quái riêng, đan/phân thân. Mua thức ăn, dùng sách và mặc đồ đã có đường dựa trên dữ liệu ghi nhận (mặc định tắt; nghiệm thu runtime của phần bổ sung còn chờ), xem Plan B bên dưới. Buff xa cần chế độ tới buff rồi quay về.
+- Plan C đã mở lọc nhặt, chọn quái, đan và phân thân cho GRINDER. Xem mục Plan C bên dưới. Mua thức ăn, dùng sách và mặc đồ đã có đường dựa trên dữ liệu ghi nhận (mặc định tắt; nghiệm thu runtime của phần bổ sung còn chờ), xem Plan B bên dưới. Buff xa cần chế độ tới buff rồi quay về.
 - Hồi HP/MP là tuỳ chọn: các hook `A.w()/A.u()` kiểm cờ `aM.bq/br`; ngưỡng theo profile. Kiểm thử packet xác nhận tắt cờ thì không dùng bình.
 - Proxy SOCKS5 đã nối vào GCF game trong `--mode live` và được kiểm bằng proxy/server giả trên loopback trong sandbox. Chưa chạy qua proxy thật tới server game (lượt proxy của gate P5 vẫn còn mở).
 - UI được kiểm tra JS/static assets/API/SSE/PNG; chưa kiểm tra trực quan do browser access host không khả dụng trong phiên trước.
@@ -271,7 +271,7 @@ Không tải danh sách từ Internet. Tên lấy từ chính dữ liệu server
 
 - Định dạng bám đúng loader của client: `bH.c(DataInputStream)` gồm tên map (`cF.bm`), NPC (`cD.a`) và quái (`cC.a`); `bH.a(DataInputStream)` gồm nhãn option (`bP.a`) và mẫu item (`aX`). ID là chỉ số mảng như client gán. `check_legacy_descriptors.py` ghim thứ tự đọc của hai hàm này trong `game.jar`.
 - Sau khi một ô vào game, daemon tự đọc cache RMS của worker đó và ghi `catalog/<server>.json` (0600). API: `GET /api/catalog/<server>`. Nhập từ cache có sẵn, không cần mạng: `poc/nso-farmd --import-catalog <thư mục suite-nsotien> --server <tên>`.
-- UI: card hiện tên map; "Map điểm chờ" chọn theo tên; "Item lọc" chọn theo tên (mục này vẫn chưa hỗ trợ chạy thật nên chỉ xoá được); nút **Tra cứu ID** tìm map/item/quái/NPC theo tên (bỏ dấu) hoặc theo ID. Server chưa có dữ liệu thì UI giữ ô nhập số như cũ.
+- UI: card hiện tên map; "Map điểm chờ" chọn theo tên; "Chỉ nhặt ID" chọn theo tên hoặc ID; nút **Tra cứu ID** tìm map/item/quái/NPC theo tên (bỏ dấu) hoặc theo ID. Server chưa có dữ liệu thì UI giữ ô nhập số như cũ.
 - Bisento (cache từ lượt live 05/12): 183 map, 1159 item, 283 quái, 38 NPC; map 14 là "Rừng Aokigahara".
 
 ## Hiệu ứng buff thật trên mục tiêu
@@ -565,3 +565,14 @@ Tính năng bổ sung cho phép chơi game trực tiếp trên trình duyệt �
   - Chuột/chạm: `pointerdown` / `pointermove` / `pointerup` trên `<canvas>`, cộng thêm bàn phím ảo cho điện thoại.
 - **Kiểm thử offline (`poc/farm/test-mods.sh`):** chạy `ModPlayTests`, `FarmTests`, `MappingTests`, `node --check` và toàn bộ 18 suite `UI*Tests.js` (bao gồm `UIPlayTests.js`, `UIModsTests.js`) ở chế độ fake/offline với build cô lập; log lưu tại `poc/farm/results/mods-last-run.txt`.
 
+
+## Plan C · Đánh quái và hành trang
+
+- **Nhặt / Lọc** có các nhóm Yên, bình, đồ, đá, nhiệm vụ và SVC. `B.b(aW)` đọc `aM.bR/bP/bT/bQ/bU/bV`, ngưỡng `eC/eD/eF`. `loot.filter` khác rỗng thay toàn bộ nhóm. Do `c.h` có nhánh nhặt đặc biệt, wrapper trong bộ nhớ kiểm tra thêm `bK.Q(I)` theo mã vật rơi trong `bP.S`. Không sửa JAR gốc.
+- **Tính năng → Khi hành trang đầy → Tự dọn** sử dụng `inventory.whenFreeBelow` (dưới 3 ô theo mặc định). Cần chọn một hành động trong **Nhặt / Lọc** và danh sách tương ứng. `NONE` là mặc định. `keep` luôn ưu tiên. Không xử lý đồ khóa, có hạn, đã nâng cấp, đang mặc hoặc đang dùng trong giao dịch. Bán và vứt cả chồng, không thể hoàn tác.
+- `FarmTrip` dừng đánh trước khi đi. Bán tại làng qua `bK.s(II)`, cất qua `bK.E(I)`, vứt tại bãi qua `bK.R(I)`. Xác minh ô, đối tượng và thông tin món trước mỗi lần gửi. Chỉ tiếp tục khi ô trống và số ô trống tăng một. Không xác nhận trong 15 giây thì tạm dừng. Không tự gửi lại lệnh. `INVENTORY_CLEANED` đếm số ô đã xác nhận theo sold/stored/dropped. Không sắp xếp túi trong lúc dọn.
+- **Tàn sát** cần bật ít nhất một loại quái. `w.F` lấy mặt nạ từ `aM.bG/bH/bI`. `c` đọc `bM` (TATL), `bK` (đổi khu, không đổi map luyện), `bY` (phân thân), `bJ` (né gần) và `bL` (nhóm). Chỉ đi theo trưởng nhóm nhìn thấy cùng bãi. Plan B vẫn chọn map luyện.
+- `B.aw` gọi `c.D()` theo thứ tự bốn mẫu đan gốc. `B.aU` đọc `aM.bN` khi không đủ MP. `B.aq` cho phép `c.a(true)` hồi sinh bằng Lượng khi còn Lượng, bật cả Remap cho worker. Tất cả mặc định tắt. Không bật cho Quạt.
+- **Xử lý PK** dùng tín hiệu đối phương có `dh` trỏ tới ID nhân vật (thông báo 68). Né tại cửa map xét người có thể tấn công trong phạm vi 120 mỗi trục trong 5 giây đầu bãi/khu. `combat.onPk` có NONE, CHANGE_ZONE và RETURN_VILLAGE (về làng rồi tạm dừng). Giãn cách 120 giây. Không suy luận PK từ tụt HP.
+
+Kiểm thử offline qua `poc/desktop/test.sh`, FarmTests, UISettingsTests và kiểm tra descriptor. Chưa nghiệm thu live. Các điểm cần kiểm tra nằm trong [bàn giao Plan C](../../docs/roadmap/review-2026-12/C-danh-quai-con-do.md).

@@ -13,6 +13,8 @@ public final class LegacyBridge {
     private final NativeApp nativeApp;
     private final LegacyProgression progression;
     private final LegacyInventory inventory;
+    private final FarmPolicy farmPolicy;
+    private final FarmTrip trip;
     private final LegacyObservation observation;
     private final LegacyAutomation automation;
     private final AutoUpgradeController forge;
@@ -26,7 +28,7 @@ public final class LegacyBridge {
         if(!expected.equals(NsoPoc.sha256(game)))throw new IllegalStateException("UNSUPPORTED_GAME_HASH");
         this.loader=loader;
         this.gameplayAllowed=gameplayAllowed;
-        access=new LegacyAccess(loader);port=new LegacyGamePort(access);login=new LoginController(port);nativeApp=new NativeApp(access);progression=new LegacyProgression(access);inventory=new LegacyInventory(access);observation=new LegacyObservation(inventory);automation=new LegacyAutomation(inventory,observation);automation.stopBeforeUse(port::deactivate);forge=new AutoUpgradeController(access,inventory,port::deactivate);
+        access=new LegacyAccess(loader);farmPolicy=new FarmPolicy(access);port=new LegacyGamePort(access);login=new LoginController(port);nativeApp=new NativeApp(access);progression=new LegacyProgression(access);inventory=new LegacyInventory(access);trip=new FarmTrip(inventory,port);observation=new LegacyObservation(inventory);automation=new LegacyAutomation(inventory,observation);automation.stopBeforeUse(port::deactivate);forge=new AutoUpgradeController(access,inventory,port::deactivate);
     }
     private Class<?> cls(String s) throws Exception{
         return Class.forName(s,true,loader);
@@ -75,13 +77,25 @@ public final class LegacyBridge {
         // The client's own auto menu toggles. Its defaults are ON (aM static init) and RMS may restore them, so they are
         // always written from the profile: with "Chuyển map hết boss" (bK) left on, the hunt rotates zones whenever it
         // finds no target or has to dodge (c.a / c.B), and with "Né PK" (bJ) it dodges every nearby player.
-        // These options are still rejected when ON (UNSUPPORTED_*), so this only forces them off in the client.
+        boolean grinder=!"BUFFER".equals(p.get("role"));
+        writes.put("aM.bG",Data.bool(combat,"normal"));
+        writes.put("aM.bH",Data.bool(combat,"elite"));
+        writes.put("aM.bI",Data.bool(combat,"leader"));
+        writes.put("B.aw",grinder&&Data.bool(combat,"usePill"));
+        writes.put("B.aq",grinder&&Data.bool(combat,"autoHsl"));
+        var loot=Data.section(p,"loot");
+        for(var entry:FarmPolicy.GROUPS.entrySet())
+            writes.put("aM."+entry.getValue(),grinder&&Data.bool(loot,entry.getKey())&&FarmPolicy.ids(loot,"filter").isEmpty());
+        writes.put("aM.bS",false);
+        writes.put("aM.eD",Data.integer(loot,"stoneLevel",1,7));
+        writes.put("aM.eC",Data.integer(loot,"potionLevel",1,70));
+        writes.put("aM.eF",Data.integer(loot,"equipmentLevel",1,60));
         writes.put("aM.bK",Data.bool(support,"changeMapWhenNoBoss"));
         // "Remap" (aM.bW) is supported: the grind task w.F() handles a dead character only when it is on (c.a(true):
         // wait "Chờ hồi sinh" for a living Fan in the party when "Đánh theo nhóm" aM.bL is on, otherwise return to the
         // village with bK.di()); w then walks back to its own map c.F and zone c.G set at activation (B.e(-1,map) ->
         // w.a(-1,map,cF.Y)). Off, w.F() returns at once and the character lies dead for good.
-        writes.put("aM.bW",Data.bool(support,"remap"));
+        writes.put("aM.bW",Data.bool(support,"remap")||grinder&&Data.bool(combat,"autoHsl"));
         writes.put("aM.bN",Data.bool(support,"suicideWhenOutOfMp"));
         writes.put("aM.bM",Data.bool(combat,"huntTatl"));
         writes.put("aM.bJ",Data.bool(combat,"dodgePk"));
@@ -111,16 +125,16 @@ public final class LegacyBridge {
             set(k[0],k[1],e.getValue() instanceof Boolean?boolean.class:int.class,e.getValue());
         }
         call("B","aQ",void.class,new Class<?>[0]);
-        return Map.of("configurationOnly",true,"activated",false,"readback",configuration(),"pending",List.of("configuration-only: call activate after confirmed in-game login","combat target filters","food/loot filter mapping","P5 login gate"));
+        return Map.of("configurationOnly",true,"activated",false,"readback",configuration(),"pending",List.of("configuration-only: call activate after confirmed in-game login","P5 login gate"));
     }
     public Map<String,Object> configuration()throws Exception {
         Map<String,Object> m=new LinkedHashMap<>();
-        for(String name:List.of("as","at","au","ae"))m.put("B."+name+":Z",get("B",name,boolean.class,null));
+        for(String name:List.of("as","at","au","ae","aw","aq"))m.put("B."+name+":Z",get("B",name,boolean.class,null));
         for(String name:List.of("aF","aI","aL","at"))m.put("B."+name+":I",get("B",name,int.class,null));
         m.put("B.l",get("B","l",String.class,null));
         m.put("B.i",get("B","i",String.class,null));
-        for(String name:List.of("dn","do","dp"))m.put("aM."+name,get("aM",name,int.class,null));
-        for(String name:List.of("bq","br","bs","bO","bt","bK","bW","bN","bM","bJ","bL","bY"))m.put("aM."+name,get("aM",name,boolean.class,null));
+        for(String name:List.of("dn","do","dp","eD","eC","eF"))m.put("aM."+name,get("aM",name,int.class,null));
+        for(String name:List.of("bq","br","bs","bO","bt","bK","bW","bN","bM","bJ","bL","bY","bG","bH","bI","bQ","bR","bP","bS","bT","bU","bV"))m.put("aM."+name,get("aM",name,boolean.class,null));
         return m;
     }
     public Map<String,Object> setServers(List<?> rows)throws Exception {
@@ -176,6 +190,8 @@ public final class LegacyBridge {
                 .map(i->Map.of("id",i.id(),"slot",i.slot(),"kind",i.type(),"level",i.level(),"upgrade",i.upgrade(),"bound",i.bound(),"worn",world.gear().contains(i))).toList());
             m.put("xu",world.xu());m.put("gold",world.gold());
             if(appControl)observation.poll(System.currentTimeMillis());
+            m.put("farmTrip",trip.busy()?trip.status():"");
+            m.put("farmReport",trip.report());
             m.put("observation",observation.snapshot());m.put("automation",automation.telemetry());m.put("forge",forge.telemetry());
             m.put("equipmentSignature",world.gearKnown()?equipmentSignature(world):"UNKNOWN");m.put("skillBarModel",Arrays.stream((int[])access.get("V","H",int[].class,null)).boxed().toList());
             m.put("effects",port.effects(ch));
@@ -263,6 +279,7 @@ public final class LegacyBridge {
     }
     public Map<String,Object> daily(Map<String,Object> command)throws Exception {
         requireGameplay();
+        if(trip.busy())throw new IllegalStateException("FARM_TRIP_ACTIVE");
         if(appControl)throw new IllegalStateException("APP_CONTROL_ACTIVE");
         if(profile==null)throw new IllegalStateException("CONFIGURE_REQUIRED");
         if(!"GRINDER".equals(profile.get("role")))throw new IllegalStateException("DAILY_GRINDER_ONLY");
@@ -277,6 +294,7 @@ public final class LegacyBridge {
     /** Tà Thú for a GRINDER: the same shape as {@link #daily}, driving the client's own task v. */
     public Map<String,Object> taThu(Map<String,Object> command)throws Exception {
         requireGameplay();
+        if(trip.busy())throw new IllegalStateException("FARM_TRIP_ACTIVE");
         if(appControl)throw new IllegalStateException("APP_CONTROL_ACTIVE");
         if(profile==null)throw new IllegalStateException("CONFIGURE_REQUIRED");
         if(!"GRINDER".equals(profile.get("role")))throw new IllegalStateException("TA_THU_GRINDER_ONLY");
@@ -305,6 +323,7 @@ public final class LegacyBridge {
     public Map<String,Object> activate(Map<String,Object> p,boolean buffActive,int targetMap)throws Exception {
         if(targetMap < -1||targetMap>255)throw new IllegalArgumentException("INVALID_TARGET_MAP");
         requireGameplay();
+        if(trip.busy())throw new IllegalStateException("FARM_TRIP_ACTIVE");
         if(appControl)throw new IllegalStateException("APP_CONTROL_ACTIVE");
         if(profile==null)throw new IllegalStateException("CONFIGURE_REQUIRED");
         for(String key:List.of("account","network","role","party"))
@@ -313,11 +332,12 @@ public final class LegacyBridge {
         try {
             progression.validateSkills(p);progression.skillBar(p);
             apply(p);profile=Data.copy(p);
+            if("GRINDER".equals(profile.get("role")))farmPolicy.filter(FarmPolicy.ids(Data.section(profile,"loot"),"filter"));
             var result=port.activate(profile,buffActive,targetMap);automation.activated();forge.activated();forgeAttemptedInVisit=false;return result;
-        }catch(Exception failed){port.deactivate();throw failed;}
+        }catch(Exception failed){port.deactivate();trip.reset();farmPolicy.restore();throw failed;}
     }
     /** Settings with no client mapping yet: must stay off. Single source for validation and the dashboard (/api/info). */
-    public static final List<String> UNSUPPORTED_SUPPORT=List.of("changeMapWhenNoBoss","suicideWhenOutOfMp","antiPkAtMapEntry");
+    public static final List<String> UNSUPPORTED_SUPPORT=List.of();
     /** The food levels the client's own menu offers (bP.b): it eats exactly this level. */
     public static final List<Integer> FOOD_LEVELS=List.of(1,10,20,30,40,50,60,70,90);
     /** B.aV buys only levels up to 50 (level 50 is shop item 7, lower ones level/10). */
@@ -330,15 +350,15 @@ public final class LegacyBridge {
         if(Data.bool(support,"autoBuyFood")&&level>MAX_BUY_FOOD_LEVEL&&!Data.bool(Data.section(support,"foodPurchase"),"enabled"))throw new IllegalArgumentException("FOOD_LEVEL_NOT_BUYABLE");
         return level;
     }
-    public static final List<String> UNSUPPORTED_COMBAT=List.of("huntTatl","followParty","dodgePk","usePill","useClone","autoHsl");
+    public static final List<String> UNSUPPORTED_COMBAT=List.of();
     public static final List<String> GRINDER_MOB_FILTER=List.of("normal","elite","leader");
     /** Dotted profile paths the dashboard must keep off, and those a GRINDER must keep on. */
     public static List<String> unsupportedPaths(){
         var paths=new ArrayList<String>();for(String f:UNSUPPORTED_SUPPORT)paths.add("support."+f);
-        for(String f:UNSUPPORTED_COMBAT)paths.add("combat."+f);paths.add("loot.filter");return List.copyOf(paths);
+        for(String f:UNSUPPORTED_COMBAT)paths.add("combat."+f);return List.copyOf(paths);
     }
     public static List<String> grinderRequiredPaths(){
-        var paths=new ArrayList<String>();for(String f:GRINDER_MOB_FILTER)paths.add("combat."+f);return List.copyOf(paths);
+        return List.of();
     }
     public static void validateActivation(Map<String,Object> p) {
         var support=Data.section(p,"support");var combat=Data.section(p,"combat");var buff=Data.section(p,"buff");
@@ -352,11 +372,11 @@ public final class LegacyBridge {
         for(String field:UNSUPPORTED_COMBAT)
             if(Data.bool(combat,field))throw new IllegalArgumentException("UNSUPPORTED_COMBAT_SETTING");
         if(!"BUFFER".equals(p.get("role"))) {
-            for(String field:GRINDER_MOB_FILTER)if(!Data.bool(combat,field))throw new IllegalArgumentException("UNSUPPORTED_MOB_FILTER");
+            if(GRINDER_MOB_FILTER.stream().noneMatch(k->Data.bool(combat,k)))throw new IllegalArgumentException("MOB_FILTER_EMPTY");
             // HP/MP potions are optional: the client's A.w()/A.u() check aM.bq/aM.br before using a potion.
         }
         if((Data.bool(buff,"farBuff")||Data.bool(buff,"farRevive"))&&!Boolean.TRUE.equals(buff.get("returnAfterBuff")))throw new IllegalArgumentException("UNSUPPORTED_FAR_BUFF");
-        if(!((List<?>)Data.section(p,"loot").get("filter")).isEmpty())throw new IllegalArgumentException("UNSUPPORTED_LOOT_FILTER");
+        FarmPolicy.ids(Data.section(p,"loot"),"filter");
         if(Data.bool(Data.section(support,"foodPurchase"),"enabled")&&(Data.integer(Data.section(support,"foodPurchase"),"item",-1,32767)<0||Data.integer(Data.section(support,"foodPurchase"),"maxUnitPrice",0,Integer.MAX_VALUE)==0))throw new IllegalArgumentException("PURCHASE_CONFIG_REQUIRED");
     }
     public Map<String,Object> tick()throws Exception {
@@ -368,6 +388,8 @@ public final class LegacyBridge {
             observation.checkFoodMap();
             if(port.tickSelfRecovery(profile,System.currentTimeMillis()))return Map.of("reason",port.buffReason());
             if(forge.running()){forge.tick(profile,System.currentTimeMillis());return Map.of("reason","FORGE_RUNNING");}
+            if("GRINDER".equals(profile.get("role"))&&!automation.busy()&&trip.tick(profile,System.currentTimeMillis()))
+                return Map.of("reason",trip.status());
             if(port.grindActive()||Boolean.TRUE.equals(port.mainQuestStatus().get("running")))progression.tick(profile,System.currentTimeMillis());
             automation.tick(profile,System.currentTimeMillis(),port.grindActive());
             if(!port.grindActive())port.tickParty();
@@ -383,7 +405,7 @@ public final class LegacyBridge {
     public void observed(Map<String,Object> data){automation.catalog(data);}
     public Map<String,Object> resupply(Map<String,Object> p)throws Exception {
         requireGameplay();if(appControl)throw new IllegalStateException("APP_CONTROL_ACTIVE");
-        if(!port.inGame()||!"GRINDER".equals(p.get("role")))return Map.of("busy",false,"deactivated",false);
+        if(trip.busy()||!port.inGame()||!"GRINDER".equals(p.get("role")))return Map.of("busy",false,"deactivated",false);
         validateActivation(p);var world=inventory.world();Object self=access.invoke("aM","f",cls("aM"),null,new Class<?>[0]);
         if(forge.running())return Map.of("busy",true,"deactivated",true,"forging",true);
         boolean buyEnabled=Data.bool(Data.section(p,"support"),"autoBuyFood")&&Data.bool(Data.section(Data.section(p,"support"),"foodPurchase"),"enabled");
@@ -408,6 +430,7 @@ public final class LegacyBridge {
     }
     public Map<String,Object> forge(Map<String,Object> command)throws Exception {
         requireGameplay();
+        if(trip.busy())throw new IllegalStateException("FARM_TRIP_ACTIVE");
         if(appControl)throw new IllegalStateException("APP_CONTROL_ACTIVE");
         if(profile==null)throw new IllegalStateException("CONFIGURE_REQUIRED");
         return switch(Data.str(command,"action")) {
@@ -422,16 +445,17 @@ public final class LegacyBridge {
     }
     public Map<String,Object> returnToVillage()throws Exception {requireGameplay();return port.returnToVillage();}
     public Map<String,Object> deactivate()throws Exception {
-        login.close();if(forge.running())forge.stop("STOPPED");port.deactivate();return Map.of("activated",false,"buffActive",false,"grindActive",false);
+        login.close();if(forge.running())forge.stop("STOPPED");port.deactivate();trip.reset();farmPolicy.restore();return Map.of("activated",false,"buffActive",false,"grindActive",false);
     }
     public Map<String,Object> appControl(boolean enabled)throws Exception {
         requireGameplay();
         if(!port.inGame())throw new IllegalStateException("APP_REQUIRES_IN_GAME");
+        if(enabled&&trip.busy())throw new IllegalStateException("FARM_TRIP_ACTIVE");
         if(enabled&&automation.busy())throw new IllegalStateException("ITEM_ACTION_PENDING");
         if(enabled&&forge.running())throw new IllegalStateException("FORGE_ACTIVE");
         if(appControl!=enabled) {
             if(enabled){nativeApp.rememberManaged();automation.activated();}
-            port.deactivate();
+            port.deactivate();trip.reset();farmPolicy.restore();
             if(!enabled) {
                 observation.enabled(false);
                 nativeApp.open("game");

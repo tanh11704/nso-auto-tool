@@ -4,6 +4,7 @@ class Element {
  constructor(tag){this.tag=tag;this.children=[];this.dataset={};this.textContent='';this.value='';this.classList={add(){},remove(){},toggle(){}};}
  append(...nodes){this.children.push(...nodes);}
  replaceChildren(...nodes){this.children=nodes;}
+ setAttribute(name,value){this[name]=value;}
  addEventListener(){}
  closest(){return this;}
 }
@@ -102,4 +103,21 @@ assert.match($('panelError').textContent,/Tài khoản & mạng → Tài khoản
 assert.equal($('panelErrorFix').hidden,false,'USERNAME_REQUIRED shows jump button');
 assert.equal($('panelErrorFix').children[0].dataset.jumpError,'USERNAME_REQUIRED');
 console.log('PASS role locking, conflict guidance, 1-click fix, and error jump buttons');
+unsupported.clear();grinderRequired.clear();
+current=JSON.parse(JSON.stringify(grinderSlot));
+current.inventory={action:'NONE',whenFreeBelow:3,village:22,keep:[],sellIds:[],storeIds:[],dropIds:[]};
+current.loot={filter:[],yen:true,stones:false,range:150};
+gameData.Bokken={items:[{id:7,name:'Đá thử'}]};
+tab='Nhặt / Lọc';featureFields();
+const pickup=findInputs($('featureFields'));
+const stone=pickup.find(i=>i.dataset.path==='loot.stones');
+stone.checked=true;stone.onchange();
+assert.equal(current.loot.yen,true);
+assert.equal(current.inventory.action,'NONE');
+assert.equal(current.loot.stones,true);
+tab='Tàn sát';featureFields();
+const combatInputs=findInputs($('featureFields'));
+for(const key of ['normal','elite','leader','huntTatl','followParty','usePill','useClone','dodgePk','autoHsl','onPk'])
+ assert.equal(!!combatInputs.find(i=>i.dataset.path==='combat.'+key).disabled,false,key);
+console.log('PASS Plan C pickup, cleaning and combat are independently configurable');
 `,context);

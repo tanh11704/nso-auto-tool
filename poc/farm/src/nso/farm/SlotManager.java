@@ -47,6 +47,7 @@ public final class SlotManager implements AutoCloseable {
         long loginDeadline,observedAt;
         Integer lastHp,lastLevel;long lastPointsSpent;
         long deadSince=-1,reviveRequestedAt=-1,selfVillageRequests;boolean reviveFailed,selfReviveFailed;
+        long farmSequence;
         boolean forging,bagFull,safetyPaused,deathStopped,deathLimitNotified,potionLow,resupplying,villageVisit;long observedCursor,actionCursor,forgeCursor;
         final DeathTracker deaths=new DeathTracker();
         Map<String,Object> homeAnchor=Map.of();
@@ -286,7 +287,7 @@ public final class SlotManager implements AutoCloseable {
         s.catalogRetryAt=0;
         s.wasRunning=false;
         s.reconnects=0;
-        s.schoolWaiting=false;s.potionLow=false;s.resupplying=false;s.villageVisit=false;s.connectedSince=0;s.lastHp=null;s.lastLevel=null;s.bagFull=false;s.safetyPaused=false;s.deathStopped=false;s.deathLimitNotified=false;s.deaths.reset();s.deadSince=-1;s.reviveRequestedAt=-1;s.reviveFailed=false;s.selfVillageRequests=0;s.selfReviveFailed=false;
+        s.farmSequence=0;s.schoolWaiting=false;s.potionLow=false;s.resupplying=false;s.villageVisit=false;s.connectedSince=0;s.lastHp=null;s.lastLevel=null;s.bagFull=false;s.safetyPaused=false;s.deathStopped=false;s.deathLimitNotified=false;s.deaths.reset();s.deadSince=-1;s.reviveRequestedAt=-1;s.reviveFailed=false;s.selfVillageRequests=0;s.selfReviveFailed=false;
         s.rates.reset();s.progression.resetObservation();s.progressionMap=-1;
         s.state=State.STARTING;
         saveRunning();
@@ -436,6 +437,13 @@ public final class SlotManager implements AutoCloseable {
             // A replacement worker remains in app control after login; never reactivate farm/buff behind the UI.
             if(!s.applied){s.worker.request(Map.of("cmd","appControl","enabled",true));s.applied=true;}
             s.state=State.RUNNING;s.reason="APP_CONTROL";return;
+        }
+        if(s.snapshot.get("farmReport") instanceof Map<?,?> report&&report.get("sequence") instanceof Number seq&&seq.longValue()>s.farmSequence){
+            s.farmSequence=seq.longValue();
+            event(s,String.valueOf(report.get("code")),Data.map(report.get("details")));
+        }
+        if(s.snapshot.get("farmTrip") instanceof String trip&&!trip.isBlank()){
+            s.state=State.RUNNING;s.reason=trip;return;
         }
         s.progression.observe(number(s.snapshot,"level",-1),clock.getAsLong());
         observePotionLow(s);
@@ -592,7 +600,7 @@ public final class SlotManager implements AutoCloseable {
     private void observeBag(Slot s)throws Exception {
         var support=Data.section(s.profile,"support");
         if(!(s.snapshot.get("bagFree") instanceof Number n))return;
-        boolean full=n.intValue()<=Data.integer(support,"bagFullBelow",0,10);
+        boolean full="CLEAN".equals(support.get("onBagFull"))?n.intValue()<Data.integer(Data.section(s.profile,"inventory"),"whenFreeBelow",1,99):n.intValue()<=Data.integer(support,"bagFullBelow",0,10);
         if(full&&!s.bagFull)event(s,"BAG_FULL",Map.of("bagFree",number(s.snapshot,"bagFree",0),"bagSize",number(s.snapshot,"bagSize",0)));
         s.bagFull=full;
         var quest=activeQuest(s);

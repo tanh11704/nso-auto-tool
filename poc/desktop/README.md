@@ -8,11 +8,24 @@
 | Nhặt đồ | Yên, bình HP/MP và trang bị từ cấp 1, tầm 150. Tắt vật phẩm nhiệm vụ và SVC. |
 | Nhặt đá | Tắt. Khi bật, nhặt từ cấp 1. Không ghép hay đập. |
 | Hồi phục | HP dưới 50%, MP dưới 20%. |
-| Kỹ năng và né PK | Tắt kỹ năng hỗ trợ, phân thân, né PK, TTTT và TTTC. |
+| Kỹ năng và né PK | Tắt kỹ năng hỗ trợ, đan, phân thân, né PK, TTTT và TTTC. |
+| Nhóm và hồi sinh | Tắt theo nhóm, tự sát hết MP và hồi sinh bằng Lượng. |
+| Lọc ID và dọn túi | Nhặt theo nhóm, không dọn. Ngưỡng dưới 3 ô, làng Tone 22. |
+| Xử lý PK | Tắt né lúc vào bãi, không tự đổi khu hay về làng. |
 
 Chạm từng nhóm, đổi từng mục rồi **Lưu** ngay trong lúc farm. **Mặc định nhóm → Lưu** chỉ đặt lại nhóm đang mở. Khi farm, bộ lọc nhóm tạm thay danh sách ID của game trong bộ nhớ. Dừng farm trước khi sửa Lọc đồ gốc.
 
 Bắt đầu nhanh dùng thiết lập hồi sinh, túi và giới hạn chết đã lưu trong **Vận hành 24/7**. Lần đầu chờ 60 giây rồi về làng và quay lại, báo khi còn 1 ô, không giới hạn số lần chết. Để tự đăng nhập lại, bật qua **Vận hành 24/7 → Đánh quái tại bãi hiện tại** và nhập thông tin phiên. **Lên cấp** có thể đổi bãi nếu đã bật.
+
+## Lọc vật phẩm, dọn túi và PK
+
+- **Chỉ nhặt ID** nhận nhiều ID cách nhau bằng dấu cách hoặc dấu phẩy. Khi có ID, danh sách thay cho nhóm nhặt, kể cả đá. Xóa hết ID để quay lại lựa chọn theo nhóm.
+- **Lọc ID và dọn túi** cho phép chọn một trong ba thao tác, mỗi thao tác có danh sách riêng. **Luôn giữ** ưu tiên cao nhất. Nhân vật bán hoặc cất tại làng rồi về bãi cũ. Vứt tại bãi. Khi bật dọn, ngưỡng dọn ưu tiên hơn lựa chọn dừng khi đầy túi của 24/7.
+- **Bán và vứt áp dụng cho cả chồng, không thể hoàn tác.** Kiểm tra ID trước khi Lưu. Không sắp xếp túi hoặc giao dịch thủ công khi auto đang dọn. Nếu chờ 15 giây mà ô túi chưa trống, auto tạm dừng. Kiểm tra túi rồi dừng và mở lại farm.
+- **Nhóm và hồi sinh** chỉ bám trưởng nhóm nhìn thấy cùng bãi. Hồi sinh bằng Lượng có thể tiêu Lượng ngay khi chết. Tắt để dùng thời gian chờ hồi sinh thông thường.
+- **Xử lý PK** nhận biết người đang nhắm PK vào nhân vật. Bật né lúc vào bãi để kiểm tra người có thể tấn công trong 5 giây đầu. Đổi khu chọn khu 0 hoặc 1 khác khu hiện tại. Về làng sẽ tạm dừng cho đến khi bạn dừng và bật lại. Hai lần xử lý cách nhau ít nhất 120 giây.
+
+Đã kiểm thử offline với dữ liệu giả trên client PC. Chưa xác nhận giao dịch, hành trình và PK trên server thật.
 
 ## Farm đá và nâng vũ khí
 

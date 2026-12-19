@@ -229,6 +229,16 @@ public final class PacketMappingTests {
                 check(Boolean.TRUE.equals(r.get("aM","bO",boolean.class,null)),"food never rearmed");
                 r.put("cF","W",short.class,null,current);
                 ok("native food: one attempt per map visit, even when auto is reapplied");
+                var advanced=Data.copy(fed);
+                Data.section(advanced,"combat").putAll(Map.of("huntTatl",true,"followParty",true,"usePill",true,"autoHsl",true,"useClone",true,"dodgePk",true,"elite",false));
+                Data.section(advanced,"support").putAll(Map.of("changeMapWhenNoBoss",true,"suicideWhenOutOfMp",true));
+                LegacyBridge.validateActivation(advanced);
+                var mapped=Data.section(bridge.apply(advanced),"readback");
+                for(String k:List.of("aM.bG","aM.bI","aM.bK","aM.bW","aM.bN","aM.bM","aM.bJ","aM.bL","aM.bY","B.aw:Z","B.aq:Z"))
+                    check(Boolean.TRUE.equals(mapped.get(k)),"missing "+k);
+                check(Boolean.FALSE.equals(mapped.get("aM.bH")),"elite filter");
+                bridge.apply(fed);
+                ok("Plan C profile: mob selection, TATL, party, PK, clone, pills, HSL and MP restore independently");
                 // The client's own auto toggles default to ON; a profile with them off must turn them off in the client
                 // (live: "Chuyển map hết boss" left on made the hunt rotate zones instead of fighting).
                 for(String f:List.of("bK","bW","bN","bM","bJ","bL","bY"))r.put("aM",f,boolean.class,null,true);
@@ -368,6 +378,13 @@ public final class PacketMappingTests {
                     check(village.apply(capture(()->r.invoke("w","F",void.class,task,new Class<?>[0])))==0,"remap off still left the dead character");
                     put("aM","bW",boolean.class,null,true);
                     check(village.apply(capture(()->r.invoke("w","F",void.class,task,new Class<?>[0])))==1,"remap on did not return to the village");
+                    int gold=(int)r.get("aM","df",int.class,self);
+                    try{
+                        put("B","aq",boolean.class,null,true);put("aM","df",int.class,self,1);
+                        var paid=capture(()->r.invoke("w","F",void.class,task,new Class<?>[0]));
+                        check(paid.size()==1&&command(paid.get(0))==(((int[])r.get("bK","$np_G9OIxO",int[].class,null))[59]&255),"HSL request");
+                        ok("Plan C HSL: paid revival with gold emits one native dj packet");
+                    }finally{put("aM","df",int.class,self,gold);}
                     check(((Number)r.get("c","F",int.class,task)).intValue()==((Number)r.get("cF","W",short.class,null)).intValue()
                         &&((Number)r.get("c","G",int.class,task)).intValue()==((Number)r.get("cF","Y",byte.class,null)).intValue(),"grind task does not remember the map/zone to walk back to");
                 }finally{put("B","c",type("c"),null,null);put("aM","cz",int.class,self,oldHp);put("aM","bW",boolean.class,null,false);put("B","aq",boolean.class,null,oldAq);port.deactivate();}

@@ -10,7 +10,7 @@ function authHeader(){
  return 'Bearer '+token;
 }
 async function api(path,method='GET',body){const r=await fetch('/api/'+path,{method,headers:{Authorization:authHeader(),...(body===undefined?{}:{'Content-Type':'application/json'})},body:body===undefined?undefined:JSON.stringify(body)});if(!r.ok){if(r.status===401)rememberToken('');let e;try{e=await r.json();}catch{e={error:'HTTP '+r.status};}throw Error(e.error);}return r.json();}
-const errorMessages={VIEWER_READ_ONLY:'Bạn đang dùng link chỉ xem: không thể thay đổi cài đặt hay điều khiển ô.',UNAUTHORIZED:'Token đã hết hạn (daemon vừa khởi động lại). Mở link “Mở dashboard (tự đăng nhập)” mà daemon in ra, hoặc dán token mới.',INVALID_ACCESS_TOKEN:'Token không hợp lệ. Hãy dán đúng chuỗi 64 ký tự 0–9/a–f từ file token, không dán lệnh hoặc đường dẫn.',UNSUPPORTED_FAR_BUFF:'Bật chế độ tới buff rồi quay về trong Nhóm / Buff để dùng buff xa.',P5_WINDOW_EXPIRED:'Lượt thử P5 đã hết thời gian.',PINNED_SERVER_CHANGED:'Server đã chọn nằm ngoài lượt P5 đang mở.',PROXY_GCF_NOT_READY:'Chế độ P5 cũ chỉ chạy Chung IP; dùng --mode live để chạy qua proxy.',PROXY_DOWN:'Proxy không kết nối được hoặc đã ngắt; ô đã dừng, không chuyển sang IP máy.',PROXY_AUTH_FAILED:'Proxy từ chối tài khoản/mật khẩu; ô đã dừng.',PROXY_CREDENTIALS_REQUIRED:'Chưa lưu mật khẩu proxy trong Quản lý proxy.',PROXY_DNS_FAILED:'Không phân giải được địa chỉ proxy.',PROXY_NOT_FOUND:'Proxy của ô không còn trong danh sách.',SERVER_DNS_FAILED:'Không phân giải được địa chỉ server; kiểm tra mạng rồi thử lại.',SERVER_NOT_IN_CATALOG:'Server không có trong danh sách đã ghim.',CREDENTIALS_REQUIRED:'Chưa lưu mật khẩu cho ô này. Nhập vào mục “Tài khoản & mạng → Mật khẩu” (hoặc lưu mật khẩu trong nút “Tài khoản game”) rồi bấm Lưu.',NETWORK_GATE_P5:'Daemon đang chạy offline; khởi động lại với --mode live để chạy thật.',UNSUPPORTED_SETTING:'Đang bật tính năng chưa hỗ trợ; mở Cài đặt và tắt các mục gắn nhãn “chưa hỗ trợ”.',UNSUPPORTED_FOOD_SETTING:'“Tự ăn thức ăn” chưa hỗ trợ; tắt trong Cài đặt.',UNSUPPORTED_COMBAT_SETTING:'Đang bật mục Tàn sát chưa hỗ trợ; mở Cài đặt → Tàn sát.',UNSUPPORTED_LOOT_FILTER:'Lọc item chưa hỗ trợ; xoá “ID item lọc” trong Nhặt / Lọc.',UNSUPPORTED_POINTS_SETTING:'Cấu hình cộng điểm chưa được client hỗ trợ.',UNSUPPORTED_MOB_FILTER:'Ô đánh quái phải bật đủ Quái thường, Tinh anh, Thủ lĩnh.',LEGACY_RECOVERY_CANNOT_BE_DISABLED:'Ô đánh quái phải bật Tự hồi HP và MP.',DAILY_GRINDER_ONLY:'“Tự chạy mỗi ngày” (tab NV hằng ngày) chỉ dành cho vai trò Đánh quái.',UNSUPPORTED_FOOD_LEVEL:'Cấp thức ăn phải là một trong 1, 10, 20, 30, 40, 50, 60, 70, 90 (như menu trong game).',SUPPORT_SKILL_GRINDER_ONLY:'“Dùng skill hỗ trợ” (tab Tính năng → Tự động) chỉ dành cho ô Đánh quái; Quạt buff dùng lịch buff riêng.',REMAP_GRINDER_ONLY:'“Chết thì về làng rồi quay lại map/khu up (Remap)” (tab Tính năng → Tự động) chỉ dành cho ô Đánh quái.',FOOD_LEVEL_NOT_BUYABLE:'Game chỉ tự mua thức ăn cấp 50 trở xuống; chọn cấp thấp hơn hoặc tắt Tự mua thức ăn.',DAILY_REQUIRES_RUNNING_SLOT:'Ô cần đang chạy và ở trong game để làm nhiệm vụ.',DAILY_TIME_REQUIRED:'Chọn “Giờ chạy” trong tab NV hằng ngày.',INVALID_DAILY_TIME:'“Giờ chạy” trong tab NV hằng ngày phải có dạng HH:MM (00:00–23:59).',TA_THU_GRINDER_ONLY:'“Tự chạy mỗi ngày” (tab Tà Thú) chỉ dành cho vai trò Đánh quái.',TA_THU_REQUIRES_RUNNING_SLOT:'Ô cần đang chạy và ở trong game để làm Tà Thú.',TA_THU_TIME_REQUIRED:'Chọn “Giờ chạy” trong tab Tà Thú.',INVALID_TA_THU_TIME:'“Giờ chạy” trong tab Tà Thú phải có dạng HH:MM (00:00–23:59).',TA_THU_ALREADY_RUNNING:'Ô này đang làm Tà Thú.',TA_THU_NO_TURNS:'Hết lượt Truy bắt Tà Thú hôm nay.',QUEST_ALREADY_RUNNING:'Ô đang làm nhiệm vụ khác; chờ xong hoặc dừng nhiệm vụ đó trước.',UNSUPPORTED_TA_THU_ACTION:'Thao tác Tà Thú không được hỗ trợ.',DAILY_ALREADY_RUNNING:'Ô này đang làm nhiệm vụ hằng ngày.'};
+const errorMessages={MOB_FILTER_EMPTY:'Chọn ít nhất một loại quái trong Tàn sát.',INVENTORY_LIST_REQUIRED:'Chọn thao tác và ID được phép dọn trong Nhặt / Lọc.',FARM_TRIP_ACTIVE:'Chờ kết thúc chuyến đi hoặc dừng farm trước khi điều khiển.',VIEWER_READ_ONLY:'Bạn đang dùng link chỉ xem: không thể thay đổi cài đặt hay điều khiển ô.',UNAUTHORIZED:'Token đã hết hạn (daemon vừa khởi động lại). Mở link “Mở dashboard (tự đăng nhập)” mà daemon in ra, hoặc dán token mới.',INVALID_ACCESS_TOKEN:'Token không hợp lệ. Hãy dán đúng chuỗi 64 ký tự 0–9/a–f từ file token, không dán lệnh hoặc đường dẫn.',UNSUPPORTED_FAR_BUFF:'Bật chế độ tới buff rồi quay về trong Nhóm / Buff để dùng buff xa.',P5_WINDOW_EXPIRED:'Lượt thử P5 đã hết thời gian.',PINNED_SERVER_CHANGED:'Server đã chọn nằm ngoài lượt P5 đang mở.',PROXY_GCF_NOT_READY:'Chế độ P5 cũ chỉ chạy Chung IP; dùng --mode live để chạy qua proxy.',PROXY_DOWN:'Proxy không kết nối được hoặc đã ngắt; ô đã dừng, không chuyển sang IP máy.',PROXY_AUTH_FAILED:'Proxy từ chối tài khoản/mật khẩu; ô đã dừng.',PROXY_CREDENTIALS_REQUIRED:'Chưa lưu mật khẩu proxy trong Quản lý proxy.',PROXY_DNS_FAILED:'Không phân giải được địa chỉ proxy.',PROXY_NOT_FOUND:'Proxy của ô không còn trong danh sách.',SERVER_DNS_FAILED:'Không phân giải được địa chỉ server; kiểm tra mạng rồi thử lại.',SERVER_NOT_IN_CATALOG:'Server không có trong danh sách đã ghim.',CREDENTIALS_REQUIRED:'Chưa lưu mật khẩu cho ô này. Nhập vào mục “Tài khoản & mạng → Mật khẩu” (hoặc lưu mật khẩu trong nút “Tài khoản game”) rồi bấm Lưu.',NETWORK_GATE_P5:'Daemon đang chạy offline; khởi động lại với --mode live để chạy thật.',UNSUPPORTED_SETTING:'Đang bật tính năng chưa hỗ trợ; mở Cài đặt và tắt các mục gắn nhãn “chưa hỗ trợ”.',UNSUPPORTED_FOOD_SETTING:'“Tự ăn thức ăn” chưa hỗ trợ; tắt trong Cài đặt.',UNSUPPORTED_COMBAT_SETTING:'Đang bật mục Tàn sát chưa hỗ trợ; mở Cài đặt → Tàn sát.',UNSUPPORTED_LOOT_FILTER:'Lọc item chưa hỗ trợ; xoá “ID item lọc” trong Nhặt / Lọc.',UNSUPPORTED_POINTS_SETTING:'Cấu hình cộng điểm chưa được client hỗ trợ.',UNSUPPORTED_MOB_FILTER:'Ô đánh quái phải bật đủ Quái thường, Tinh anh, Thủ lĩnh.',LEGACY_RECOVERY_CANNOT_BE_DISABLED:'Ô đánh quái phải bật Tự hồi HP và MP.',DAILY_GRINDER_ONLY:'“Tự chạy mỗi ngày” (tab NV hằng ngày) chỉ dành cho vai trò Đánh quái.',UNSUPPORTED_FOOD_LEVEL:'Cấp thức ăn phải là một trong 1, 10, 20, 30, 40, 50, 60, 70, 90 (như menu trong game).',SUPPORT_SKILL_GRINDER_ONLY:'“Dùng skill hỗ trợ” (tab Tính năng → Tự động) chỉ dành cho ô Đánh quái; Quạt buff dùng lịch buff riêng.',REMAP_GRINDER_ONLY:'“Chết thì về làng rồi quay lại map/khu up (Remap)” (tab Tính năng → Tự động) chỉ dành cho ô Đánh quái.',FOOD_LEVEL_NOT_BUYABLE:'Game chỉ tự mua thức ăn cấp 50 trở xuống; chọn cấp thấp hơn hoặc tắt Tự mua thức ăn.',DAILY_REQUIRES_RUNNING_SLOT:'Ô cần đang chạy và ở trong game để làm nhiệm vụ.',DAILY_TIME_REQUIRED:'Chọn “Giờ chạy” trong tab NV hằng ngày.',INVALID_DAILY_TIME:'“Giờ chạy” trong tab NV hằng ngày phải có dạng HH:MM (00:00–23:59).',TA_THU_GRINDER_ONLY:'“Tự chạy mỗi ngày” (tab Tà Thú) chỉ dành cho vai trò Đánh quái.',TA_THU_REQUIRES_RUNNING_SLOT:'Ô cần đang chạy và ở trong game để làm Tà Thú.',TA_THU_TIME_REQUIRED:'Chọn “Giờ chạy” trong tab Tà Thú.',INVALID_TA_THU_TIME:'“Giờ chạy” trong tab Tà Thú phải có dạng HH:MM (00:00–23:59).',TA_THU_ALREADY_RUNNING:'Ô này đang làm Tà Thú.',TA_THU_NO_TURNS:'Hết lượt Truy bắt Tà Thú hôm nay.',QUEST_ALREADY_RUNNING:'Ô đang làm nhiệm vụ khác; chờ xong hoặc dừng nhiệm vụ đó trước.',UNSUPPORTED_TA_THU_ACTION:'Thao tác Tà Thú không được hỗ trợ.',DAILY_ALREADY_RUNNING:'Ô này đang làm nhiệm vụ hằng ngày.'};
 Object.assign(errorMessages,{
  PROGRESSION_BAND_INVALID:'Bảng lên cấp cần tối đa 30 dòng: cấp 1–150, từ cấp ≤ tới cấp, map 0–255, khu -1 hoặc 0–29, map lùi 0–255 nếu có.',
  PROGRESSION_BAND_OVERLAP:'Các khung cấp trong bảng không được chồng lấn.',PROGRESSION_GRINDER_ONLY:'Bảng Lên cấp, Cộng điểm, Kỹ năng và Mua thức ăn/Mặc đồ (tab Lên cấp) chỉ dành cho ô Đánh quái.',
@@ -176,6 +176,9 @@ function sanitizeForRole(profile){
   if(profile.support.onPotionLow==='STOP_GRIND')profile.support.onPotionLow='NOTIFY';
   if(profile.support.onDeathLimit==='LOWER_MAP')profile.support.onDeathLimit='NOTIFY';
   profile.combat.normal=false;profile.combat.elite=false;profile.combat.leader=false;profile.combat.huntTatl=false;
+  for(const key of ['followParty','dodgePk','usePill','useClone','autoHsl'])profile.combat[key]=false;
+  profile.combat.onPk='NONE';
+  if(profile.support.onBagFull==='CLEAN')profile.support.onBagFull='NOTIFY';
   profile.combat.attackRange=0;profile.combat.autoLearn=false;profile.combat.skillBar=[];
   profile.points.autoPotential=false;profile.points.autoSkill=false;
   profile.progression.enabled=false;profile.newCharacter.enabled=false;
@@ -777,13 +780,13 @@ function featureFields(){const f=$('featureFields');f.replaceChildren();const ch
    ['Tự mua thức ăn','support.autoBuyFood','support.autoBuyFood'],
    ['Chết thì về làng rồi quay lại map/khu up (Remap)','support.remap','support.remap'],
    ['Tránh PK ở cửa map','support.antiPkAtMapEntry','support.antiPkAtMapEntry'],
-   ['Đổi map khi hết boss · P7','support.changeMapWhenNoBoss','support.changeMapWhenNoBoss'],
-   ['Tự sát hết MP · P7','support.suicideWhenOutOfMp','support.suicideWhenOutOfMp']
+   ['Đổi khu khi hết mục tiêu','support.changeMapWhenNoBoss','support.changeMapWhenNoBoss'],
+   ['Tự sát khi hết MP','support.suicideWhenOutOfMp','support.suicideWhenOutOfMp']
   ]);
   if(current.role==='GRINDER')number(grid(section(f,'Chờ hồi sinh','Chỉ có hiệu lực khi bật Remap; quá hạn sẽ yêu cầu về làng một lần.')),'Thời gian chờ (10–600 giây)','support.reviveWaitSeconds');
   const death=grid(section(f,'Giới hạn chết','0 = tắt. Dừng đánh quái được giữ cho tới khi Bắt đầu lại ô hoặc chọn tiếp tục.'));number(death,'Số lần chết mỗi giờ (0–60)','support.deathLimitPerHour');field(death,'Khi đạt giới hạn','support.onDeathLimit','text',[['NOTIFY','Thông báo / tiếp tục'],['STOP_GRIND','Dừng đánh quái'],...(current.progression?.enabled?[['LOWER_MAP','Lùi map theo bảng lên cấp']]:current.support.onDeathLimit==='LOWER_MAP'?[['LOWER_MAP','Lùi map · cần bật Lên cấp']]:[])]);
-  const bag=grid(section(f,'Hành trang','Báo khi còn ít ô trống. Tự bán/cất/vứt đồ chưa nằm trong mục này.'));
-  field(bag,'Khi hành trang đầy','support.onBagFull','text',[['NOTIFY','Thông báo'],['STOP_GRIND','Dừng đánh quái'],['CONTINUE','Tiếp tục']]);number(bag,'Ngưỡng ô trống (0–10)','support.bagFullBelow');
+  const bag=grid(section(f,'Hành trang','Đặt danh sách và ngưỡng tự dọn trong Nhặt / Lọc.'));
+  field(bag,'Khi hành trang đầy','support.onBagFull','text',[['NOTIFY','Thông báo'],['STOP_GRIND','Dừng đánh quái'],['CONTINUE','Tiếp tục'],['CLEAN','Tự dọn theo Nhặt / Lọc']]);number(bag,'Ngưỡng ô trống (0–10)','support.bagFullBelow');
   const attackRange=number(grid(section(f,'Chiến đấu','Khoảng cách đánh tính từ chỗ bắt đầu up; 0 = đánh toàn map.')),'Khoảng cách đánh (0 = toàn map)','combat.attackRange');
   if(current.role==='BUFFER'){attackRange.disabled=true;const lbl=attackRange.closest?.('label');lbl?.classList?.add?.('locked');if(lbl)lbl.title='Chỉ dành cho vai trò Đánh quái';const span=lbl?.children?.[0];span?.append?.(el('span','chỉ ô Đánh quái','tag'));}
  }
@@ -809,7 +812,24 @@ function featureFields(){const f=$('featureFields');f.replaceChildren();const ch
   for(const skill of skills){const l=el('label',undefined,'check'),c=el('input');c.type='checkbox';c.checked=current.buff.skills==='ALL_BUFF'||current.buff.skills.includes(skill.id);c.onchange=()=>{if(current.buff.skills==='ALL_BUFF')current.buff.skills=skills.map(s=>s.id);current.buff.skills=c.checked?[...new Set([...current.buff.skills,skill.id])]:current.buff.skills.filter(id=>id!==skill.id);input.checked=false;};l.append(c,el('span',skill.name+' · ID '+skill.id));list.append(l);}
   if(current.role!=='BUFFER')lockContainer(buffHost,'Chỉ dành cho vai trò Quạt buff');
  }
- else if(tab==='Nhặt / Lọc'){const g=grid(section(f,'Nhặt đồ'));number(g,'Khoảng cách nhặt','loot.range');itemPicker(f,'loot.filter','Item lọc');}
+ else if(tab==='Nhặt / Lọc'){
+  const loot=section(f,'Nhặt theo nhóm','Nếu chọn ID, chỉ nhặt ID đã chọn. Xóa hết ID để dùng lại nhóm.');
+  const g=grid(loot,'checks');
+  for(const [key,label] of Object.entries({yen:'Yên',equipment:'Trang bị',potions:'Bình HP / MP',quest:'Vật phẩm nhiệm vụ',svc:'SVC',stones:'Đá'}))check(g,label,'loot.'+key);
+  const levels=grid(loot);
+  number(levels,'Khoảng cách nhặt','loot.range');
+  number(levels,'Trang bị từ cấp','loot.equipmentLevel');
+  number(levels,'Bình từ cấp','loot.potionLevel');
+  number(levels,'Đá từ cấp (1–7)','loot.stoneLevel');
+  itemPicker(f,'loot.filter','Chỉ nhặt ID');
+  if(current.role==='GRINDER'){
+   const bag=grid(section(f,'Dọn hành trang','Bật Tự dọn ở Tính năng. Bán hoặc vứt cả chồng, không thể hoàn tác. Luôn bỏ qua đồ khóa, có hạn, đã nâng và đang mặc.'));
+   field(bag,'Thao tác','inventory.action','text',[['NONE','Không xử lý'],['STORE','Cất rương'],['SELL','Bán'],['DROP','Vứt tại bãi']]);
+   number(bag,'Dọn khi còn dưới số ô','inventory.whenFreeBelow');
+   number(bag,'ID làng để dọn túi hoặc né PK','inventory.village');
+   for(const [key,label] of Object.entries({keep:'Luôn giữ',storeIds:'Cho phép cất',sellIds:'Cho phép bán',dropIds:'Cho phép vứt'}))itemPicker(f,'inventory.'+key,label);
+  }
+ }
  else if(tab==='NV hằng ngày'){
   const g=section(f,'Nhiệm vụ hằng ngày','Dùng auto nhiệm vụ có sẵn trong game: tới trường/làng nhận nhiệm vụ của hiệu trưởng, đánh quái, trả nhiệm vụ, tối đa 20 lượt mỗi ngày. Xong (hoặc khi game báo đã làm hết) thì tự về map up và đánh quái tiếp. Nếu 10 phút không tiến triển (ví dụ đầy hành trang) thì dừng và về map up.');
   if(current.role==='BUFFER'){g.append(el('p','Chỉ dành cho ô Đánh quái. Quạt buff không có map up để quay lại.','notice'));}
@@ -848,8 +868,9 @@ function featureFields(){const f=$('featureFields');f.replaceChildren();const ch
    ['Tránh PK','combat.dodgePk','combat.dodgePk'],
    ['Dùng đan','combat.usePill','combat.usePill'],
    ['Dùng phân thân','combat.useClone','combat.useClone'],
-   ['Hồi sinh lượng','combat.autoHsl','combat.autoHsl']
+   ['Hồi sinh bằng Lượng (bật cả Remap, tiêu Lượng)','combat.autoHsl','combat.autoHsl']
   ]);
+  if(current.role==='GRINDER')field(grid(combatSection),'Khi bị PK (cách nhau 2 phút)','combat.onPk','text',[['NONE','Không làm gì'],['CHANGE_ZONE','Đổi khu'],['RETURN_VILLAGE','Về làng và dừng']]);
   if(current.role==='BUFFER')lockContainer(combatSection,'Chỉ dành cho vai trò Đánh quái');
  }
  else if(tab==='Đập đồ'){
@@ -1296,11 +1317,11 @@ function itemPicker(parent,path,title){
  for(const id of ids){const chip=el('span',(nameOf(server,'items',id)||'Item')+' · ID '+id,'chip'),x=el('button','✕','icon secondary');x.type='button';x.setAttribute('aria-label','Bỏ item '+id);x.onclick=()=>{set(current,path,ids.filter(v=>v!==id));featureFields();};chip.append(x);chips.append(chip);}
  if(!ids.length)chips.append(el('span','Chưa chọn item','muted'));
  g.append(chips);if(off)return;
- const label=el('label',undefined,'wide'),input=el('input'),list=el('datalist');list.id='itemOptions';input.setAttribute('list','itemOptions');input.placeholder=c?'Tên item hoặc ID':'ID item, cách nhau bởi dấu phẩy';
+ const label=el('label',undefined,'wide'),input=el('input'),list=el('datalist');list.id='itemOptions-'+path.replaceAll('.','-');input.setAttribute('list',list.id);input.placeholder=c?'Tên item hoặc ID':'ID item, cách nhau bởi dấu phẩy';
  if(c)for(const it of c.items){const o=el('option');o.value=it.name+' · ID '+it.id;list.append(o);}
  input.onchange=()=>{const added=input.value.split(',').map(t=>{const m=t.match(/ID\s*(\d+)\s*$/)||t.trim().match(/^(\d+)$/);if(m)return Number(m[1]);const hit=c?.items.find(it=>it.name.toLowerCase()===t.trim().toLowerCase());return hit?hit.id:null;});
   if(added.some(v=>v===null||v<0||v>32767)){$('panelError').textContent='Không tìm thấy item “'+input.value+'”. Chọn trong danh sách gợi ý hoặc nhập ID.';return;}
-  $('panelError').textContent='';set(current,path,[...new Set([...ids,...added])]);featureFields();};
+  $('panelError').textContent='';set(current,path,[...new Set([...ids,...added].map(Number))]);featureFields();};
  label.append(el('span','Thêm item'),input,list);grid(g).append(label);
 }
 function lookupRows(){

@@ -99,6 +99,13 @@ final class TouchTests {
         tap("Farm tự động");tap("Nhặt đá · Tắt");tap("Nhặt đá");tap("Lưu");
         tap("Nhặt đá · Bật");scrollTo("Mặc định nhóm");tap("Mặc định nhóm");tap("Lưu");
         check(on(()->panel.locate("Nhặt đá · Tắt"))!=null,"reset pickup");
+        scrollTo("Lọc ID và dọn túi");tap("Lọc ID và dọn túi");
+        tap("Chỉ nhặt ID");type("900");tap("Xong");tap("Lưu");
+        check(ui.prefs.node("farm").get("filter","").equals("900"),"saved pickup ID");
+        scrollTo("Lọc ID và dọn túi");tap("Lọc ID và dọn túi");
+        scrollTo("Mặc định nhóm");tap("Mặc định nhóm");tap("Lưu");
+        check(ui.prefs.node("farm").get("filter","x").isEmpty(),"reset pickup ID");
+        scrollTo("Xử lý PK");tap("Xử lý PK");tap("Quay lại");
         tap("Quay lại");
         tap("Lên cấp");check("Lên cấp".equals(title()),"hub -> Lên cấp "+title());
         tap(on(()->panel.labels().stream().filter(l->l.startsWith("Bãi theo cấp")).findFirst().orElse("Bãi theo cấp")));check("Bãi theo cấp".equals(title()),"bands "+title());

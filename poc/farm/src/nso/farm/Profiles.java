@@ -14,8 +14,9 @@ public final class Profiles {
         "game":{"mod":""},
         "network":{"group":"shared"},
         "support":{"autoHp":{"enabled":true,"belowPercent":50},"autoMp":{"enabled":true,"belowPercent":20},"autoFood":{"enabled":false,"foodLevel":50},"useSupportSkill":false,"autoReconnect":true,"onBagFull":"NOTIFY","bagFullBelow":1,"reviveWaitSeconds":60,"deathLimitPerHour":0,"onDeathLimit":"NOTIFY","changeMapWhenNoBoss":false,"remap":false,"suicideWhenOutOfMp":false,"autoBuyFood":false,"onPotionLow":"NOTIFY","potion":{"monitor":false,"lowBelow":0},"foodPurchase":{"enabled":false,"item":-1,"maxUnitPrice":0,"reserveYen":0},"antiPkAtMapEntry":false},
-        "combat":{"skillBar":[],"autoLearn":false,"books":[],"autoSkillOrder":"LEVEL","normal":true,"elite":true,"leader":true,"huntTatl":false,"followParty":false,"dodgePk":false,"usePill":false,"useClone":false,"autoHsl":false,"attackRange":0},
-        "loot":{"range":150,"filter":[]},
+        "combat":{"onPk":"NONE","skillBar":[],"autoLearn":false,"books":[],"autoSkillOrder":"LEVEL","normal":true,"elite":true,"leader":true,"huntTatl":false,"followParty":false,"dodgePk":false,"usePill":false,"useClone":false,"autoHsl":false,"attackRange":0},
+        "loot":{"range":150,"filter":[],"yen":true,"equipment":true,"potions":true,"quest":false,"svc":false,"stones":false,"stoneLevel":1,"equipmentLevel":1,"potionLevel":1},
+        "inventory":{"action":"NONE","keep":[],"sellIds":[],"dropIds":[],"storeIds":[],"whenFreeBelow":3,"village":22},
         "party":{"autoParty":false,"role":"REQUEST","leaderName":"","leaderSlot":"","members":[]},
         "buff":{"buff":true,"revive":true,"reviveSelf":false,"reviveSelfWaitSeconds":30,"target":"BY_NAME","targetName":"","skills":"ALL_BUFF","farBuff":false,"farRevive":false,"mpReserve":30,"targetSlot":"","targetSlots":[],"returnAfterBuff":false,"anchorMode":"ZONE_POLE","followTarget":false,"followZoneCount":30,"followMap":-1},
         "progression":{"enabled":false,"bands":[],"checkEverySeconds":60},
@@ -89,7 +90,11 @@ public final class Profiles {
         if(!p.containsKey("display"))p.put("display",new LinkedHashMap<>(Map.of("screen","176x220","hideHud",false)));
         rejectSecrets(p);
         // Reject unknown keys/types recursively: a misspelled setting must never be silently ignored.
-        shape(p,defaults(id),"");
+        var baseline=defaults(id);
+        Data.section(baseline,"loot").forEach(Data.section(p,"loot")::putIfAbsent);
+        Data.section(p,"combat").putIfAbsent("onPk","NONE");
+        p.putIfAbsent("inventory",Data.section(baseline,"inventory"));
+        shape(p,baseline,"");
         Data.integer(p,"schemaVersion",1,1);
         if(!id.equals(Data.str(p,"slot")))throw new IllegalArgumentException("SLOT_MISMATCH");
         String owner=Data.str(p,"owner");
@@ -146,7 +151,7 @@ public final class Profiles {
         choice(Data.section(p,"combat"),"autoSkillOrder","LEVEL","AREA");
         var books=(List<?>)Data.section(p,"combat").get("books");if(books.size()>100)throw new IllegalArgumentException("INVALID_BOOK_RULE");Set<Integer> bookIds=new HashSet<>();
         for(Object raw:books){var book=Data.map(raw);if(!book.keySet().equals(Set.of("item","minLevel","school","gender")))throw new IllegalArgumentException("INVALID_BOOK_RULE");int item=Data.integer(book,"item",0,32767);Data.integer(book,"minLevel",1,150);Data.integer(book,"school",0,6);Data.integer(book,"gender",0,2);if(!bookIds.add(item))throw new IllegalArgumentException("INVALID_BOOK_RULE");}
-        choice(support,"onBagFull","NOTIFY","STOP_GRIND","CONTINUE");Data.integer(support,"bagFullBelow",0,10);
+        choice(support,"onBagFull","NOTIFY","STOP_GRIND","CONTINUE","CLEAN");Data.integer(support,"bagFullBelow",0,10);
         for(String k:List.of("autoHp","autoMp"))Data.integer(Data.section(support,k),"belowPercent",1,100);
         Data.integer(Data.section(support,"autoFood"),"foodLevel",1,130);
         Data.integer(Data.section(p,"combat"),"attackRange",0,2000);
@@ -160,8 +165,21 @@ public final class Profiles {
         }
         if(Data.bool(Data.section(p,"points"),"autoSkill")&&skillBar instanceof List<?> ids&&ids.isEmpty())throw new IllegalArgumentException("SKILL_BAR_REQUIRED");
         if(!"GRINDER".equals(p.get("role"))&&(Data.bool(Data.section(p,"points"),"autoPotential")||Data.bool(Data.section(p,"points"),"autoSkill")||"AUTO".equals(skillBar)||skillBar instanceof List<?> ids&&!ids.isEmpty()))throw new IllegalArgumentException("PROGRESSION_GRINDER_ONLY");
-        Data.integer(Data.section(p,"loot"),"range",0,2000);
-        for(Object item:(List<?>)Data.section(p,"loot").get("filter"))if(!(item instanceof String s)||!s.matches("[0-9]{1,5}"))throw new IllegalArgumentException("LOOT_ITEM_ID_REQUIRED");
+        choice(Data.section(p,"combat"),"onPk","NONE","CHANGE_ZONE","RETURN_VILLAGE");
+        var inventory=Data.section(p,"inventory");
+        choice(inventory,"action","NONE","SELL","STORE","DROP");
+        Data.integer(inventory,"whenFreeBelow",1,99);
+        Data.integer(inventory,"village",0,255);
+        for(String key:List.of("sellIds","storeIds","dropIds","keep"))FarmPolicy.ids(inventory,key);
+        if("CLEAN".equals(support.get("onBagFull"))&&("NONE".equals(inventory.get("action"))||FarmPolicy.selected(inventory).isEmpty()))
+            throw new IllegalArgumentException("INVENTORY_LIST_REQUIRED");
+        var loot=Data.section(p,"loot");
+        FarmPolicy.ids(loot,"filter");
+        Data.integer(loot,"stoneLevel",1,7);
+        Data.integer(loot,"equipmentLevel",1,60);
+        Data.integer(loot,"potionLevel",1,70);
+        Data.integer(loot,"range",0,2000);
+        loot.put("filter",FarmPolicy.ids(loot,"filter").stream().map(String::valueOf).toList());
         Map<String,Object> party=Data.section(p,"party"),buff=Data.section(p,"buff");
         choice(party,"role","INVITE","REQUEST");
         choice(buff,"target","LEADER","BY_NAME");
@@ -197,7 +215,9 @@ public final class Profiles {
         if("BUFFER".equals(p.get("role"))) {
             // Combat selection is cleared before persistence and before every apply.
             Map<String,Object> c=Data.section(p,"combat");
-            for(String k:List.of("normal","elite","leader","huntTatl"))c.put(k,false);
+            for(String k:List.of("normal","elite","leader","huntTatl","followParty","usePill","useClone","dodgePk","autoHsl"))c.put(k,false);
+            c.put("onPk","NONE");
+            for(String key:List.of("changeMapWhenNoBoss","suicideWhenOutOfMp","antiPkAtMapEntry"))support.put(key,false);
             if(!Data.bool(buff,"buff")&&!Data.bool(buff,"revive"))throw new IllegalArgumentException("BUFF_OR_REVIVE_REQUIRED");
             if(targetSlots(p).isEmpty()&&"BY_NAME".equals(buff.get("target"))&&Data.str(buff,"targetName").isBlank())throw new IllegalArgumentException("BUFF_TARGET_NAME_REQUIRED");
             if(targetSlots(p).isEmpty()&&"LEADER".equals(buff.get("target"))&&Data.str(party,"leaderName").isBlank()&&Data.str(party,"leaderSlot").isBlank())throw new IllegalArgumentException("LEADER_REQUIRED");

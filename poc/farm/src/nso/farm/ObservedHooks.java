@@ -8,6 +8,11 @@ public final class ObservedHooks {
     public static void use(int slot){emit(1,slot);}
     public static void buy(int shop,int index,int count){emit(2,shop,index,count);}
     public static void npc(byte mode,int npc,int menu,int option){emit(3,mode,npc,menu,option);}
+    static volatile java.util.function.IntPredicate pickupFilter;
+    public static boolean pickup(int drop){
+        var filter=pickupFilter;
+        return filter==null||filter.test(drop);
+    }
     static volatile Runnable menuAction;
     public static void menu(){Runnable action=menuAction;if(action!=null)action.run();}
     private ObservedHooks(){}

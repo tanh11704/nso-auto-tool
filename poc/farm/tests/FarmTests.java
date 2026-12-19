@@ -694,6 +694,18 @@ public final class FarmTests {
                 rejects(()->manager.start("01"),"NETWORK_GATE_P5");
             }
         });
+        test("Plan C defaults, old profiles, item ID bounds and opt-in cleaning",()->{
+            var p=profile("01");p.remove("inventory");p.put("loot",Map.of("filter",List.of("12"),"range",150));
+            Data.section(p,"combat").remove("onPk");
+            var migrated=valid("01",p,Map.of(),Map.of());
+            check("NONE".equals(Data.section(migrated,"inventory").get("action"))&&!Data.bool(Data.section(migrated,"loot"),"stones"),"unsafe defaults");
+            Data.section(migrated,"support").put("onBagFull","CLEAN");
+            rejects(()->valid("01",migrated,Map.of(),Map.of()),"INVENTORY_LIST_REQUIRED");
+            var cfg=Data.section(migrated,"inventory");cfg.put("action","SELL");cfg.put("sellIds",List.of("12"));
+            LegacyBridge.validateActivation(valid("01",migrated,Map.of(),Map.of()));
+            cfg.put("sellIds",List.of("32768"));
+            rejects(()->valid("01",migrated,Map.of(),Map.of()),"ID vật phẩm");
+        });
         test("dashboard setting locks name real profile paths and match activation validation",()->{
             var defaults=Profiles.defaults("01");
             for(String path:LegacyBridge.unsupportedPaths()){
@@ -819,7 +831,7 @@ public final class FarmTests {
             check(((List<?>)catalog.get("maps")).equals(List.of(Map.of("id",0,"name","Làng Tone"),Map.of("id",1,"name","Rừng Aokigahara"))),"maps "+catalog.get("maps"));
             check(Data.map(((List<?>)catalog.get("items")).get(1)).get("name").equals("Bình HP cực tiểu")&&Integer.valueOf(1).equals(Data.map(((List<?>)catalog.get("items")).get(1)).get("id")),"items");
             check(Data.map(((List<?>)catalog.get("mobs")).get(0)).get("hp").equals(300)&&Data.map(((List<?>)catalog.get("npcs")).get(0)).get("name").equals("Kanata"),"mobs/npcs");
-            check(!Json.write(catalog).contains("mô tả"),"descriptions are not exported");
+            check("mô tả".equals(Data.map(((List<?>)catalog.get("items")).get(1)).get("description")),"item description belongs to its template");
             byte[] trailing=Arrays.copyOf(maps.toByteArray(),maps.size()+1);
             try{GameCatalog.parseMaps(trailing);throw new AssertionError("trailing bytes accepted");}catch(java.io.IOException expected){}
             try{GameCatalog.parseItems(Arrays.copyOf(items.toByteArray(),items.size()-3));throw new AssertionError("truncated record accepted");}catch(java.io.IOException expected){}
