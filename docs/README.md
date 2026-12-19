@@ -1,6 +1,6 @@
 # NSO Automation Platform — Research & Design
 
-**Cập nhật 19/12/2026.** Xem [dashboard và vận hành](../poc/farm/README.md), [số đo VPS](../poc/deploy/README.md) và [checklist nghiệm thu live](runbooks/live-acceptance-checklist.md). Những mốc bên dưới mô tả các giai đoạn trước.
+**Cập nhật 19/12/2026.** Xem [đối chiếu website với client và cấu hình](roadmap/review-2026-12/I-doi-chieu-website.md). Xem [dashboard và vận hành](../poc/farm/README.md), [số đo VPS](../poc/deploy/README.md) và [checklist nghiệm thu live](runbooks/live-acceptance-checklist.md). Những mốc bên dưới mô tả các giai đoạn trước.
 
 Bộ tài liệu tiếng Việt cho snapshot ngày **30/11/2026**. Bắt đầu bằng [báo cáo tổng kết](final-report.md), [trạng thái hiện tại](progress/current-status.md) và [NSO-CLI audit](discovery/nso-cli-audit.md).
 

@@ -385,3 +385,64 @@ table.slot-table input[type=checkbox]{width:20px;height:20px;display:block;accen
  .panel-tabs.segmented{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
  #game:not([hidden]){min-height:250px}
 }
+
+/* Navigation and server-specific data */
+.desk-layout{display:grid;grid-template-columns:212px minmax(0,1fr);gap:24px;align-items:start}
+.desk-side{position:sticky;top:80px;max-height:calc(100dvh - 96px);overflow:auto;padding:10px;background:var(--surface);border:1px solid var(--line);border-radius:15px;box-shadow:var(--shadow-sm)}
+.desk-main{min-width:0;scroll-margin-top:82px}
+#deskToggle{display:none}
+#deskNav{display:grid;gap:2px}
+#deskNav h3{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:16px 11px 5px}
+#deskNav h3:first-child{margin-top:6px}
+#deskNav button{border:0;text-align:left;padding:8px 11px;font-size:13px;box-shadow:none;white-space:normal}
+#deskNav button:focus-visible,#deskNav button:hover,#deskNav button:first-of-type{background:#e7f6f2;color:#0b675c}
+#deskDialog,#lookup{width:min(780px,96vw);max-width:96vw;max-height:90dvh;overflow:auto}
+#deskContent h3{margin:18px 0 6px}
+.desk-line{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;border-bottom:1px solid var(--line);padding:10px 0}
+.desk-line small,.bag-item small,.lookup-row small{display:block;margin-top:3px;color:var(--muted);font-size:12px;line-height:1.5}
+.desk-line button,.lookup-row button{font-size:12px;padding:6px 10px}
+#playTools,#quickSetup{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:12px 16px;margin-block:12px}
+#playTools summary,#quickSetup summary{font-weight:650;color:var(--accent);cursor:pointer}
+#quickSetup[open] summary{margin-bottom:10px}
+#quickSetup #presetBox{margin-top:0}
+body.viewer #playTools{display:none!important}
+#featureGroups{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:4px;background:#e7edf4;border-radius:11px}
+#featureGroups button{min-width:0;padding:9px 2px;font-size:13px;white-space:normal;background:transparent;border:0;box-shadow:none}
+#featureGroups .selected{background:white;color:var(--accent);box-shadow:var(--shadow-sm)}
+#features{margin-top:0;flex-wrap:wrap}
+#lookup .lookup-row{grid-template-columns:4em minmax(0,1fr) auto;padding:10px;align-items:start}
+.lookup-row>div,.bag-item,.desk-line>div{min-width:0;overflow-wrap:anywhere}
+#lookupFilters{margin-block:10px;align-items:end;flex-wrap:wrap}
+#lookupFilters label:not(.check){width:100px}
+#lookupPager{justify-content:center;margin-top:12px}
+.bag-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:8px}
+.bag-item{border:1px solid var(--line);padding:10px;border-radius:10px;background:var(--surface-2)}
+.bag-item summary{cursor:pointer}
+.bag-item[open]{grid-column:1/-1;border-color:var(--accent)}
+.bag-item[open] summary{margin-bottom:12px}
+.bag-item>strong{display:block;margin-top:12px}
+@media(min-width:1001px){
+ .desk-main .toolbar-filters{flex-basis:100%}
+ .desk-main .toolbar-actions{gap:6px}
+ .desk-main .toolbar-actions button{font-size:13px;padding:8px 12px}
+ .desk-main #accountsOpen,.desk-main #usersOpen,.desk-main #proxySettings,.desk-main #notifyOpen{display:none}
+}
+@media(max-width:1000px){
+ .desk-layout{display:block}
+ .desk-side{position:static;max-height:none;padding:0;margin-bottom:12px}
+ #deskToggle{display:block;width:100%;text-align:left;color:var(--accent)}
+ #deskNav:not(.expanded){display:none}
+ #deskNav{grid-template-columns:repeat(2,minmax(0,1fr));padding:8px}
+ #deskNav h3{grid-column:1/-1}
+ #deskNav button{min-width:0}
+}
+@media(max-width:600px){
+ #lookup .lookup-row{grid-template-columns:3em minmax(0,1fr) auto;gap:5px;padding:8px 4px}
+ #lookup .fields{grid-template-columns:1fr 1fr}
+ #lookup .wide{grid-column:1/-1}
+ #lookup .lookup-rows{max-height:44dvh}
+ #lookupFilters label:not(.check){width:80px}
+ #quickSetup{padding:10px}
+ #featureGroups button{font-size:12px}
+ #deskDialog,#lookup{padding:14px}
+}

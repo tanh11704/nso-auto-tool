@@ -63,13 +63,13 @@ vm.runInContext(fs.readFileSync(path.join(__dirname,'../resources/farm/app.js'),
   input('forge.enabled').checked=true;input('forge.enabled').onchange();
   input('forge.runAtVillage').checked=true;input('forge.runAtVillage').onchange();
   input('forge.targetLevel').value='6';input('forge.targetLevel').onchange();
-  input('forge.minSuccessPercent').value='85';input('forge.minSuccessPercent').onchange();
+  assert.equal(input('forge.minSuccessPercent'),undefined);
   const kindArmor=all($('featureFields'),n=>n.dataset?.forgeKind==='2')[0];
   kindArmor.checked=true;kindArmor.onchange();
   assert.equal(current.forge.enabled,true);
   assert.equal(current.forge.runAtVillage,true);
   assert.equal(current.forge.targetLevel,6);
-  assert.equal(current.forge.minSuccessPercent,85);
+  assert.equal(current.forge.minSuccessPercent,undefined);
   assert.deepEqual(current.forge.itemKinds,[1,2]);
   assert.match(text($('featureFields')),/đã thử 2 lần/);
 

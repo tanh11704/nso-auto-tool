@@ -1,6 +1,20 @@
-# Plan sửa theo review 09/12/2026 — Proposed
+# Plan sửa theo review 09/12/2026
 
-Bộ plan này chia review hệ thống auto NSO (09/12/2026) thành 8 nhóm. Mỗi file là **một plan độc lập** để giao cho một phiên LLM/agent sửa. Trạng thái: **Proposed**, chưa bắt đầu.
+Bộ plan này chia review hệ thống auto NSO (09/12/2026) thành 8 nhóm. Mỗi file là **một plan độc lập** để giao cho một phiên LLM/agent sửa. Các đề xuất gốc được giữ lại để đối chiếu. Xem [hướng dẫn vận hành](../../../poc/farm/README.md) để biết phạm vi đã triển khai.
+
+## Website I–K
+
+- [I — Bảng đối chiếu](I-doi-chieu-website.md) kiểm tra menu, công tắc và cấu hình mặc định.
+- J bổ sung dữ liệu quan sát theo server, menu NPC và hành trang chỉ đọc.
+- K gom nhóm giao diện, thêm tra cứu và điều hướng theo nhân vật.
+
+Kiểm thử offline chưa xác nhận độ phủ dữ liệu trên server thật hoặc toàn bộ tính năng desktop.
+
+## Website L–P
+
+[Hướng dẫn và giới hạn kiểm chứng](../../../poc/farm/README.md#website-lp) bao gồm nhóm cài đặt client, luyện đá PC, chọn bãi theo quan sát, độ phủ dữ liệu từng server và kiểm thử. Dữ liệu thực tế phụ thuộc từng server và nhân vật đã vào game.
+
+## Các đề xuất ban đầu
 
 | Plan | Nội dung | Phụ thuộc | Ưu tiên |
 |---|---|---|---|

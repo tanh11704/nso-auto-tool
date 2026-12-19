@@ -158,6 +158,7 @@ function applyClassPreset(profile,presetId,opts={}){
  profile.support.potion={...profile.support.potion,monitor:true,lowBelow:preset.lowPotion,buyBelow:5,buyTo:50,maxUnitPrice:0,reserveYen:0};
  profile.support.foodPurchase={...profile.support.foodPurchase,enabled:false};
  profile.loot.filter=[];
+ profile.loot.mergeStones=false;
  profile.loot.range=preset.lootRange;
  profile.combat.huntTatl=false;
  profile.combat.followParty=false;
@@ -171,6 +172,7 @@ function applyClassPreset(profile,presetId,opts={}){
  profile.newCharacter={...profile.newCharacter,school:preset.school};
  if(preset.role==='BUFFER'){
   profile.support.useSupportSkill=false;
+  if(profile.loot)profile.loot.mergeStones=false;
   profile.support.remap=false;
   profile.support.deathLimitPerHour=0;
   profile.support.onDeathLimit='NOTIFY';
@@ -221,6 +223,7 @@ function sanitizeForRole(profile){
  profile.support??={};profile.combat??={};profile.points??={};profile.progression??={};profile.newCharacter??={};profile.daily??={};profile.taThu??={};profile.forge??={};profile.buff??={};
  if(profile.role==='BUFFER'){
   profile.support.useSupportSkill=false;
+  if(profile.loot)profile.loot.mergeStones=false;
   profile.support.remap=false;
   if(profile.support.foodPurchase)profile.support.foodPurchase.enabled=false;
   if(profile.support.onPotionLow==='STOP_GRIND')profile.support.onPotionLow='NOTIFY';
@@ -301,6 +304,7 @@ function firstBlockedTab(){
 function jumpToField(loc){
  if(!current||!loc)return;
  if($('settings')?.hidden&&typeof clearInterval==='function')showGame(false);
+ if($('quickSetup'))$('quickSetup').open=!loc.tab;
  if(loc.tab&&!isTabDisabledForRole(loc.tab)){tab=loc.tab;featureTabs();featureFields();}
  const elTarget=loc.selector?document.querySelector?.(loc.selector):null;
  const box=elTarget?.closest?.('label')||elTarget;
@@ -656,8 +660,10 @@ function setViewer(on){viewer=on;selectedSlots.clear();
  if($('profileTools'))$('profileTools').hidden=on||role!=='admin';
  updateSelection();$('notifyOpen').hidden=on;if(on)$('notify').close?.();document.body?.classList.toggle('viewer',on);}
 function setRole(r,uname=''){
+ serverExtras.clear();lookupRequest++;deskRequest++;catalogRequests.clear();
+ for(const server of Object.keys(gameData))delete gameData[server];
  role=r||'admin';username=uname||'';
- setViewer(role==='viewer');
+ setViewer(role==='viewer');renderDesk();
  document.body?.classList?.toggle('player',role==='player');
  if($('userBadge')){$('userBadge').hidden=!username&&role==='admin';$('userBadge').textContent=username?username+' ('+role+')':role==='viewer'?'Chỉ xem':'';}
  if($('logoutBtn'))$('logoutBtn').hidden=false;
@@ -978,7 +984,7 @@ function accountFields(){
  groupInput.onchange=e=>{changed(e);sync();};sync();
  renderLimits();
 }
-async function openSlot(id,game=false){clearError();if(viewer)game=true;$('p5Review').textContent='';
+async function openSlot(id,game=false,historyOnly=false){clearError();if(viewer)game=true;$('p5Review').textContent='';
  slotIsNew=!viewer&&!slots.some(s=>s.id===id);
  current=await api('slots/'+id+'/profile');
  const snap=slots.find(s=>s.id===id)?.snapshot;
@@ -993,9 +999,10 @@ async function openSlot(id,game=false){clearError();if(viewer)game=true;$('p5Rev
  }
  $('panelTitle').textContent='Ô '+id+(snap?.characterName?' · '+snap.characterName:'');$('panel').hidden=false;$('shade').hidden=false;
  renderPresetBox();accountFields();
- featureTabs();featureFields();showGame(game);render();}
+ if($('quickSetup'))$('quickSetup').open=slotIsNew;
+ featureTabs();featureFields();if(!historyOnly)showGame(game);render();}
 const tabs=['Tính năng','Lên cấp','Nhóm / Buff','Nhặt / Lọc','Tàn sát','NV hằng ngày','Tà Thú','Lịch ngày','Màn hình','PK âm','Đập đồ','Danh vọng','Hang động','Auto 20'];
-const APP_TABS=new Set(['PK âm','Đập đồ','Danh vọng','Hang động','Auto 20']);
+const APP_TABS=new Set(['PK âm','Auto 20']);
 const GRINDER_ONLY_TABS=new Set(['Lên cấp','NV hằng ngày','Tà Thú','Lịch ngày','Tàn sát']);
 function isTabDisabledForRole(t){return current?.role==='BUFFER'&&GRINDER_ONLY_TABS.has(t);}
 function lockContainer(root,reason){
@@ -1008,16 +1015,229 @@ function lockContainer(root,reason){
  };
  walk(root);
 }
+const featureGroups=[
+ ['Farm',['Tính năng','Tàn sát','Lên cấp','Nhóm / Buff']],
+ ['Vật phẩm',['Nhặt / Lọc','Đập đồ']],
+ ['Hoạt động',['NV hằng ngày','Tà Thú','Danh vọng','Hang động','Lịch ngày','Auto 20']],
+ ['Khác',['Màn hình','PK âm']]
+];
+// NativeApp entry → nearest dashboard editor. An empty editor means only the client form is available.
+const nativeEditors={
+ "menu":"","automation":"Tính năng","settings":"","upgrade":"Đập đồ","reputation":"Danh vọng",
+ "pk-negative":"","pk":"","pk-list":"","no-pk-list":"","yen":"","skills":"Lên cấp","party":"Nhóm / Buff",
+ "buff":"Nhóm / Buff","cave":"Hang động","auto-level":"Lên cấp","loot":"Nhặt / Lọc","messages":"",
+ "schedule":"Lịch ngày","connection":"Tính năng","block-list":"","priority-list":"","game":""
+};
+let deskRequest=0;
+function closeDesk(){
+ deskRequest++;$('deskDialog')?.close?.();$('deskContent')?.replaceChildren?.();
+}
+function deskBody(title,note){
+ deskRequest++;$('deskTitle').textContent=title;$('deskNote').textContent=note;
+ const body=$('deskContent');body.replaceChildren();
+ if(!$('deskDialog').open)$('deskDialog').showModal();return body;
+}
+function deskButton(label,fn,secondary=true){
+ const b=el('button',label,secondary?'secondary':'');b.type='button';b.onclick=fn;return b;
+}
+function selectCharacter(title,target,mode='settings'){
+ if(viewer&&!['game','history'].includes(mode))return;
+ const root=deskBody(title,'Chọn ô cần xem. Mở cài đặt không tự khởi động ô.');
+ if(!slots.length)root.append(el('p','Bạn chưa có ô nào.','hint'));
+ for(const slot of slots){
+  const s=slot.snapshot||{},line=el('div',undefined,'desk-line');
+  const meta=el('div');meta.append(el('strong','Ô '+slot.id+' · '+(s.characterName||slot.server)),el('small',slot.server+' · '+(slot.role==='BUFFER'?'Quạt buff':'Đánh quái')+' · '+(labels[slot.state]||slot.state)));
+  const disabled=mode==='settings'&&slot.role==='BUFFER'&&GRINDER_ONLY_TABS.has(target);
+  const b=deskButton(disabled?'Chỉ ô đánh quái':'Mở',async()=>{
+   if(disabled)return;
+   closeDesk();
+   if(mode==='inventory'){await showInventory(slot);return;}
+   if(mode==='settings')tab=target;
+   try{
+    await openSlot(slot.id,mode==='game',mode==='history');
+    if(mode==='history')await showLogs();
+    if(mode==='app')await showApp(target);
+    if(mode==='settings'&&$('quickSetup'))$('quickSetup').open=false;
+   }catch(e){report(e);}
+  });
+  b.disabled=disabled;line.append(meta,b);root.append(line);
+ }
+}
+const clientGroups=[
+ ['Chiến đấu',['pk-negative','pk','pk-list','no-pk-list']],
+ ['Giao tiếp',['messages','block-list','priority-list']],
+ ['Tiện ích',['settings','yen','menu']]
+];
+function clientSettings(){
+ if(viewer)return;
+ const root=deskBody('Cài đặt client','Chọn chức năng và nhân vật. Điều khiển app tạm dừng farm hoặc buff cho đến khi bạn trả quyền. Cài đặt client lưu riêng với cấu hình farm.');
+ for(const [name,ids] of clientGroups){
+  const group=section(root,name);
+  for(const id of ids){
+   const entry=appCatalog.find(e=>e.id===id);
+   if(entry)group.append(deskButton(entry.label,()=>selectCharacter(entry.label,id,'app')));
+  }
+ }
+ if(!appCatalog.length)root.append(el('p','Chưa tải được menu client.'));
+}
+function coverageText(c,a){
+ const valid=a?.version===c.mapVersion&&a?.server===c.server&&!!a?.maps;
+ const places=valid?Object.keys(a.maps||{}).length:0;
+ return c.maps.length+' map · '+c.npcs.length+' NPC · '+c.mobs.length+' quái · '+c.items.length+' vật phẩm · '+
+ (valid?places+' map đã quan sát':a?.version!=null?'Vị trí thuộc phiên bản cũ':'Chưa có vị trí')+
+ (c.schemaVersion<2?' · Cần cập nhật menu NPC':'');
+}
+async function serverCoverage(){
+ const root=deskBody('Dữ liệu từng server','Đọc bản lưu cục bộ. Danh mục cập nhật sau khi nhân vật vào game. Vị trí chỉ được ghi ở map nhân vật đã tới.');
+ const request=deskRequest;
+ for(const {name} of servers){
+  if(request!==deskRequest)return;
+  const line=el('div',undefined,'desk-line'),box=el('div'),note=el('p','Đang đọc…','hint');
+  box.append(el('strong',name),note);line.append(box);root.append(line);
+  try{
+   const key=encodeURIComponent(name),c=await api('catalog/'+key);
+   if(request!==deskRequest)return;
+   const a=await api('atlas/'+key).catch(()=>null);
+   if(request!==deskRequest)return;
+   note.textContent=coverageText(c,a);
+   line.append(deskButton('Tra cứu',()=>{closeDesk();delete gameData[name];openLookup('maps',name);}));
+  }catch(e){note.textContent=e.message==='CATALOG_NOT_AVAILABLE'?'Chưa có danh mục':'Không đọc được danh mục';}
+ }
+}
+function routeOptions(c,a,query,level){
+ if(!c||a?.server!==c.server||a?.version!==c.mapVersion)return [];
+ const q=stripText(query).trim(),rows=[];
+ for(const m of c.maps){
+  const place=a.maps?.[m.id];if(!place||m.id>255)continue;
+  let distance=Infinity;
+  const targets=[];
+  for(const [id,b] of Object.entries(place.mobs||{})){
+   const name=c.mobs?.[id]?.name||'Quái '+id;
+   targets.push(name+' ('+b.min+(b.max===b.min?'':'–'+b.max)+')');
+   distance=Math.min(distance,Math.abs(b.min-level),Math.abs(b.max-level));
+  }
+  for(const id of place.npcs||[])targets.push(c.npcs?.[id]?.name||'NPC '+id);
+  if(q&&String(m.id)!==q&&!stripText([m.name,...targets].join(' ')).includes(q))continue;
+  rows.push({map:m.id,name:m.name,targets,distance,zones:(place.zones||[]).filter(n=>n>=0&&n<=29)});
+ }
+ return rows.sort((x,y)=>x.distance-y.distance||x.map-y.map);
+}
+function appendRoute(cfg,map,zone,lo,hi){
+ if(![map,zone,lo,hi].every(Number.isInteger)||map<0||map>255||zone< -1||zone>29||lo<1||hi>150||lo>hi)return 'Kiểm tra map, khu và khoảng cấp 1–150.';
+ if(cfg.bands.length>=30)return 'Đã đủ 30 khung.';
+ if(cfg.bands.some(b=>lo<=b.maxLevel&&hi>=b.minLevel))return 'Khoảng cấp trùng với khung hiện có.';
+ cfg.bands.push({minLevel:lo,maxLevel:hi,map,zone});cfg.bands.sort((a,b)=>a.minLevel-b.minLevel);return '';
+}
+function routePicker(parent,cfg){
+ const server=current.account.server,profile=current;
+ const panel=el('details');panel.append(el('summary','Tìm bãi theo quái, NPC hoặc tên map'));parent.append(panel);
+ const inputs=grid(panel),result=el('div'),status=el('p','','hint');
+ const level=slots.find(s=>s.id===current.slot)?.snapshot?.level||1;
+ function input(title,type,value){
+  const label=el('label',title),node=el('input');node.type=type;node.value=value;label.append(node);inputs.append(label);return node;
+ }
+ const query=input('Tìm kiếm','search',''),lo=input('Từ cấp','number',level),hi=input('Đến cấp','number',Math.min(150,level+4));
+ let atlas,c;
+ function draw(){
+  result.replaceChildren();
+  const rows=routeOptions(c,atlas,query.value,+lo.value);
+  status.textContent=rows.length?rows.length+' map · ưu tiên cấp quái gần nhất. Thêm khung chỉ sửa bản nháp.':'Chưa có vị trí phù hợp trên server này.';
+  for(const row of rows){
+   const box=section(result,row.name+' · #'+row.map,row.targets.join(', ')),zone=el('select');
+   for(const n of [-1,...row.zones]){const o=el('option',n===-1?'Tự chọn khu':'Khu '+n);o.value=n;zone.append(o);}
+   zone.value='-1';
+   const error=el('p','','hint');
+   box.append(zone,deskButton('Thêm khung',()=>{
+    if(profile!==current||current.account.server!==server||current.progression!==cfg)return;
+    error.textContent=appendRoute(cfg,row.map,+zone.value,+lo.value,+hi.value);
+    if(!error.textContent)featureFields();
+   }),error);
+  }
+ }
+ query.oninput=lo.oninput=()=>{if(c)draw();};
+ panel.append(deskButton('Tải vị trí đã thấy',async()=>{
+  status.textContent='Đang đọc…';result.replaceChildren();
+  try{
+   const key=encodeURIComponent(server);
+   [c,atlas]=await Promise.all([api('catalog/'+key),api('atlas/'+key)]);
+   if(current===profile&&current.account.server===server&&c.server===server)draw();
+  }catch{c=null;status.textContent='Chưa đọc được dữ liệu server.';}
+ }),status,result);
+}
+function mappingOverview(){
+ if(viewer)return;
+ const root=deskBody('Đối chiếu chức năng','Mục có cài đặt web cho biết vị trí liên quan. Nội dung trong app có thể khác và được lưu riêng.');
+ const classes=[['Có cài đặt web',e=>nativeEditors[e.id]],['Chỉ qua app',e=>e.id!=='game'&&!nativeEditors[e.id]],['Xem game',e=>e.id==='game']];
+ for(const [label,match] of classes){
+  const rows=appCatalog.filter(match);if(!rows.length)continue;
+  root.append(el('h3',label+' · '+rows.length));
+  for(const entry of rows){
+   const line=el('div',undefined,'desk-line'),actions=el('div',undefined,'inline-actions');
+   const edit=nativeEditors[entry.id];
+   if(edit)actions.append(deskButton(edit,()=>selectCharacter(entry.label,edit)));
+   actions.append(deskButton(entry.id==='game'?'Xem':'Trong app',()=>selectCharacter(entry.label,entry.id,entry.id==='game'?'game':'app')));
+   line.append(el('span',entry.label),actions);root.append(line);
+  }
+ }
+ root.append(el('h3','Giới hạn hiện tại'));
+ for(const path of unsupported)root.append(el('p',(FIELD_LABELS[path]||path)+' · chưa hỗ trợ khi chạy thật','hint'));
+ root.append(el('p','Luyện đá trong Nhặt / Lọc dùng quy tắc client PC. Lộ trình ghép đá theo vũ khí vẫn dành cho Desktop.','hint'));
+}
+function renderDesk(){
+ const nav=$('deskNav');if(!nav?.replaceChildren)return;
+ nav.replaceChildren();
+ const admin=!viewer&&role==='admin';
+ const heading=label=>nav.append(el('h3',label));
+ const add=(label,fn)=>nav.append(deskButton(label,()=>{
+  nav.classList?.remove('expanded');$('deskToggle')?.setAttribute?.('aria-expanded','false');fn();
+ }));
+ const click=id=>()=>$(id)?.click?.();
+ heading('Quản lý');
+ add('Tổng quan',()=>{$('deskMain')?.scrollIntoView?.({block:'start'});});
+ if(admin)add('Tài khoản game',click('accountsOpen'));
+ add('Xem nhân vật',()=>selectCharacter('Xem nhân vật','','game'));
+ add('Nhật ký & thống kê',()=>selectCharacter('Nhật ký & thống kê','','history'));
+ if(!viewer){
+  add('Cài đặt client',clientSettings);
+  add('Hành trang',()=>selectCharacter('Hành trang','','inventory'));
+  add('Mod & chơi trực tiếp',()=>{$('playTools').open=true;$('playTools').scrollIntoView?.();});
+  heading('Tự động');
+  for(const [name,target] of [['Farm & chiến đấu','Tàn sát'],['Nhặt đồ & đá','Nhặt / Lọc'],['Nâng cấp','Đập đồ'],['Lên cấp','Lên cấp'],['Quạt & tổ đội','Nhóm / Buff'],['Nhiệm vụ','NV hằng ngày'],['Danh vọng','Danh vọng'],['Lịch hoạt động','Lịch ngày']])
+   add(name,()=>selectCharacter(name,target));
+ }
+ heading('Dữ liệu game');
+ add('Dữ liệu từng server',serverCoverage);
+ for(const [name,kind] of [['Bản đồ','maps'],['Quái vật','mobs'],['NPC & hội thoại','npcs'],['Vật phẩm','items'],['Kỹ năng hỗ trợ','skills']])add(name,()=>openLookup(kind));
+ if(role!=='player')add('Giá cửa hàng',()=>openLookup('shops'));
+ if(!viewer)add('Đối chiếu chức năng',mappingOverview);
+ if(admin){
+  heading('Hệ thống');add('Quản lý proxy',click('proxySettings'));add('Thông báo',click('notifyOpen'));add('Người dùng',click('usersOpen'));
+ }
+}
+if($('deskClose'))$('deskClose').onclick=closeDesk;
+if($('deskDialog'))$('deskDialog').oncancel=closeDesk;
+if($('deskToggle'))$('deskToggle').onclick=()=>{
+ const expanded=$('deskNav').classList.toggle('expanded');$('deskToggle').setAttribute('aria-expanded',String(expanded));
+};
 function featureTabs(){
  if(isTabDisabledForRole(tab))tab='Tính năng';
  const nav=$('features');nav.replaceChildren();
+ const groups=$('featureGroups'),active=featureGroups.find(([,items])=>items.includes(tab))||featureGroups[0];
+ if(groups?.replaceChildren){
+  groups.replaceChildren();
+  for(const [name,items] of featureGroups){
+   const button=deskButton(name,()=>{tab=items.find(t=>!isTabDisabledForRole(t));featureTabs();featureFields();});
+   button.classList.toggle('selected',items.includes(tab));button.disabled=items.every(isTabDisabledForRole);
+   groups.append(button);
+  }
+ }
  for(const t of tabs){
   const roleOff=isTabDisabledForRole(t);
   const cls=(t===tab?'selected':'')+(APP_TABS.has(t)?(t===tab?' ':'')+'app-shortcut':'')+(roleOff?(t===tab||APP_TABS.has(t)?' ':'')+'role-off':'');
   const b=el('button',t,cls||undefined);b.type='button';b.disabled=roleOff;
   if(roleOff)b.title='Chỉ dành cho vai trò Đánh quái';
   b.onclick=()=>{if(isTabDisabledForRole(t))return;tab=t;featureTabs();featureFields();};
-  nav.append(b);
+  b.hidden=!!groups?.replaceChildren&&!active[1].includes(t);nav.append(b);
  }
 }
 function renderUnsupportedGroup(parent,items){
@@ -1157,12 +1377,20 @@ function featureFields(){const f=$('featureFields');f.replaceChildren();const ch
  else if(tab==='Nhặt / Lọc'){
   const loot=section(f,'Nhặt theo nhóm','Nếu chọn ID, chỉ nhặt ID đã chọn. Xóa hết ID để dùng lại nhóm.');
   const g=grid(loot,'checks');
-  for(const [key,label] of Object.entries({yen:'Yên',equipment:'Trang bị',potions:'Bình HP / MP',quest:'Vật phẩm nhiệm vụ',svc:'SVC',stones:'Đá'}))check(g,label,'loot.'+key);
+  for(const [key,label] of Object.entries({yen:'Yên',equipment:'Trang bị',potions:'Bình HP / MP',quest:'Vật phẩm nhiệm vụ',svc:'SVC'}))check(g,label,'loot.'+key);
   const levels=grid(loot);
   number(levels,'Khoảng cách nhặt','loot.range');
   number(levels,'Trang bị từ cấp','loot.equipmentLevel');
   number(levels,'Bình từ cấp','loot.potionLevel');
-  number(levels,'Đá từ cấp (1–7)','loot.stoneLevel');
+  const stones=section(f,'Nhặt đá','Có thể bật riêng khi farm. Bộ lọc ID được ưu tiên nếu bạn đã chọn ID.');
+  check(grid(stones,'checks'),'Nhặt đá','loot.stones');
+  number(grid(stones),'Đá từ cấp (1–7)','loot.stoneLevel');
+  if(current.role==='GRINDER'){
+   current.loot.mergeStones??=false;current.loot.mergeTo??=4;
+   const merge=section(f,'Luyện đá','Client PC tự về làng hoặc trường khi đủ điều kiện và túi sắp đầy. Có thể tiêu yên và đá trong túi, kể cả khi tắt nhặt đá. Không áp dụng giới hạn dự trữ của Đập đồ.');
+   check(grid(merge,'checks'),'Cho phép luyện đá tự động','loot.mergeStones');
+   field(grid(merge),'Luyện đến cấp','loot.mergeTo','number',[4,5,6,7].map(n=>[n,'Đá cấp '+n]));
+  }
   itemPicker(f,'loot.filter','Chỉ nhặt ID');
   if(current.role==='GRINDER'){
    const bag=grid(section(f,'Dọn hành trang','Bật Tự dọn ở Tính năng. Bán hoặc vứt cả chồng, không thể hoàn tác. Luôn bỏ qua đồ khóa, có hạn, đã nâng và đang mặc.'));
@@ -1273,7 +1501,7 @@ async function progressionTemplate(save){
 }
 const FORGE_KINDS=[[0,'Nón (0)'],[1,'Vũ khí (1)'],[2,'Áo (2)'],[3,'Dây chuyền (3)'],[4,'Găng tay (4)'],[5,'Nhẫn (5)'],[6,'Quần (6)'],[7,'Ngọc bội (7)'],[8,'Giày (8)'],[9,'Bùa (9)']];
 function forgeFields(parent){
- current.forge??={enabled:false,runAtVillage:false,targetLevel:4,minSuccessPercent:80,maxStoneLevel:6,useCareful:false,useInsurance:false,insuranceFromLevel:8,allowLockUnbound:false,allowExcessStones:false,reserveYen:50000,reserveGold:0,maxAttempts:10,stopOnFailStreak:3,itemKinds:[1]};
+ current.forge??={enabled:false,runAtVillage:false,targetLevel:4,maxStoneLevel:6,useCareful:false,useInsurance:false,insuranceFromLevel:8,allowLockUnbound:false,allowExcessStones:false,reserveYen:50000,reserveGold:0,maxAttempts:10,stopOnFailStreak:3,itemKinds:[1]};
  current.forge.itemKinds??=[1];
  const g=section(parent,'Auto đập đồ theo cài đặt','Tự động chọn trang bị trong hành trang, ghép đủ đá theo bảng tỉ lệ/phí của server để nâng cấp từng nấc. Chỉ chạy khi nhân vật đang đứng ở làng hoặc trường.');
  const forgeBanner=el('div',undefined,'forge-banner');forgeBanner.append(imgEl('/assets/forge-banner.png','Lò rèn nâng cấp trang bị','forge-banner-img'));g.append(forgeBanner);
@@ -1281,13 +1509,29 @@ function forgeFields(parent){
  field(flags,'Bật Auto đập đồ','forge.enabled','checkbox');
  if(current.role==='BUFFER')g.append(el('p','Ô Quạt buff không tự đập khi về làng; chỉ dùng nút chạy tay khi đang đứng ở làng.','hint'));
  else field(flags,'Tự chạy mỗi lần về làng / trường','forge.runAtVillage','checkbox');
- field(flags,'Dùng Cẩn thận (tăng 1,5× tỉ lệ, tốn lượng)','forge.useCareful','checkbox');
+ current.forge.yenOnly??=!current.forge.useCareful;
+ const yen=field(flags,'Chỉ dùng yên (bỏ chọn có thể tốn xu)','forge.yenOnly','checkbox');
+ const careful=field(flags,'Dùng Cẩn thận (tăng 1,5× tỉ lệ, tốn lượng)','forge.useCareful','checkbox');
+ careful.disabled=!!current.forge.yenOnly;
+ yen.onchange=()=>{
+  current.forge.yenOnly=yen.checked;
+  if(yen.checked)current.forge.useCareful=false;
+  featureFields();
+ };
  field(flags,'Dùng Bảo hiểm (khi đạt mốc cấp)','forge.useInsurance','checkbox');
  field(flags,'Cho phép tự khoá đồ chưa khoá','forge.allowLockUnbound','checkbox');
  field(flags,'Cho phép đập khi vượt 250% đá','forge.allowExcessStones','checkbox');
+ current.forge.targetItem??=-1;current.forge.targetSlot??=-1;current.forge.fromEquipment??=false;
+ const exact=el('details');exact.open=current.forge.targetItem>=0||current.forge.targetSlot>=0||current.forge.fromEquipment;
+ exact.append(el('summary','Chọn chính xác trang bị'),el('p','Nhập cả ID và số ô như trong Hành trang. Để cả hai là -1 và bỏ chọn đồ đang mặc để tự chọn trong túi. Loại trang bị phải khớp danh sách bên dưới.','hint'));
+ g.append(exact);
+ const pick=grid(exact);
+ field(pick,'ID trang bị','forge.targetItem','number');
+ field(pick,'Số ô','forge.targetSlot','number');
+ field(pick,'Tháo đồ đang mặc để nâng (ô 0–9, cần ô túi trống)','forge.fromEquipment','checkbox');
  const nums=grid(g);
  field(nums,'Nâng tới cấp mục tiêu (1–16)','forge.targetLevel','number');
- field(nums,'Tỉ lệ thành công tối thiểu (1–100%)','forge.minSuccessPercent','number');
+ g.append(el('p','Tỉ lệ nâng phụ thuộc cấp trang bị và bảng của server. Xem tỉ lệ dự kiến trước khi chạy.','hint'));
  field(nums,'Dùng đá tối đa cấp (1–12)','forge.maxStoneLevel','number');
  field(nums,'Dùng bảo hiểm từ cấp (1–16)','forge.insuranceFromLevel','number');
  field(nums,'Yên dự trữ tối thiểu','forge.reserveYen','number');
@@ -1335,6 +1579,7 @@ function progressionFields(parent){current.combat.autoSkillOrder??='LEVEL';
  }
  const add=el('button','Thêm khung cấp');add.type='button';add.disabled=cfg.bands.length>=30;add.onclick=()=>{const min=Math.min(150,Math.max(0,...cfg.bands.map(b=>b.maxLevel))+1);cfg.bands.push({minLevel:min,maxLevel:min,map:0,zone:-1});featureFields();};g.append(add);
  for(const [label,fn] of [['Lưu mẫu cho server',()=>progressionTemplate(true)],['Nạp mẫu của server',()=>progressionTemplate(false)],['Cập nhật số liệu map',refreshMapMeasurements]]){const b=el('button',label,'secondary');b.type='button';b.onclick=()=>busy(b,'Đang xử lý…',fn);g.append(b);}
+ routePicker(g,cfg);
  progressionAssistance(g);
  g.append(el('p','EXP/giờ là trung vị các lượt đo độc lập; số liệu chỉ để tham khảo, không tự sửa bảng. NV ngày / Tà Thú có map quay lại -1 sẽ về map của khung cấp.','hint'));
  const safety=grid(section(parent,'Lùi map khi chết nhiều','Map hiện tại bị khoá 2 giờ khi lùi. Nếu không có map thấp hơn, ô dừng đánh quái.'));
@@ -1477,7 +1722,7 @@ if($('cloneSlot'))$('cloneSlot').onclick=()=>{
  if(Array.isArray(copy.buff?.targetSlots))copy.buff.targetSlots=copy.buff.targetSlots.filter(id=>id!==newId);
  if(copy.buff?.perTarget)delete copy.buff.perTarget[newId];
  clearError();$('p5Review').textContent='';
- current=copy;slotIsNew=true;selectedPreset=inferPresetForProfile(current,null);
+ current=copy;slotIsNew=true;if($('quickSetup'))$('quickSetup').open=true;selectedPreset=inferPresetForProfile(current,null);
  presetNotice='Đã nhân bản cài đặt từ Ô '+srcId+' sang Ô '+newId+'. Nhập Tài khoản + Mật khẩu mới rồi bấm Lưu.';
  $('panelTitle').textContent='Ô '+newId+' (nhân bản)';
  renderPresetBox();accountFields();featureTabs();featureFields();showGame(false);
@@ -1485,7 +1730,7 @@ if($('cloneSlot'))$('cloneSlot').onclick=()=>{
 $('delete').onclick=()=>{if(!current||panelBusy||!confirm('Xoá ô '+current.slot+'? Cấu hình của ô sẽ bị xoá.'))return;let deleted=false;panelAction($('delete'),'Đang xoá…',async()=>{await api('slots/'+current.slot,'DELETE');deleted=true;slots=await api('slots');}).then(()=>{if(deleted)closePanel();});};
 function hideLogs(){if($('logs'))$('logs').hidden=true;if($('logsTab')?.classList)$('logsTab').classList.remove('selected');}
 function showGame(game){if(appBusy)return;hideLogs();$('save').hidden=false;$('app').hidden=true;$('appTab').classList.remove('selected');$('settings').hidden=game;$('game').hidden=!game;$('settingsTab').classList.toggle('selected',!game);$('gameTab').classList.toggle('selected',game);clearInterval(frameTimer);frameTimer=null;if(!game)setZoom(false);if(game){fpsControl();updateFrame();frameTimer=setInterval(updateFrame,frameInterval());}}
-async function updateFrame(){if(loadingFrame||!current)return;loadingFrame=true;const id=current.slot,target=$('app').hidden?$('gameFrame'):$('appFrame');try{const r=await fetch('/api/slots/'+id+'/frame',{headers:{Authorization:authHeader()}});if(!r.ok)throw Error('Frame chưa có; hãy bắt đầu ô.');const blob=await r.blob();if(current?.slot!==id)return;const url=URL.createObjectURL(blob);target.src=url;if(frameUrl)URL.revokeObjectURL(frameUrl);frameUrl=url;}catch(e){target.alt=e.message;}finally{loadingFrame=false;}}
+async function updateFrame(){if(loadingFrame||!current||(!$('app').hidden&&$('clientPreview')?.hidden))return;loadingFrame=true;const id=current.slot,target=$('app').hidden?$('gameFrame'):$('appFrame');try{const r=await fetch('/api/slots/'+id+'/frame',{headers:{Authorization:authHeader()}});if(!r.ok)throw Error('Frame chưa có; hãy bắt đầu ô.');const blob=await r.blob();if(current?.slot!==id)return;const url=URL.createObjectURL(blob);target.src=url;if(frameUrl)URL.revokeObjectURL(frameUrl);frameUrl=url;}catch(e){target.alt=e.message;}finally{loadingFrame=false;}}
 $('settingsTab').onclick=()=>showGame(false);$('gameTab').onclick=()=>showGame(true);
 
 const EVENT_INFO={
@@ -1688,11 +1933,41 @@ function appSubmit(operation,action){
   if(current?.slot===id&&request===appRequest){renderApp(view);updateFrame();}
  });
 }
+function clientQuickLinks(view){
+ const box=$('clientQuick');if(!box?.replaceChildren)return;
+ box.replaceChildren();
+ const group=clientGroups.find(([,ids])=>ids.includes(pendingAppEntry));
+ const preview=$('clientPreview');
+ if(preview)preview.hidden=!!(group&&view.control&&view.kind==='form'&&view.fields?.length);
+ if(!group||viewer)return;
+ for(const id of group[1]){
+  const entry=appCatalog.find(e=>e.id===id);if(!entry)continue;
+  const b=deskButton(entry.label,()=>{
+   if(appBusy||panelBusy)return;
+   if(view.control)return appTask((slot,request)=>appOpen(slot,id,request));
+   pendingAppEntry=id;renderApp(view);
+  },id!==pendingAppEntry);
+  b.disabled=id===pendingAppEntry;box.append(b);
+ }
+ if(!view.control)box.append(el('small','Chọn Điều khiển app để đọc và chỉnh sửa trong biểu mẫu web.','hint'));
+}
+function filterChoices(box,options){
+ const input=el('input');input.type='search';input.placeholder='Tìm trong danh sách';
+ const status=el('small','','hint');
+ const rows=[...box.children].filter(node=>node.tagName==='LABEL'||node.tag==='label');
+ input.oninput=()=>{
+  const q=stripText(input.value).trim();let count=0;
+  rows.forEach((row,i)=>{row.hidden=!stripText(options[i]).includes(q);if(!row.hidden)count++;});
+  status.textContent=count+' / '+options.length;
+ };
+ const filter=el('label','Lọc');filter.append(input,status);box.prepend(filter);input.oninput();
+}
 function renderApp(view){
  appView=view;if(view.entry)pendingAppEntry=view.entry;appEntries(view.entries);$('appEntry').disabled=!view.control;
  $('appEnable').hidden=!!view.control;$('appResume').hidden=!view.control;
  $('appStatus').textContent=view.control?'App đang điều khiển ô. Farm/buff của website đang tạm ngưng.':'Farm/buff vẫn do website điều khiển.';
  $('appRecord').disabled=!view.control;$('appRecord').textContent=view.observation?.enabled?'Dừng ghi nhận':'Ghi nhận';$('recordStatus').textContent=recordLabel(view.observation);
+ clientQuickLinks(view);
  const parent=$('appView');parent.replaceChildren();if(!view.control||!view.fields)return;
  const group=section(parent,view.title||'App');
  if(view.quote)upgradeQuote(group,view.quote);
@@ -1709,7 +1984,9 @@ function renderApp(view){
     field.options.forEach((option,index)=>{const item=el('option',option);item.value=String(index);select.append(item);});select.value=String(field.selected.indexOf(true));select.onchange=()=>appSubmit('edit');box.append(select);form.append(box);continue;
    }
    if(!field.options.length)box.append(el('p','Không có vật phẩm phù hợp trong hành trang.','hint'));
-   field.options.forEach((option,index)=>{const label=el('label',undefined,'check'),input=el('input');input.type=field.multiple?'checkbox':'radio';input.name='app-'+field.id;input.dataset.appChoice=field.id+'-'+index;input.checked=field.selected[index];input.disabled=(field.locked||[]).includes(index)&&!input.checked;input.onchange=()=>appSubmit('edit');label.append(input,el('span',option));box.append(label);});form.append(box);
+   field.options.forEach((option,index)=>{const label=el('label',undefined,'check'),input=el('input');input.type=field.multiple?'checkbox':'radio';input.name='app-'+field.id;input.dataset.appChoice=field.id+'-'+index;input.checked=field.selected[index];input.disabled=(field.locked||[]).includes(index)&&!input.checked;input.onchange=()=>appSubmit('edit');label.append(input,el('span',option));box.append(label);});
+   if(field.options.length>=8&&box.prepend)filterChoices(box,field.options);
+   form.append(box);
   }
  }
  const actions=el('div',undefined,'inline-actions');
@@ -1740,14 +2017,15 @@ $('appFrame').onclick=e=>{
  frame.focus();appTask(async(id,request)=>{await api('slots/'+id+'/app-pointer','POST',{x,y});await new Promise(resolve=>setTimeout(resolve,150));const view=await api('slots/'+id+'/app');if(current?.slot===id&&request===appRequest){renderApp(view);updateFrame();}});
 };
 /* Game data (map/item/mob/NPC names) per server, from the client's own server data; absent until a slot of that server logged in once. */
-const gameData={},gameDataAt={};
+const gameData={},gameDataAt={},catalogRequests=new Map();
 function wantGameData(server,inGame){
  if(!server||gameData[server]==='loading')return;
  const now=Date.now();if(gameData[server]&&typeof gameData[server]==='object')return;
  if(gameData[server]===null&&!(inGame&&now-(gameDataAt[server]||0)>30000))return;
+ const request=Symbol();catalogRequests.set(server,request);
  gameData[server]='loading';gameDataAt[server]=now;
- api('catalog/'+encodeURIComponent(server)).then(c=>{gameData[server]=c;render();if(current?.account?.server===server&&!panelBusy)featureFields();if($('lookup').open)lookupRows();})
-  .catch(()=>{gameData[server]=null;});
+ api('catalog/'+encodeURIComponent(server)).then(c=>{if(catalogRequests.get(server)!==request||gameData[server]!=='loading')return;gameData[server]=c;render();if(current?.account?.server===server&&!panelBusy)featureFields();if($('lookup').open)lookupRows();})
+  .catch(()=>{if(catalogRequests.get(server)!==request||gameData[server]!=='loading')return;gameData[server]=null;if($('lookup')?.open&&$('lookupServer').value===server)lookupRows();});
 }
 const catalogOf=server=>gameData[server]&&typeof gameData[server]==='object'?gameData[server]:null;
 function nameOf(server,kind,id){const row=catalogOf(server)?.[kind]?.[id];return row&&row.id===Number(id)?row.name:undefined;}
@@ -1775,19 +2053,190 @@ function itemPicker(parent,path,title){
   $('panelError').textContent='';set(current,path,[...new Set([...ids,...added].map(Number))]);featureFields();};
  label.append(el('span','Thêm item'),input,list);grid(g).append(label);
 }
-function lookupRows(){
- const server=$('lookupServer').value,kind=$('lookupKind').value,q=$('lookupQuery').value.trim().toLowerCase(),c=catalogOf(server),rows=$('lookupRows');rows.replaceChildren();
- if(gameData[server]==='loading'){$('lookupStatus').textContent='Đang tải…';return;}
- if(!c){$('lookupStatus').textContent='Chưa có dữ liệu cho server '+server+'. Dữ liệu tự lưu sau khi một ô server này đăng nhập vào game.';return;}
- const nq=stripText(q);
- const all=c[kind]||[],hits=all.filter(r=>!q||String(r.id)===q||stripText(r.name).includes(nq)),shown=hits.slice(0,200);
- $('lookupStatus').textContent=hits.length+' / '+all.length+' kết quả'+(hits.length>shown.length?' · hiện 200 đầu tiên':'')+' · dữ liệu phiên bản '+(kind==='items'?c.itemVersion:c.mapVersion);
- const extra={items:r=>'Cấp '+r.level+' · loại '+r.type,mobs:r=>'HP '+r.hp,maps:()=> '',npcs:()=>''}[kind];
- for(const r of shown){const row=el('div',undefined,'lookup-row'),id=el('code',String(r.id));row.append(id,el('span',r.name),el('span',extra(r),'muted'));const copy=el('button','Chép ID','secondary');copy.type='button';copy.onclick=()=>navigator.clipboard?.writeText(String(r.id)).then(()=>{copy.textContent='Đã chép';},()=>{copy.textContent='ID '+r.id;});row.append(copy);rows.append(row);}
+const serverExtras=new Map();
+let lookupIndex=0,lookupRequest=0;
+const observedKinds=['shops','books','equipment'];
+function namedItem(server,item){
+ return nameOf(server,'items',item.id)||'Vật phẩm #'+item.id;
 }
-$('lookupOpen').onclick=()=>{const sel=$('lookupServer');sel.replaceChildren();const used=new Set(slots.map(s=>s.server));for(const s of [...servers].sort((a,b)=>used.has(b.name)-used.has(a.name))){const o=el('option',s.name+(catalogOf(s.name)?'':used.has(s.name)?'':' · chưa có ô'));o.value=s.name;sel.append(o);}
- if(current)sel.value=current.account.server;wantGameData(sel.value,false);lookupRows();$('lookup').showModal();$('lookupQuery').focus();};
-$('lookupServer').onchange=()=>{wantGameData($('lookupServer').value,true);lookupRows();};$('lookupKind').onchange=lookupRows;$('lookupQuery').oninput=lookupRows;$('lookupClose').onclick=()=>$('lookup').close();
+function itemDescription(item){
+ const text=['Ô '+item.slot,'ID '+item.id,'Cấp '+item.level,'×'+item.count];
+ if(item.upgrade)text.push('+'+item.upgrade);
+ if(item.bound)text.push('Đã khóa');
+ if(item.timed)text.push('Có hạn');
+ return text.join(' · ');
+}
+function inventoryOptions(parent,item){
+ for(const o of item.options||[]){
+  const label=String(o.label||'Thuộc tính '+o.id);
+  parent.append(el('small',(label.includes('#')?label.replace('#',String(o.value)):label+' '+o.value)+(o.active?'':' · chưa kích hoạt')));
+ }
+ if(!item.options?.length)parent.append(el('small','Chưa nhận được thuộc tính chi tiết.','hint'));
+}
+function renderInventory(root,slot,view){
+ root.replaceChildren();
+ const gear=view.gear||[],bag=view.bag||[];
+ const time=new Date().toLocaleTimeString('vi-VN');
+ root.append(el('p',(view.simulated?'Mô phỏng · ':'')+'Cập nhật lúc '+time+' · '+bag.length+' ô có đồ','hint'),
+  deskButton('Đọc lại hành trang',()=>showInventory(slot)));
+ if(!view.gearKnown)root.append(el('p','Chưa có thông tin trang bị đang mặc.','hint'));
+ for(const [name,items] of [['Đang mặc',gear],['Trong túi',bag]]){
+  root.append(el('h3',name+' · '+items.length));
+  const grid=el('div',undefined,'bag-grid');root.append(grid);
+  for(const item of [...items].sort((a,b)=>a.slot-b.slot)){
+   const details=el('details',undefined,'bag-item'),summary=el('summary');
+   summary.append(el('strong',namedItem(slot.server,item)),el('small',itemDescription(item)));details.append(summary);
+   const desc=catalogOf(slot.server)?.items?.[item.id]?.description;
+   if(desc)details.append(el('p',desc,'hint'));
+   inventoryOptions(details,item);
+   const currentGear=items===bag&&gear.find(x=>x.type===item.type);
+   if(currentGear){
+    details.append(el('strong','Đang mặc cùng loại · '+namedItem(slot.server,currentGear)),el('small',itemDescription(currentGear)));
+    inventoryOptions(details,currentGear);
+   }
+   grid.append(details);
+  }
+ }
+}
+async function showInventory(slot){
+ if(viewer)return;
+ const root=deskBody('Hành trang · Ô '+slot.id,'Chỉ đọc. Bấm vào món để xem thuộc tính và đối chiếu trang bị đang mặc.');
+ const req=deskRequest;
+ if(!slot.snapshot?.inGame){root.append(el('p','Chờ nhân vật vào game để đọc hành trang.'));return;}
+ root.append(el('p','Đang đọc hành trang…'));
+ try{
+  const [data,c]=await Promise.all([api('slots/'+slot.id+'/inventory'),catalogOf(slot.server)||api('catalog/'+encodeURIComponent(slot.server)).catch(()=>null)]);
+  if(req!==deskRequest||viewer)return;
+  if(c)gameData[slot.server]=c;renderInventory(root,slot,data);
+ }catch(e){if(req===deskRequest)root.replaceChildren(el('p',errorMessages[e.message]||'Chưa đọc được hành trang.'));}
+}
+function atlasData(server,catalog){
+ const extras=serverExtras.get(server)||{};
+ const places=extras.atlas?.version===catalog?.mapVersion?extras.atlas?.maps||{}:{};
+ const mobs=new Map(),npcs=new Map();
+ for(const [map,place] of Object.entries(places)){
+  for(const [id,level] of Object.entries(place.mobs||{})){
+   if(!mobs.has(+id))mobs.set(+id,[]);mobs.get(+id).push({map:+map,...level});
+  }
+  for(const id of place.npcs||[]){
+   if(!npcs.has(id))npcs.set(id,[]);npcs.get(id).push(+map);
+  }
+ }
+ return {places,mobs,npcs,stats:extras.stats?.rows||[],observed:extras.observed};
+}
+function catalogRows(server,kind,c,atlas){
+ if(kind==='skills'){
+  return slots.filter(s=>s.server===server&&s.snapshot?.inGame).flatMap(s=>(s.snapshot.skills||[]).map(skill=>({...skill,slot:s.id})));
+ }
+ if(observedKinds.includes(kind))return (atlas.observed?.[kind]||[]).map(r=>({...r,id:r.item,name:namedItem(server,{id:r.item})}));
+ if(kind==='itemOptions')return (c?.itemOptions||[]).map(o=>({...o,name:o.label}));
+ return c?.[kind]||[];
+}
+function placeName(server,id){return nameOf(server,'maps',id)||'Map '+id;}
+function rangeText(row){return 'Cấp '+row.min+(row.min===row.max?'':'–'+row.max);}
+function lookupDetail(server,kind,r,a){
+ const lines=[];
+ if(kind==='maps'){
+  const place=a.places[r.id];
+  if(place){
+   lines.push('Khu đã thấy · '+place.zones.join(', '));
+   for(const [id,level] of Object.entries(place.mobs))lines.push((nameOf(server,'mobs',id)||'Quái #'+id)+' · '+rangeText(level));
+   for(const id of place.npcs)lines.push('NPC · '+(nameOf(server,'npcs',id)||'#'+id));
+  }else lines.push('Chưa ghi nhận khu, quái hoặc NPC tại đây.');
+  for(const row of a.stats.filter(x=>x.map===r.id))lines.push('Cấp '+row.minLevel+'–'+row.maxLevel+' · '+fmt(row.expPerHour)+' EXP/giờ · '+Number(row.deathsPerHour).toFixed(1)+' lần chết/giờ');
+ }else if(kind==='mobs'){
+  lines.push('HP '+fmt(r.hp)+' · Loại '+r.type);
+  for(const loc of a.mobs.get(r.id)||[])lines.push(placeName(server,loc.map)+' · '+rangeText(loc));
+ }else if(kind==='npcs'){
+  const maps=a.npcs.get(r.id)||[];
+  if(maps.length)lines.push('Đã thấy ở '+maps.map(id=>placeName(server,id)).join(', '));
+  for(const menu of r.menus||[])if(menu.length)lines.push(menu.join(' → '));
+  if(!r.menus?.length)lines.push('Chưa có menu trong danh mục.');
+ }else if(kind==='itemOptions')lines.push('Nhóm thuộc tính '+r.kind);
+ else if(kind==='skills')lines.push('Ô '+r.slot+' · '+r.mp+' MP · Hồi '+r.cooldownMs/1000+' giây · Tầm '+r.rangeX+' × '+r.rangeY);
+ else{
+  lines.push('Cấp '+r.level+' · Loại '+r.type);
+  if(r.description)lines.push(r.description);
+  if(kind==='shops'){
+   const unit=({YEN:'yên',XU:'xu',GOLD:'lượng'})[r.currency];
+   lines.push((unit?fmt(r.price)+' '+unit:'Chưa rõ tiền tệ')+' · '+placeName(server,r.map)+' · NPC '+(nameOf(server,'npcs',r.npc)||r.npc));
+  }
+  if(kind==='books')lines.push(schoolName(r.school)+' · Kỹ năng #'+r.skill);
+  if(kind==='equipment')lines.push(schoolName(r.school)+' · Ô trang bị '+r.slot);
+ }
+ return lines;
+}
+function lookupRows(){
+ const server=$('lookupServer').value,kind=$('lookupKind').value,q=stripText($('lookupQuery').value.trim()),c=catalogOf(server);
+ const rows=$('lookupRows'),status=$('lookupStatus'),a=atlasData(server,c);
+ rows.replaceChildren();
+ const levels=['items','shops','books','equipment','mobs'].includes(kind),location=['maps','npcs','mobs'].includes(kind);
+ for(const id of ['levelFilter','levelCeiling'])if($(id))$(id).hidden=!levels;
+ if($('knownFilter'))$('knownFilter').hidden=!location;
+ if($('lookupPager'))$('lookupPager').hidden=true;
+ if(!c&&kind!=='skills'&&!observedKinds.includes(kind)){
+  status.textContent=gameData[server]==='loading'?'Đang tải…':'Chưa có dữ liệu cho server '+server+'. Dữ liệu tự lưu khi một ô đăng nhập vào game.';return;
+ }
+ const all=catalogRows(server,kind,c,a),min=Number($('lookupMin')?.value||0),max=Number($('lookupMax')?.value||255);
+ const hits=all.filter(r=>{
+  if(location&&$('lookupKnown')?.checked&&!(kind==='maps'?a.places[r.id]:a[kind].has(r.id)))return false;
+  if(levels&&(min>0||max<255)){
+   if(kind==='mobs'){if(!a.mobs.get(r.id)?.some(m=>m.min<=max&&m.max>=min))return false;}
+   else if(r.level<min||r.level>max)return false;
+  }
+  return !q||String(r.id)===q||stripText([r.name,r.description,...(r.menus||[]).flat()].filter(Boolean).join(' ')).includes(q);
+ });
+ const size=50,pages=Math.max(1,Math.ceil(hits.length/size));lookupIndex=Math.max(0,Math.min(lookupIndex,pages-1));
+ const source=kind==='skills'?'Ô đang trong game':observedKinds.includes(kind)?'Ghi nhận trước đây, có thể đã thay đổi':
+  'Phiên bản '+(['items','itemOptions'].includes(kind)?c.itemVersion:c.mapVersion);
+ status.textContent=hits.length+' / '+all.length+' kết quả · '+source;
+ if(kind==='skills'&&!all.length)status.textContent='Chưa có ô đang hiển thị kỹ năng hỗ trợ đã học trên server này.';
+ if(observedKinds.includes(kind)&&!all.length)status.textContent='Chưa có dữ liệu ghi nhận cho mục này.';
+ if(location)status.textContent+=' · Vị trí lấy từ các lần quan sát, có thể chưa đầy đủ.';
+ for(const r of hits.slice(lookupIndex*size,(lookupIndex+1)*size)){
+  const row=el('div',undefined,'lookup-row'),content=el('div');
+  content.append(el('strong',r.name||'#'+r.id));
+  for(const text of lookupDetail(server,kind,r,a))content.append(el('small',text,'muted'));
+  const copy=deskButton('Chép ID',async()=>{try{await navigator.clipboard.writeText(String(r.id));copy.textContent='Đã chép';}catch{copy.textContent='ID '+r.id;}});
+  row.append(el('code',String(r.id)),content,copy);rows.append(row);
+ }
+ rows.scrollTop=0;
+ if($('lookupPager')){
+  $('lookupPager').hidden=pages<=1;$('lookupPage').textContent=(lookupIndex+1)+' / '+pages;
+  $('lookupPrev').disabled=lookupIndex===0;$('lookupNext').disabled=lookupIndex===pages-1;
+ }
+}
+function resetLookup(){lookupIndex=0;lookupRows();}
+async function loadLookup(force=false){
+ const server=$('lookupServer').value;if(!server)return;
+ const req=++lookupRequest,path=encodeURIComponent(server);
+ if(force)delete gameData[server];
+ wantGameData(server,true);resetLookup();
+ const read=key=>api(key+'/'+path).catch(()=>null);
+ const [atlas,stats,observed]=await Promise.all([read('atlas'),read('map-stats'),role==='player'?null:read('observed')]);
+ if(req!==lookupRequest||$('lookupServer').value!==server)return;
+ serverExtras.set(server,{atlas,stats,observed});lookupRows();
+}
+function openLookup(kind='maps',sourceServer=''){
+ const sel=$('lookupServer');sel.replaceChildren();
+ const used=new Set(slots.map(s=>s.server));
+ for(const s of [...servers].sort((a,b)=>Number(used.has(b.name))-Number(used.has(a.name)))){
+  const o=el('option',s.name);o.value=s.name;sel.append(o);
+ }
+ if(sourceServer||current)sel.value=sourceServer||current.account.server;
+ for(const option of $('lookupKind').options||[])option.hidden=role==='player'&&observedKinds.includes(option.value);
+ $('lookupKind').value=kind;$('lookupQuery').value='';
+ if($('lookupMin')){$('lookupMin').value='';$('lookupMax').value='';$('lookupKnown').checked=false;}
+ $('lookup').showModal();loadLookup();$('lookupQuery').focus();
+}
+$('lookupOpen').onclick=()=>openLookup();
+$('lookupServer').onchange=()=>loadLookup();
+$('lookupKind').onchange=resetLookup;$('lookupQuery').oninput=resetLookup;
+for(const id of ['lookupMin','lookupMax','lookupKnown'])if($(id))$(id).oninput=resetLookup;
+if($('lookupRefresh'))$('lookupRefresh').onclick=()=>loadLookup(true);
+if($('lookupPrev'))$('lookupPrev').onclick=()=>{lookupIndex--;lookupRows();};
+if($('lookupNext'))$('lookupNext').onclick=()=>{lookupIndex++;lookupRows();};
+$('lookupClose').onclick=()=>$('lookup').close();
 $('resume').onclick=()=>busy($('resume'),'Đang bắt đầu…',async()=>{clearError();try{const r=await api('resume','POST');if(r.failed.length)$('error').textContent='Chưa bắt đầu được ô '+r.failed.join(', ')+'; mở Cài đặt của ô để xem lỗi.';slots=await api('slots');render();}catch(e){report(e);}});
 autoSignIn();
 

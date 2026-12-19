@@ -449,6 +449,9 @@ public final class FarmDaemon implements AutoCloseable {
                 json(x,200,method.equals("GET")?manager.progressionTemplate(server):manager.saveProgressionTemplate(server,body(x)));return;
             }
             if(path.startsWith("/api/map-stats/")&&method.equals("GET")){json(x,200,manager.mapStats(path.substring("/api/map-stats/".length())));return;}
+            if(path.startsWith("/api/atlas/")&&method.equals("GET")){
+                bytes(x,200,"application/json; charset=utf-8",manager.atlas(path.substring("/api/atlas/".length())).getBytes(StandardCharsets.UTF_8));return;
+            }
             if(path.startsWith("/api/catalog/")&&method.equals("GET")){
                 String server=path.substring("/api/catalog/".length());
                 try{bytes(x,200,"application/json; charset=utf-8",manager.catalog(server).getBytes(StandardCharsets.UTF_8));}
@@ -566,6 +569,7 @@ public final class FarmDaemon implements AutoCloseable {
                 if(parts.length==5){
                     String op=parts[4];
                     if(op.equals("school")&&method.equals("POST")){json(x,200,manager.chooseSchool(id,Data.integer(body(x),"school",1,6)));return;}
+                    if(op.equals("inventory")&&method.equals("GET")&&!viewer){json(x,200,manager.inventory(id));return;}
                     if(op.equals("metrics")&&method.equals("GET")){
                         manager.profile(id);
                         json(x,200,dashboard.metrics(id,x.getRequestURI().getRawQuery(),System.currentTimeMillis()));return;

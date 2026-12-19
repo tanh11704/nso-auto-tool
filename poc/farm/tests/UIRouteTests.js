@@ -1,0 +1,26 @@
+'use strict';
+require('./UIPlanE')(`
+const c={server:'Bisento',schemaVersion:1,mapVersion:8,maps:[{id:4,name:'Bờ biển'},{id:9,name:'Trường'}],mobs:[{name:'Dơi'},{name:'Ong'}],npcs:[{name:'Ameji'}],items:[]};
+const a={server:'Bisento',version:8,maps:{4:{mobs:{0:{min:20,max:22}},zones:[1,2,32]},9:{mobs:{1:{min:51,max:51}},npcs:[0],zones:[0]}}};
+assert.equal(routeOptions(c,a,'',50)[0].map,9);
+assert.equal(routeOptions(c,a,'doi',50)[0].map,4);
+assert.equal(routeOptions(c,a,'ameji',20)[0].map,9);
+assert.deepEqual(routeOptions(c,a,'bo bien',20)[0].zones,[1,2]);
+assert.equal(routeOptions(c,{...a,server:'Bokken'},'',20).length,0);
+assert.equal(routeOptions(c,{...a,version:7},'',20).length,0);
+assert.match(coverageText(c,a),/2 map đã quan sát/);
+assert.match(coverageText(c,a),/Cần cập nhật menu/);
+const cfg={enabled:false,bands:[]};
+assert.equal(appendRoute(cfg,9,0,51,55),'');
+assert.equal(appendRoute(cfg,4,-1,20,25),'');
+assert.ok(appendRoute(cfg,9,0,25,50));
+assert.ok(appendRoute(cfg,9,30,70,80));
+assert.equal(cfg.bands.length,2);
+assert.equal(cfg.bands[0].map,4);assert.equal(cfg.enabled,false);
+assert.deepEqual(clientGroups.flatMap(g=>g[1]).sort(),Object.keys(nativeEditors).filter(k=>!nativeEditors[k]&&k!=='game').sort());
+const box=el('div');box.prepend=n=>box.children.unshift(n);
+box.append(el('label','Đồng'),el('label','Bạc'));
+filterChoices(box,['Đồng','Bạc']);const search=box.children[0].children[0];search.value='dong';search.oninput();
+assert.equal(box.children[1].hidden,false);assert.equal(box.children[2].hidden,true);
+console.log('PASS client groups, accent search, per-server coverage, route ranking and draft validation');
+`);

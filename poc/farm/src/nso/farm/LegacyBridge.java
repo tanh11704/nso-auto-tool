@@ -86,7 +86,8 @@ public final class LegacyBridge {
         var loot=Data.section(p,"loot");
         for(var entry:FarmPolicy.GROUPS.entrySet())
             writes.put("aM."+entry.getValue(),grinder&&Data.bool(loot,entry.getKey())&&FarmPolicy.ids(loot,"filter").isEmpty());
-        writes.put("aM.bS",false);
+        writes.put("aM.eE",Data.integer(loot,"mergeTo",4,7));
+        writes.put("aM.bS",grinder&&Data.bool(loot,"mergeStones"));
         writes.put("aM.eD",Data.integer(loot,"stoneLevel",1,7));
         writes.put("aM.eC",Data.integer(loot,"potionLevel",1,70));
         writes.put("aM.eF",Data.integer(loot,"equipmentLevel",1,60));
@@ -133,7 +134,7 @@ public final class LegacyBridge {
         for(String name:List.of("aF","aI","aL","at"))m.put("B."+name+":I",get("B",name,int.class,null));
         m.put("B.l",get("B","l",String.class,null));
         m.put("B.i",get("B","i",String.class,null));
-        for(String name:List.of("dn","do","dp","eD","eC","eF"))m.put("aM."+name,get("aM",name,int.class,null));
+        for(String name:List.of("dn","do","dp","eD","eC","eF","eE"))m.put("aM."+name,get("aM",name,int.class,null));
         for(String name:List.of("bq","br","bs","bO","bt","bK","bW","bN","bM","bJ","bL","bY","bG","bH","bI","bQ","bR","bP","bS","bT","bU","bV"))m.put("aM."+name,get("aM",name,boolean.class,null));
         return m;
     }
@@ -162,6 +163,49 @@ public final class LegacyBridge {
         // replace NJlink, including any stale third-party list
         return Map.of("count",size,"names",List.of(names),"hosts",List.of(hosts));
     }
+    /** Read-only, only when requested. Do not put inventory objects into SSE. */
+    public Map<String,Object> inventoryView()throws Exception{
+        if(!port.inGame())throw new IllegalStateException("NOT_IN_GAME");
+        var world=inventory.world();
+        return Map.of("gearKnown",world.gearKnown(),"gear",inventoryRows(world.gear()),"bag",inventoryRows(world.bag()));
+    }
+    static List<Map<String,Object>> inventoryRows(List<LegacyInventory.Item> items){
+        return items.stream().map(i->Map.<String,Object>of(
+            "id",i.id(),"type",i.type(),"slot",i.slot(),"level",i.level(),"count",i.count(),"upgrade",i.upgrade(),
+            "bound",i.bound(),"timed",i.timed(),"details",i.details(),
+            "options",i.options().stream().limit(32).map(o->Map.of("id",o.id(),"label",o.label(),"value",o.param(),"active",o.active())).toList()
+        )).toList();
+    }
+    private long nextSurvey;
+    private int surveyMap=-1,surveyZone=-1;
+    private void survey(Map<String,Object> snapshot){
+        long now=System.currentTimeMillis();
+        int map=((Number)snapshot.get("map")).intValue(),zone=((Number)snapshot.get("zone")).intValue();
+        if(map!=surveyMap||zone!=surveyZone){surveyMap=map;surveyZone=zone;nextSurvey=now+5000;return;}
+        if(now<nextSurvey)return;
+        nextSurvey=now+5000;
+        try{
+            if(Boolean.TRUE.equals(get("a","e",boolean.class,null))){surveyMap=-1;return;}
+            Set<Integer> npcs=new TreeSet<>();
+            for(Object npc:access.list(get("bP","V",cls("cu"),null))){
+                if(npc==null)continue;
+                Object template=get("cD","a",cls("bf"),npc);
+                if(template!=null)npcId(npcs,(int)get("bf","fc",int.class,template));
+            }
+            var mobs=new LinkedHashSet<Map<String,Integer>>();
+            for(Object mob:access.list(get("bP","U",cls("cu"),null))){
+                if(mob==null)continue;
+                int id=(int)get("cC","b",int.class,mob),level=(short)get("cC","U",short.class,mob);
+                if(id>=0&&id<=32767&&level>0&&level<=255)mobs.add(Map.of("id",id,"level",level));
+                if(mobs.size()>=64)break;
+            }
+            if(map==(short)get("cF","W",short.class,null)&&zone==(byte)get("cF","Y",byte.class,null)
+                &&!Boolean.TRUE.equals(get("a","e",boolean.class,null)))
+                snapshot.put("survey",Map.of("map",map,"zone",zone,"npcs",List.copyOf(npcs),"mobs",List.copyOf(mobs)));
+        }catch(Exception unavailable){surveyMap=-1;}
+    }
+    private static void npcId(Set<Integer> ids,int id){if(id>=0&&id<=255)ids.add(id);}
+
     public Map<String,Object> snapshot()throws Exception {
         if(gameplayAllowed)tick();
         Object ch=call("aM","f",cls("aM"),new Class<?>[0]);
@@ -172,7 +216,7 @@ public final class LegacyBridge {
             && get("bD","c",java.io.DataInputStream.class,session)!=null;
         boolean inGame=port.inGame();
         m.put("connected",connected);
-        m.put("inGame",inGame);
+        m.put("inGame",inGame);if(!inGame)surveyMap=-1;
         m.put("characterName",inGame?name:"");
         m.put("map",get("cF","W",short.class,null));
         m.put("zone",get("cF","Y",byte.class,null));
@@ -189,8 +233,9 @@ public final class LegacyBridge {
                 m.put("levelExp",earned);m.put("levelCost",costs[level]);
             }
             List<Object> schools=new ArrayList<>();Object[] schoolRows=(Object[])access.get("bP","a",cls("[Lbe;"),null);if(schoolRows!=null)for(Object school:schoolRows)if(school!=null){int id=(int)access.get("be","E",int.class,school);String label=Objects.toString(access.get("be","n",String.class,school),"");if(id>=1&&id<=6)schools.add(Map.of("id",id,"name",label));}m.put("schools",schools);
-            m.put("school",inventory.world().school());m.put("gender",inventory.world().gender());
-            var world=inventory.world();m.put("hpPotions",world.bag().stream().filter(i->i.type()==16).mapToInt(LegacyInventory.Item::count).sum());m.put("mpPotions",world.bag().stream().filter(i->i.type()==17).mapToInt(LegacyInventory.Item::count).sum());
+            survey(m);
+            var world=inventory.world();m.put("school",world.school());m.put("gender",world.gender());
+            m.put("hpPotions",world.bag().stream().filter(i->i.type()==16).mapToInt(LegacyInventory.Item::count).sum());m.put("mpPotions",world.bag().stream().filter(i->i.type()==17).mapToInt(LegacyInventory.Item::count).sum());
             m.put("hpPotionsUsable",world.bag().stream().filter(i->i.type()==16&&i.level()<=world.level()&&(i.gender()==2||i.gender()==world.gender())).mapToInt(LegacyInventory.Item::count).sum());m.put("mpPotionsUsable",world.bag().stream().filter(i->i.type()==17&&i.level()<=world.level()&&(i.gender()==2||i.gender()==world.gender())).mapToInt(LegacyInventory.Item::count).sum());
             m.put("forgeItems",java.util.stream.Stream.concat(world.bag().stream(),world.gear().stream())
                 .filter(i->i.type()>=0&&i.type()<10||i.type()==26||i.type()==18)

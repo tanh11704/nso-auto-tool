@@ -3,6 +3,12 @@
   "members": [
     {
       "owner": "B",
+      "name": "$np_R33OHJ",
+      "descriptor": "[I",
+      "kind": "field"
+    },
+    {
+      "owner": "B",
       "name": "G",
       "descriptor": "J",
       "kind": "field"
@@ -16,6 +22,12 @@
     {
       "owner": "B",
       "name": "a",
+      "descriptor": "(I)LaT;",
+      "kind": "method"
+    },
+    {
+      "owner": "B",
+      "name": "a",
       "descriptor": "(Lc;)V",
       "kind": "method"
     },
@@ -23,6 +35,12 @@
       "owner": "B",
       "name": "a",
       "descriptor": "LB;",
+      "kind": "field"
+    },
+    {
+      "owner": "B",
+      "name": "a",
+      "descriptor": "Lj;",
       "kind": "field"
     },
     {
@@ -87,6 +105,12 @@
     },
     {
       "owner": "B",
+      "name": "aq",
+      "descriptor": "Z",
+      "kind": "field"
+    },
+    {
+      "owner": "B",
       "name": "as",
       "descriptor": "Z",
       "kind": "field"
@@ -111,8 +135,26 @@
     },
     {
       "owner": "B",
+      "name": "aw",
+      "descriptor": "Z",
+      "kind": "field"
+    },
+    {
+      "owner": "B",
+      "name": "b",
+      "descriptor": "(LaW;)Z",
+      "kind": "method"
+    },
+    {
+      "owner": "B",
       "name": "c",
       "descriptor": "Lc;",
+      "kind": "field"
+    },
+    {
+      "owner": "B",
+      "name": "c",
+      "descriptor": "[S",
       "kind": "field"
     },
     {
@@ -132,6 +174,12 @@
       "name": "i",
       "descriptor": "Ljava/lang/String;",
       "kind": "field"
+    },
+    {
+      "owner": "B",
+      "name": "k",
+      "descriptor": "()I",
+      "kind": "method"
     },
     {
       "owner": "B",
@@ -237,6 +285,12 @@
     },
     {
       "owner": "aM",
+      "name": "D",
+      "descriptor": "Lcu;",
+      "kind": "field"
+    },
+    {
+      "owner": "aM",
       "name": "Q",
       "descriptor": "[I",
       "kind": "field"
@@ -261,8 +315,116 @@
     },
     {
       "owner": "aM",
+      "name": "at",
+      "descriptor": "J",
+      "kind": "field"
+    },
+    {
+      "owner": "aM",
       "name": "b",
       "descriptor": "[LaT;",
+      "kind": "field"
+    },
+    {
+      "owner": "aM",
+      "name": "bG",
+      "descriptor": "Z",
+      "kind": "field"
+    },
+    {
+      "owner": "aM",
+      "name": "bH",
+      "descriptor": "Z",
+      "kind": "field"
+    },
+    {
+      "owner": "aM",
+      "name": "bI",
+      "descriptor": "Z",
+      "kind": "field"
+    },
+    {
+      "owner": "aM",
+      "name": "bJ",
+      "descriptor": "Z",
+      "kind": "field"
+    },
+    {
+      "owner": "aM",
+      "name": "bK",
+      "descriptor": "Z",
+      "kind": "field"
+    },
+    {
+      "owner": "aM",
+      "name": "bL",
+      "descriptor": "Z",
+      "kind": "field"
+    },
+    {
+      "owner": "aM",
+      "name": "bM",
+      "descriptor": "Z",
+      "kind": "field"
+    },
+    {
+      "owner": "aM",
+      "name": "bN",
+      "descriptor": "Z",
+      "kind": "field"
+    },
+    {
+      "owner": "aM",
+      "name": "bO",
+      "descriptor": "Z",
+      "kind": "field"
+    },
+    {
+      "owner": "aM",
+      "name": "bP",
+      "descriptor": "Z",
+      "kind": "field"
+    },
+    {
+      "owner": "aM",
+      "name": "bQ",
+      "descriptor": "Z",
+      "kind": "field"
+    },
+    {
+      "owner": "aM",
+      "name": "bR",
+      "descriptor": "Z",
+      "kind": "field"
+    },
+    {
+      "owner": "aM",
+      "name": "bS",
+      "descriptor": "Z",
+      "kind": "field"
+    },
+    {
+      "owner": "aM",
+      "name": "bT",
+      "descriptor": "Z",
+      "kind": "field"
+    },
+    {
+      "owner": "aM",
+      "name": "bU",
+      "descriptor": "Z",
+      "kind": "field"
+    },
+    {
+      "owner": "aM",
+      "name": "bV",
+      "descriptor": "Z",
+      "kind": "field"
+    },
+    {
+      "owner": "aM",
+      "name": "bY",
+      "descriptor": "Z",
       "kind": "field"
     },
     {
@@ -292,6 +454,12 @@
     {
       "owner": "aM",
       "name": "cT",
+      "descriptor": "I",
+      "kind": "field"
+    },
+    {
+      "owner": "aM",
+      "name": "cY",
       "descriptor": "I",
       "kind": "field"
     },
@@ -376,6 +544,18 @@
     {
       "owner": "aM",
       "name": "df",
+      "descriptor": "I",
+      "kind": "field"
+    },
+    {
+      "owner": "aM",
+      "name": "dr",
+      "descriptor": "I",
+      "kind": "field"
+    },
+    {
+      "owner": "aM",
+      "name": "eE",
       "descriptor": "I",
       "kind": "field"
     },
@@ -627,6 +807,12 @@
     },
     {
       "owner": "bD",
+      "name": "cU",
+      "descriptor": "()V",
+      "kind": "method"
+    },
+    {
+      "owner": "bD",
       "name": "e",
       "descriptor": "Z",
       "kind": "field"
@@ -651,6 +837,18 @@
     },
     {
       "owner": "bK",
+      "name": "B",
+      "descriptor": "(I)V",
+      "kind": "method"
+    },
+    {
+      "owner": "bK",
+      "name": "E",
+      "descriptor": "(I)V",
+      "kind": "method"
+    },
+    {
+      "owner": "bK",
       "name": "F",
       "descriptor": "(I)V",
       "kind": "method"
@@ -663,8 +861,26 @@
     },
     {
       "owner": "bK",
+      "name": "I",
+      "descriptor": "(I)V",
+      "kind": "method"
+    },
+    {
+      "owner": "bK",
       "name": "J",
       "descriptor": "(Ljava/lang/String;)V",
+      "kind": "method"
+    },
+    {
+      "owner": "bK",
+      "name": "Q",
+      "descriptor": "(I)V",
+      "kind": "method"
+    },
+    {
+      "owner": "bK",
+      "name": "R",
+      "descriptor": "(I)V",
       "kind": "method"
     },
     {
@@ -730,6 +946,12 @@
     {
       "owner": "bK",
       "name": "r",
+      "descriptor": "(II)V",
+      "kind": "method"
+    },
+    {
+      "owner": "bK",
+      "name": "s",
       "descriptor": "(II)V",
       "kind": "method"
     },
@@ -819,6 +1041,24 @@
     },
     {
       "owner": "bP",
+      "name": "S",
+      "descriptor": "Lcu;",
+      "kind": "field"
+    },
+    {
+      "owner": "bP",
+      "name": "U",
+      "descriptor": "Lcu;",
+      "kind": "field"
+    },
+    {
+      "owner": "bP",
+      "name": "V",
+      "descriptor": "Lcu;",
+      "kind": "field"
+    },
+    {
+      "owner": "bP",
       "name": "W",
       "descriptor": "[I",
       "kind": "field"
@@ -894,6 +1134,12 @@
       "name": "b",
       "descriptor": "(I)LcD;",
       "kind": "method"
+    },
+    {
+      "owner": "bP",
+      "name": "c",
+      "descriptor": "[J",
+      "kind": "field"
     },
     {
       "owner": "bP",
@@ -1166,6 +1412,24 @@
       "kind": "field"
     },
     {
+      "owner": "bf",
+      "name": "C",
+      "descriptor": "Ljava/lang/String;",
+      "kind": "field"
+    },
+    {
+      "owner": "bf",
+      "name": "a",
+      "descriptor": "[[Ljava/lang/String;",
+      "kind": "field"
+    },
+    {
+      "owner": "bf",
+      "name": "fc",
+      "descriptor": "I",
+      "kind": "field"
+    },
+    {
       "owner": "bg",
       "name": "E",
       "descriptor": "I",
@@ -1263,8 +1527,20 @@
     },
     {
       "owner": "bn",
+      "name": "B",
+      "descriptor": "Ljava/lang/String;",
+      "kind": "field"
+    },
+    {
+      "owner": "bn",
       "name": "a",
       "descriptor": "I",
+      "kind": "field"
+    },
+    {
+      "owner": "bn",
+      "name": "a",
+      "descriptor": "Ljava/lang/String;",
       "kind": "field"
     },
     {
@@ -1352,6 +1628,66 @@
       "kind": "field"
     },
     {
+      "owner": "c",
+      "name": "F",
+      "descriptor": "I",
+      "kind": "field"
+    },
+    {
+      "owner": "c",
+      "name": "G",
+      "descriptor": "I",
+      "kind": "field"
+    },
+    {
+      "owner": "c",
+      "name": "a",
+      "descriptor": "(LaM;LaM;)Z",
+      "kind": "method"
+    },
+    {
+      "owner": "cA",
+      "name": "a",
+      "descriptor": "LaW;",
+      "kind": "field"
+    },
+    {
+      "owner": "cA",
+      "name": "hW",
+      "descriptor": "I",
+      "kind": "field"
+    },
+    {
+      "owner": "cC",
+      "name": "U",
+      "descriptor": "S",
+      "kind": "field"
+    },
+    {
+      "owner": "cC",
+      "name": "b",
+      "descriptor": "I",
+      "kind": "field"
+    },
+    {
+      "owner": "cC",
+      "name": "dU",
+      "descriptor": "I",
+      "kind": "field"
+    },
+    {
+      "owner": "cC",
+      "name": "id",
+      "descriptor": "I",
+      "kind": "field"
+    },
+    {
+      "owner": "cD",
+      "name": "a",
+      "descriptor": "Lbf;",
+      "kind": "field"
+    },
+    {
       "owner": "cF",
       "name": "W",
       "descriptor": "S",
@@ -1421,6 +1757,30 @@
       "owner": "cn",
       "name": "w",
       "descriptor": "()Ljava/lang/String;",
+      "kind": "method"
+    },
+    {
+      "owner": "j",
+      "name": "J",
+      "descriptor": "()V",
+      "kind": "method"
+    },
+    {
+      "owner": "j",
+      "name": "M",
+      "descriptor": "Z",
+      "kind": "field"
+    },
+    {
+      "owner": "j",
+      "name": "N",
+      "descriptor": "Z",
+      "kind": "field"
+    },
+    {
+      "owner": "j",
+      "name": "h",
+      "descriptor": "()I",
       "kind": "method"
     },
     {

@@ -133,7 +133,7 @@ public final class ProcessWorker implements Worker {
             wire=new LinkedHashMap<>(command);wire.put("cmd","activate");
         }
         // A frame of a large screen (up to 1280x720 PNG, base64) is far above the 64 KiB control-reply limit.
-        int limit="frame".equals(wire.get("cmd"))?FRAME_REPLY_LIMIT:65536;
+        int limit="frame".equals(wire.get("cmd"))?FRAME_REPLY_LIMIT:"inventory".equals(wire.get("cmd"))?1<<20:65536;
         var response=Data.object(ControlClient.call(dir.resolve("control.sock"),Json.write(wire),6000,Math.max(limit,1<<20)),limit);
         if(!Boolean.TRUE.equals(response.get("ok"))){
             String code=Objects.toString(response.get("error"),"WORKER_COMMAND_FAILED");

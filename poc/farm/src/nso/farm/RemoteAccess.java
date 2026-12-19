@@ -67,15 +67,15 @@ record RemoteAccess(List<String> publicOrigins,boolean keepToken,boolean viewer)
     static boolean viewerAllowed(String method,String path){
         if(!method.equals("GET"))return false;
         if(Set.of("/api/info","/api/servers","/api/slots","/api/events","/api/proxies").contains(path))return true;
-        if(path.matches("/api/point-templates/[^/]+/[0-6]")||path.matches("/api/(catalog|progression|map-stats|observed)/[^/]+"))return true;
+        if(path.matches("/api/point-templates/[^/]+/[0-6]")||path.matches("/api/(catalog|atlas|progression|map-stats|observed)/[^/]+"))return true;
         return path.matches("/api/slots/[0-9]{2,3}/(frame|profile|skills|events|metrics)");
     }
     /** Endpoints a player may call; slot operations require {@code ownsSlot == true}. */
     static boolean playerAllowed(String method,String path,boolean ownsSlot){
         if("GET".equals(method)){
             if(Set.of("/api/info","/api/servers","/api/slots","/api/events","/api/mods","/api/accounts").contains(path))return true;
-            if(path.matches("/api/point-templates/[^/]+/[0-6]")||path.matches("/api/(catalog|progression|map-stats)/[^/]+"))return true;
-            if(path.matches("/api/slots/[0-9]{2,3}/(frame|stream|profile|skills|events|metrics|app)"))return ownsSlot;
+            if(path.matches("/api/point-templates/[^/]+/[0-6]")||path.matches("/api/(catalog|atlas|progression|map-stats)/[^/]+"))return true;
+            if(path.matches("/api/slots/[0-9]{2,3}/(frame|stream|profile|skills|events|metrics|inventory|app)"))return ownsSlot;
             return false;
         }
         if("POST".equals(method)){

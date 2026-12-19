@@ -2,6 +2,22 @@
 
 Triển khai theo [plan](../../docs/roadmap/auto-grind-buff-plan.md). Mapping ALL_BUFF, login/select/activate và kiểm thử packet PC đã có. **P5 direct đã được người dùng duyệt và bắt đầu ngày 05/12/2026; login thật thành công. Chưa nghiệm thu trọn gate 1 giờ/buff/proxy. Mặc định vẫn offline.** Không sửa binary/source trong `legacy/` hay `NSO-CLI/`.
 
+## Đối chiếu website và dữ liệu tra cứu
+
+- Mở **Đối chiếu chức năng** để tra menu client và tab web gần nhất. Cấu hình chia theo Farm, Vật phẩm, Hoạt động và Khác. Mục chỉ có trong app cần client đang chạy.
+- Trong **Nhặt / Lọc**, nhặt đá có công tắc riêng và mặc định tắt. Danh sách ID có ưu tiên cao hơn các nhóm nhặt. Đập đồ mặc định tắt, chỉ dùng yên. Để tự chọn trong túi, đặt cả ID lẫn số ô là -1 và bỏ chọn tháo đồ đang mặc. Bỏ giới hạn chỉ dùng yên có thể tiêu xu. Cẩn thận có thể tiêu lượng.
+- **Hành trang** chỉ đọc khi nhân vật trong game. Người có quyền điều khiển ô xem được số ô, ID và thuộc tính, đối chiếu với trang bị cùng loại. Viewer không được đọc.
+- **Tra cứu** dùng dữ liệu theo server. Menu NPC lấy từ danh mục client, có thể khác menu động. Vị trí và cấp quái chỉ được ghi nhận sau khi nhân vật ở ổn định trong map và khu. Dữ liệu số lưu trong `atlas/<server>.json` theo phiên bản bản đồ. Giá quan sát có thể đã đổi. Danh sách kỹ năng giới hạn ở kỹ năng hỗ trợ có trong snapshot.
+- [Bảng đối chiếu](../../docs/roadmap/review-2026-12/I-doi-chieu-website.md) có thể kiểm tra offline bằng `python3 tooling/audit_web_mapping.py --check` từ thư mục gốc. Khi sửa giao diện, xem lại thay đổi trước khi cập nhật bằng `--write`. Kiểm thử giao diện dựng cả hai vai trò với dữ liệu giả và kiểm tra thêm chế độ ưu tiên HP/MP.
+
+## Website L–P
+
+- **L · Cài đặt client** nhóm mười mục trong Chiến đấu, Giao tiếp và Tiện ích. Chọn ô rồi bật Điều khiển app để dùng biểu mẫu HTML. Danh sách dài có tìm không dấu. Mục menu động vẫn cần khung hình client khi không có biểu mẫu. Chọn Trở lại farm / buff để trả quyền. Dữ liệu đã lưu trong app và profile web có vòng đời riêng.
+- **M · Nhặt / Lọc → Luyện đá** dành cho ô Đánh quái. Mặc định tắt, cấp đích 4, chọn từ 4 đến 7. Cờ `aM.bS` và mức `aM.eE` của PC tách khỏi nhặt đá `aM.bQ`. Client quyết định khi nào rời bãi và luyện theo điều kiện túi, vị trí và nguyên liệu. Chức năng có thể dùng yên và đá đang giữ, không tuân theo ngân sách của Đập đồ. Không bật nếu cần giữ nguyên vật liệu. Lộ trình chọn một vũ khí và tính chi phí riêng của StoneRoute vẫn thuộc desktop.
+- **N · Lên cấp → Tìm bãi theo quái, NPC hoặc tên map**. Bấm Tải vị trí đã thấy, chọn cấp và khu, thêm khung. Danh sách ưu tiên cấp quái đã quan sát gần cấp bắt đầu. Không suy ra quái luôn có ở mọi khu trên map. Chỉ sau khi bật Tự chuyển map khi lên cấp và lưu thì bộ điều hướng theo khung mới dùng bảng này. Thao tác thêm khung không bật tự động. Không có dữ liệu liên kết cổng để tính đường ngắn nhất.
+- **O · Dữ liệu từng server** hiển thị số mẫu trong danh mục và số map đã quan sát cùng phiên bản. Không sao chép vị trí từ server khác. Danh mục phiên bản 1 thiếu menu NPC sẽ được nhập lại khi một ô của server đó vào game qua bản mới. Không tự đăng nhập để thu thập.
+- **P · Kiểm thử** bằng `bash poc/farm/test-visit.sh`, `bash poc/farm/test-mods.sh`, `bash poc/farm/test-app-mapping.sh` trong môi trường offline cô lập. Kiểm thử đọc lại cờ client và cấu hình không xác nhận kết quả luyện đá trên server thật.
+
 ## Chạy dashboard
 
 JDK 21, macOS; không tải dependency. Dừng daemon/worker đang dùng build cũ bằng Ctrl+C trước khi rebuild.
@@ -576,7 +592,7 @@ Mẫu tiềm năng do người dùng lưu theo server/phái: GET/PUT `/api/point
   - Đọc trực tiếp các dòng chỉ số từ `aT.F` (`aU` → `bq.E/a/n`) với đúng điều kiện kích hoạt theo cấp nâng (`+4/+8/+12/+14/+16` và dòng ẩn `type=2, n=1`) như `bP.case.java`.
   - Hỗ trợ `equip.rule = SUSTAIN_MP_HP` (mặc định trong preset, giữ nguyên `LEVEL_HIGHER` cho profile cũ): ưu tiên MP > HP > Công đúng hệ phái > Thủ, và bật `keepHpMp` để không bao giờ lấy đồ cấp cao hơn bị thiếu HP hoặc MP (ví dụ 4x chỉ có MP) thay đè lên đồ 3x có đủ cả HP + MP.
 - **Auto đập đồ theo cài đặt (`AutoUpgradePlanner` + `AutoUpgradeController` + `POST /api/slots/<id>/forge`):**
-  - Client gốc chỉ có giao diện đập tay (`bP.aw(10)` / `fb()` / `fc()` / packet 21, trừ bước nhiệm vụ `Auto 20` trong `r.java`). Bộ tự động mới chọn trang bị dưới `targetLevel`, chọn tổ hợp đá ≤ `maxStoneLevel` ít lãng phí nhất để đạt `minSuccessPercent` theo bảng server (`W`, `X/Y/Z`, `ab/ac/ad`, `ae`, `af`), hỗ trợ Cẩn thận/Bảo hiểm, dự trữ yên/lượng, chặn khoá đồ chưa khoá/dư đá trừ khi bật cờ cho phép, và dừng khi đạt `maxAttempts` hoặc `stopOnFailStreak`.
+  - Client gốc chỉ có giao diện đập tay (`bP.aw(10)` / `fb()` / `fc()` / packet 21, trừ bước nhiệm vụ `Auto 20` trong `r.java`). Bộ tự động mới chọn trang bị dưới `targetLevel`, chọn tổ hợp đá ≤ `maxStoneLevel` ít lãng phí nhất để đạt trần tỉ lệ của từng cấp theo bảng server (`W`, `X/Y/Z`, `ab/ac/ad`, `ae`, `af`), hỗ trợ Cẩn thận/Bảo hiểm, dự trữ yên/lượng, chặn khoá đồ chưa khoá/dư đá trừ khi bật cờ cho phép, và dừng khi đạt `maxAttempts` hoặc `stopOnFailStreak`.
   - **Kiểm thử:** `EquipForgeTests.java` (pure logic, `Profiles`, `FarmDaemon` API + chạy với `game.jar` thật trong sandbox deny-all) và toàn bộ 15 suite `UI*.js` (gồm `UIPresetsTests.js`, `UIEquipForgeTests.js`) đã VERIFIED offline. Thao tác đập đồ và thay đồ trên server thật vẫn cần người dùng nghiệm thu live.
 
 ## Chơi trực tiếp trên web, mod và tài khoản

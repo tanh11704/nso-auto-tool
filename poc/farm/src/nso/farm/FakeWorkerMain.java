@@ -60,6 +60,9 @@ public final class FakeWorkerMain {
                     if(name.isBlank())name=Data.str(Data.section(profile,"account"),"username");
                     result=Map.of("configured",true);
                     break;
+                    case "inventory":
+                    result=Map.of("gearKnown",true,"gear",List.of(),"bag",List.of(),"simulated",true);
+                    break;
                     case "snapshot":
                     if(profile!=null&&"BUFFER".equals(profile.get("role"))) {
                         var cfg=Data.section(profile,"buff");boolean enabled=Data.bool(cfg,"reviveSelf");long now=System.currentTimeMillis()+simulationOffset;

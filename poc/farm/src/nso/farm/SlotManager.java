@@ -58,6 +58,7 @@ public final class SlotManager implements AutoCloseable {
         long maintenanceSince=-1;boolean outage;
         long nextRetry,started,catalogRetryAt,connectedSince;
         boolean catalogDone,wasRunning;
+        Integer catalogVersion;
         int reconnects;
         final FarmRates rates=new FarmRates();
         Progression progression=new Progression();
@@ -89,6 +90,7 @@ public final class SlotManager implements AutoCloseable {
     private final SlotEvents events;
     private final ConnectDiagnostics diagnostics;
     private final MapStats mapStats;
+    private final WorldAtlas atlas;
     private final ObservedCatalog observed;
     interface EventSink {void accept(String slot,Map<String,Object> event,String character);}
     private EventSink eventSink=(id,event,character)->{};
@@ -252,7 +254,7 @@ public final class SlotManager implements AutoCloseable {
         this.startPolicy=startPolicy;
         this.root=root;
         this.events=new SlotEvents(root);
-        this.diagnostics=new ConnectDiagnostics(root);this.mapStats=new MapStats(root);this.observed=new ObservedCatalog(root);
+        this.diagnostics=new ConnectDiagnostics(root);this.mapStats=new MapStats(root);this.atlas=new WorldAtlas(root);this.observed=new ObservedCatalog(root);
         this.factory=factory;
         this.secrets=secrets;
         this.fake=fake;
@@ -426,7 +428,7 @@ public final class SlotManager implements AutoCloseable {
         s.lastBuff=null;
         s.homeAnchor=Map.of();
         s.started=clock.getAsLong();
-        s.catalogDone=false;
+        s.catalogDone=false;s.catalogVersion=null;
         s.catalogRetryAt=0;
         s.wasRunning=false;
         s.reconnects=0;
@@ -585,6 +587,10 @@ public final class SlotManager implements AutoCloseable {
         try{mapStats.observe(s.id,Data.str(Data.section(s.profile,"account"),"server"),s.snapshot,s.snapshot.get("equipmentSignature") instanceof String signature&&signature.matches("[a-f0-9]{64}")&&s.snapshot.get("skillBarModel") instanceof List<?> &&Data.bool(Data.section(s.profile,"progression"),"enabled")&&!s.appControl&&"GRINDER".equals(s.profile.get("role"))&&s.applied&&activeQuest(s)==null&&s.progressionMap<0,clock.getAsLong(),MapStats.fingerprint(s.profile,s.snapshot,hasFan(s)),MapStats.label(s.profile,s.snapshot,hasFan(s)));}
         catch(Exception invalidStats){mapStats.end(s.id);} // advisory data never breaks game control
         importCatalog(s);
+        if(s.catalogVersion!=null&&s.snapshot.get("survey") instanceof Map<?,?> survey){
+            try{atlas.observe(Data.str(Data.section(s.profile,"account"),"server"),s.catalogVersion,Data.map(survey),clock.getAsLong());}
+            catch(Exception unavailable){/* A missing map observation must not interrupt farming. */}
+        }
         collectObserved(s);
         if(s.appControl) {
             // A replacement worker remains in app control after login; never reactivate farm/buff behind the UI.
@@ -971,10 +977,12 @@ public final class SlotManager implements AutoCloseable {
         try {
             var catalog=GameCatalog.fromRms(suite,Data.str(Data.section(s.profile,"account"),"server"));
             GameCatalog.save(root,catalog);
+            s.catalogVersion=((Number)catalog.get("mapVersion")).intValue();
             s.catalogDone=true;
         }catch(Exception notYet){s.catalogRetryAt=clock.getAsLong()+30_000;}
     }
     /** Map/item names for a server, as JSON text; CATALOG_NOT_AVAILABLE until a slot of that server has logged in once. */
+    String atlas(String server)throws Exception{requireServer(server);return atlas.json(server);}
     public String catalog(String server)throws Exception {
         if(!serverNames.contains(server))throw new IllegalArgumentException("SERVER_NOT_IN_CATALOG");
         return GameCatalog.load(root,server);
@@ -1279,6 +1287,12 @@ public final class SlotManager implements AutoCloseable {
     }
     public synchronized Object skills(String id){
         return required(id).snapshot.getOrDefault("skills",List.of());
+    }
+    Object inventory(String id)throws Exception{
+        Worker worker=runningWorker(id);
+        Object result=ProcessWorker.result(worker.request(Map.of("cmd","inventory")));
+        if(worker!=runningWorker(id))throw new IllegalStateException("SLOT_NOT_RUNNING");
+        return result;
     }
     public byte[] frame(String id)throws Exception {
         return frameFast(id);

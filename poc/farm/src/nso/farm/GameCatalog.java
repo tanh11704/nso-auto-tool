@@ -34,8 +34,14 @@ public final class GameCatalog {
         for(int id=0;id<npcCount;id++) {
             String npc=name(in.readUTF());in.readShort();in.readShort();in.readShort();
             int menus=in.readByte();if(menus<0)throw new IOException("CATALOG_RECORD_INVALID");
-            for(int m=0;m<menus;m++){int lines=in.readByte();if(lines<0)throw new IOException("CATALOG_RECORD_INVALID");for(int l=0;l<lines;l++)in.readUTF();}
-            npcs.add(row(id,"name",npc));
+            List<List<String>> choices=new ArrayList<>();
+            for(int m=0;m<menus;m++){
+                int lines=in.readByte();if(lines<0)throw new IOException("CATALOG_RECORD_INVALID");
+                List<String> labels=new ArrayList<>();
+                for(int l=0;l<lines;l++)labels.add(name(in.readUTF()));
+                choices.add(labels);
+            }
+            var template=row(id,"name",npc);template.put("menus",choices);npcs.add(template);
         }
         int mobCount=in.readShort();if(mobCount<0)throw new IOException("CATALOG_RECORD_INVALID");
         List<Object> mobs=new ArrayList<>();
@@ -68,7 +74,7 @@ public final class GameCatalog {
     public static Map<String,Object> fromRms(Path suite,String server)throws Exception {
         if(server==null||!server.matches("[A-Za-z0-9 _-]{1,40}"))throw new IllegalArgumentException("INVALID_SERVER");
         Map<String,Object> out=new LinkedHashMap<>();
-        out.put("schemaVersion",1);out.put("server",server);out.put("source","client-rms");out.put("importedAt",Instant.now().toString());
+        out.put("schemaVersion",2);out.put("server",server);out.put("source","client-rms");out.put("importedAt",Instant.now().toString());
         out.putAll(parseMaps(record(suite.resolve("vjmap.rs"))));
         out.putAll(parseItems(record(suite.resolve("vjitem.rs"))));
         return out;
@@ -87,7 +93,9 @@ public final class GameCatalog {
     }
     public static void save(Path root,Map<String,Object> catalog)throws Exception {
         Data.privateDir(root.resolve("catalog"));
-        Data.save(file(root,Data.str(catalog,"server")),Json.write(catalog));
+        String json=Json.write(catalog);
+        if(json.getBytes(StandardCharsets.UTF_8).length>4<<20)throw new IllegalStateException("CATALOG_TOO_LARGE");
+        Data.save(file(root,Data.str(catalog,"server")),json);
     }
     /**
      * The stored catalog as JSON text. It is larger than the strict request parser's bound, and only ever written by

@@ -241,6 +241,7 @@ def main():
         refs.append(dict(owner='bK', name=name, descriptor=desc, kind='method', file='ObservedPatch native wrappers', expr='pinned', line=0))
     for name in ['v','w','x','y','z','A','D','r','s','t','u','h','i','j','k','l','m','n','o','p','q','E','C','B','J']:
         refs.append(dict(owner='bP', name=name, descriptor='[LaT;', kind='field', file='LegacyInventory shop arrays', expr='pinned', line=0))
+    refs.append(dict(owner='aM', name='eE', descriptor='I', kind='field', file='LegacyBridge stone level', expr='pinned', line=0))
     for owner, names in [('B', 'aq aw'), ('aM', 'bG bH bI bK bM bL bJ bN bY bR bP bQ bS bT bU bV')]:
         for name in names.split():
             refs.append(dict(owner=owner, name=name, descriptor='Z', kind='field', file='Plan C', expr='pinned', line=0))

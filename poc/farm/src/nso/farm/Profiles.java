@@ -16,7 +16,7 @@ public final class Profiles {
         "limits":{"maxHoursPerDay":0,"jitterMinutes":0,"restWindows":[]},
         "support":{"autoHp":{"enabled":true,"belowPercent":50},"autoMp":{"enabled":true,"belowPercent":20},"autoFood":{"enabled":false,"foodLevel":50},"useSupportSkill":false,"autoReconnect":true,"onBagFull":"NOTIFY","bagFullBelow":1,"reviveWaitSeconds":60,"deathLimitPerHour":0,"onDeathLimit":"NOTIFY","changeMapWhenNoBoss":false,"remap":false,"suicideWhenOutOfMp":false,"autoBuyFood":false,"onPotionLow":"NOTIFY","potion":{"monitor":false,"lowBelow":0},"foodPurchase":{"enabled":false,"item":-1,"maxUnitPrice":0,"reserveYen":0},"antiPkAtMapEntry":false},
         "combat":{"onPk":"NONE","skillBar":[],"autoLearn":false,"books":[],"autoSkillOrder":"LEVEL","normal":true,"elite":true,"leader":true,"huntTatl":false,"followParty":false,"dodgePk":false,"usePill":false,"useClone":false,"autoHsl":false,"attackRange":0},
-        "loot":{"range":150,"filter":[],"yen":true,"equipment":true,"potions":true,"quest":false,"svc":false,"stones":false,"stoneLevel":1,"equipmentLevel":1,"potionLevel":1},
+        "loot":{"range":150,"filter":[],"yen":true,"equipment":true,"potions":true,"quest":false,"svc":false,"stones":false,"mergeStones":false,"mergeTo":4,"stoneLevel":1,"equipmentLevel":1,"potionLevel":1},
         "inventory":{"action":"NONE","keep":[],"sellIds":[],"dropIds":[],"storeIds":[],"whenFreeBelow":3,"village":22},
         "party":{"autoParty":false,"role":"REQUEST","leaderName":"","leaderSlot":"","members":[]},
         "buff":{"skillOrder":"ROUND_ROBIN","perTarget":{},"selfBuff":false,"selfSkills":"ALL_BUFF","grindWhenIdle":false,"idleGrindRange":150,"followMaxSearchesPerHour":20,"buff":true,"revive":true,"reviveSelf":false,"reviveSelfWaitSeconds":30,"target":"BY_NAME","targetName":"","skills":"ALL_BUFF","farBuff":false,"farRevive":false,"mpReserve":30,"targetSlot":"","targetSlots":[],"returnAfterBuff":false,"anchorMode":"ZONE_POLE","followTarget":false,"followZoneCount":30,"followMap":-1},
@@ -190,6 +190,8 @@ public final class Profiles {
         var loot=Data.section(p,"loot");
         FarmPolicy.ids(loot,"filter");
         Data.integer(loot,"stoneLevel",1,7);
+        Data.integer(loot,"mergeTo",4,7);
+        Data.bool(loot,"mergeStones");
         Data.integer(loot,"equipmentLevel",1,60);
         Data.integer(loot,"potionLevel",1,70);
         Data.integer(loot,"range",0,2000);

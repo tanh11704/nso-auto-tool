@@ -1,6 +1,6 @@
-=== test-mods.sh (2026-12-17T14:34:34Z) ===
+=== test-mods.sh (2026-12-19T09:54:09Z) ===
 --- nso.farm.ModPlayTests ---
-  INFO legacy/NST_X1.jar compat ok=false missingCount=50 sample=[B.J:()V, B.g:Lcu;, V.H:[I, V.a:()LV;, V.aU:Z]
+  INFO legacy/NST_X1.jar compat ok=false missingCount=50 sample=[B.J:()V, B.a:(I)LaT;, B.a:Lj;, B.b:(LaW;)Z, B.g:Lcu;]
 PASS ModCompat accepts game.jar copy, rejects missing bv.s or missing MIDlet-1, reports legacy/NST_X1.jar
 PASS ModStore enforces 16 MiB cap, builtin check, duplicates, in-use delete, and hash pin
 PASS Users PBKDF2 hashing, rate limit, LAST_ADMIN, and session revocation
@@ -50,16 +50,16 @@ PASS real-adapter lifecycle waits for login and sends credentials once, terminal
 PASS P5 review is private, exact, redacted and never starts or enables a worker
 PASS SOCKS remote DNS and auth via local fake proxy, no direct fallback
 PASS P5 profile edits and repeated preflight preserve the approved window without spawning
+PASS Plan C defaults, old profiles, item ID bounds and opt-in cleaning
 PASS dashboard setting locks name real profile paths and match activation validation
 PASS live mode pins each slot's catalog server without approval, window or slot scope, and never spawns on start
 PASS live proxy slot pins a SOCKS5 policy: only the proxy host is resolved, game host stays a name, no IP or password
+PASS old profiles default to no switching or rest, jitter is stable through midnight
+PASS failover honors reserved capacity, suspects and persistent three-switch budget
+PASS rest windows, quota, hot update and automatic resume
+PASS metrics are numeric only, template omits account and targets
 PASS latched proxy failure stops the slot as terminal PROXY_DOWN: no reconnect, no retry
-FAIL game catalog parses the client's own map/item caches strictly and is served per server java.lang.AssertionError: descriptions are not exported
-java.lang.AssertionError: descriptions are not exported
-	at nso.farm.FarmTests.check(FarmTests.java:26)
-	at nso.farm.FarmTests.lambda$main$171(FarmTests.java:808)
-	at nso.farm.FarmTests.test(FarmTests.java:16)
-	at nso.farm.FarmTests.main(FarmTests.java:791)
+PASS game catalog parses the client's own map/item caches strictly and is served per server
 PASS observed API: evidence is read-only, reset requires admin, point templates are scoped
 PASS progression APIs: server template roundtrip, strict validation and read-only viewer
 PASS farm rates: same-level EXP gains, net yen, no bridging across gaps or level changes, 2-minute minimum
@@ -74,11 +74,16 @@ PASS daily profile: schedule only for GRINDER, HH:MM required, legacy profiles g
 PASS daily schedule with a fake worker: due at 06:00, quests, back to the grind map, once a day, survives restart
 PASS Tà Thú controller: one round per turn while turns remain, NO_QUEST when refused, no loop on a held quest
 PASS Tà Thú profile: schedule only for GRINDER, HH:MM required, legacy profiles gain the section
+PASS Ameji filtering and migration
+PASS Plan E quest kind, bounded searches and Ameji menu safety
+PASS Plan E Tà Thú requests a new zone through the worker while the hunt stays active
+PASS Plan E overlap, cave, Ameji and rest across midnight survive restart
 PASS Tà Thú with a fake worker: after the daily quests, every turn, back to the grind map, once a day, refusals
 PASS a failed login reports the controller's own reason and the game's message, not LOGIN_TIMEOUT
 PASS a rejected login is retried after at least 30 s, not stopped
-TOTAL pass=62 fail=1
+TOTAL pass=72 fail=0
 --- nso.farm.MappingTests ---
+PASS Plan D priority skips cooldown and respects per-target overrides
 PASS ALL_BUFF includes learned IDs 67 and 72, no attack or unknown skills
 PASS explicit selection must be learned support and is respected
 PASS MP reserve includes cast cost / cooldown / cast interval
@@ -89,7 +94,7 @@ PASS ambiguous account requires explicit character selection
 PASS terminal login failure does not send more credentials or select
 PASS login timeout / disconnect
 PASS server error classification returns only codes
-TOTAL pass=10 fail=0
+TOTAL pass=11 fail=0
 --- node --check ---
 PASS node --check app.js & play.js
 --- UIAppTests.js ---
@@ -99,6 +104,8 @@ PASS one native command at a time; stale commands report refresh without replayi
 --- UIAssetsTests.js ---
 PASS all 12 PNG assets + PROMPTS.md verified and referenced safely
 PASS UI cards, table, empty state, presets, forge tab and guide wire all /assets images
+--- UIAtlasTests.js ---
+PASS atlas isolation, catalog version, equipment and settings groups
 --- UIAuthTests.js ---
 PASS invalid Unicode, pasted commands, control characters and malformed tokens are rejected before fetch with a clear message
 PASS the exact valid token is sent unchanged in an accepted Authorization header
@@ -109,14 +116,20 @@ PASS loot filter items are chosen by name; an unsupported filter only allows rem
 PASS ID lookup searches names without accents or by ID, per server
 PASS food levels are named from the item data of the matching server; above 50 is marked eat-only
 PASS absent server data is fetched once and retried only while a slot is in game
+--- UICaveTests.js ---
+PASS Plan E cave scheduling independent of tokens and Ameji
 --- UIDailyTests.js ---
 PASS daily tab edits schedule/time/return map for a grinder and explains why a Fan cannot use it
 PASS card shows schedule, last result and live quest count; start/stop only on a running grinder
 PASS “Làm NV ngày” posts {action:start} to the slot
 PASS death-limit restart explicitly stops then starts the slot
+--- UIDashboardTests.js ---
+PASS shared warnings, rest, ETA, sorting, selection, history, browser alerts, templates, hot changes and app links
 --- UIEquipForgeTests.js ---
 PASS equip UI edits SUSTAIN_MP_HP, keepHpMp, weights and hides weights on LEVEL_HIGHER
 PASS Đập đồ tab preserves manual app button, edits forge settings, starts forge and respects viewer mode
+--- UIErrorTests.js ---
+PASS Vietnamese messages cover literal validation, state and terminal codes
 --- UIGameViewTests.js ---
 PASS FPS presets restore the saved choice and restart the frame timer
 PASS zoom fills the screen; Esc and leaving the tab exit it before the panel closes
@@ -131,6 +144,7 @@ PASS slot card includes "Chơi trên web" link
 PASS slot settings lock server/username/character/password when an account is linked
 PASS player role sets body.player and omits mod Delete button
 PASS userLogin form authenticates against /api/login
+PASS live mode without accounts or password prompts clearly with quick actions and autofill guard
 --- UINotifyTests.js ---
 PASS notifications default off, save secret separately, queue a test, and reject viewer access
 --- UIObservedTests.js ---
@@ -152,10 +166,16 @@ PASS summary KPI, table view, search filter, collapsible unsupported box, and ev
 --- UIProgressionTests.js ---
 PASS progression tab edits bands/maps/points/skills; inventory automation is opt-in; catalog map names
 PASS progression stats remain advisory; server template save/load, row deletion and grinder-only UI
+--- UIRouteTests.js ---
+PASS client groups, accent search, per-server coverage, route ranking and draft validation
+--- UIScheduleTests.js ---
+PASS Plan E schedule migration, order, rest, delete, restore
 --- UISettingsTests.js ---
 PASS unsupported settings can only be switched off and grinder-required ones only on
 PASS start errors name exactly which settings to change
 PASS support skills: grinder may switch on, Fan only off with a role tag
+PASS role locking, conflict guidance, 1-click fix, and error jump buttons
+PASS Plan C pickup, cleaning and combat are independently configurable
 --- UITaThuTests.js ---
 PASS Tà Thú tab edits schedule/time/return map for a grinder and explains why a Fan cannot use it
 PASS card shows schedule, turns left, last result and rounds; start/stop only on a running grinder, not beside daily quests
@@ -170,5 +190,6 @@ PASS style.css hides add, proxy, resume, settings, app and save/start/stop/delet
 PASS the viewer flow sends GET requests only
 --- UIVisitTests.js ---
 PASS UI offers only other same-server slots; selecting/unselecting checkboxes updates the explicit list
+PASS Plan D per-target skill priority controls
 PASS dashboard renders current target, map, zone and remaining target count
-PASS original daemon/worker JAR unchanged; isolated build: /private/tmp/nso-poc/build-mods-allRby
+PASS original daemon/worker JAR unchanged; isolated build: /private/tmp/nso-poc/build-mods-2XcZ9g

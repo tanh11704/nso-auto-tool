@@ -917,6 +917,19 @@ public final class FarmTests {
                 Files.createDirectories(suite);Files.write(suite.resolve("vj"+name+".rs"),b.toByteArray());}catch(Exception e){throw new RuntimeException(e);}};
             store.accept("map",maps.toByteArray());store.accept("item",items.toByteArray());
             var catalog=GameCatalog.fromRms(suite,"Bokken");
+            check(Data.map(((List<?>)catalog.get("npcs")).get(0)).get("menus").equals(List.of(List.of("Nói chuyện"))),"npc menu");
+            var example=new LegacyInventory.Item(new Object(),5,2,1,40,0,1,3,true,false,true,"secret","private",List.of(new LegacyInventory.Option(7,0,"HP",9,true)));
+            var exposed=LegacyBridge.inventoryRows(List.of(example)).get(0);
+            if(exposed.toString().contains("secret")||exposed.toString().contains("private")||!exposed.get("options").toString().contains("HP"))throw new AssertionError("inventory fields");
+            var atlas=new WorldAtlas(root);
+            for(int level:List.of(30,28,31))atlas.observe("Bokken",8,Map.of("map",1,"zone",2,"npcs",List.of(7),"mobs",List.of(Map.of("id",3,"level",level))),level);
+            var saved=Data.object(new WorldAtlas(root).json("Bokken"));var loc=Data.section(Data.section(saved,"maps"),"1");
+            check(Data.section(Data.section(loc,"mobs"),"3").equals(Map.of("min",28L,"max",31L))&&loc.get("npcs").equals(List.of(7L)),"atlas range");
+            check(atlas.json("Bisento").equals("{}"),"server separation");
+            atlas.observe("Bokken",9,Map.of("map",2,"zone",1,"npcs",List.of(),"mobs",List.of()),100);
+            check(!Data.section(Data.object(atlas.json("Bokken")),"maps").containsKey("1"),"stale map version");
+            check(!RemoteAccess.viewerAllowed("GET","/api/slots/01/inventory")&&RemoteAccess.viewerAllowed("GET","/api/atlas/Bokken")
+                &&RemoteAccess.playerAllowed("GET","/api/slots/01/inventory",true)&&!RemoteAccess.playerAllowed("GET","/api/slots/01/inventory",false),"inventory visibility");
             check(((List<?>)catalog.get("maps")).equals(List.of(Map.of("id",0,"name","Làng Tone"),Map.of("id",1,"name","Rừng Aokigahara"))),"maps "+catalog.get("maps"));
             check(Data.map(((List<?>)catalog.get("items")).get(1)).get("name").equals("Bình HP cực tiểu")&&Integer.valueOf(1).equals(Data.map(((List<?>)catalog.get("items")).get(1)).get("id")),"items");
             check(Data.map(((List<?>)catalog.get("mobs")).get(0)).get("hp").equals(300)&&Data.map(((List<?>)catalog.get("npcs")).get(0)).get("name").equals("Kanata"),"mobs/npcs");

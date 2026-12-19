@@ -105,7 +105,15 @@ public final class PacketMappingTests {
             int attempts=NetAudit.attempts();Object fetched=r.invoke("bv","s",String.class,null,new Class<?>[0]);check(fetched==null&&NetAudit.attempts()==attempts,"fetch was not blocked before I/O");ok("bv.s patched in memory before HTTP/DNS, original JAR unchanged");
             var port=new LegacyGamePort(r);port.preflight();ok("login/select/buff/revive/activate descriptors resolve against real PC classes");
             var p=Profiles.defaults("02");p.put("role","BUFFER");Data.section(p,"account").put("username","fixture");Data.section(p,"buff").put("targetName","fixtureTarget");
-            var bridge=new LegacyBridge(game,midlet.getClass().getClassLoader(),true);bridge.configure(p);world();
+            var bridge=new LegacyBridge(game,midlet.getClass().getClassLoader(),true);var stoneProfile=Profiles.defaults("01");
+            bridge.configure(stoneProfile);
+            check(Boolean.FALSE.equals(bridge.configuration().get("aM.bS")),"merge off by default");
+            var lootCfg=Data.section(stoneProfile,"loot");lootCfg.put("mergeStones",true);lootCfg.put("mergeTo",6);
+            bridge.configure(stoneProfile);
+            var stateMerge=bridge.configuration();
+            check(Boolean.TRUE.equals(stateMerge.get("aM.bS"))&&Integer.valueOf(6).equals(stateMerge.get("aM.eE"))&&Boolean.FALSE.equals(stateMerge.get("aM.bQ")),"merge independent of pickup");
+            bridge.configure(p);world();
+            check(Boolean.FALSE.equals(bridge.configuration().get("aM.bS")),"buffer merge disabled");ok("stone merge PC readback independent of pickup");
             List<?> catalog=(List<?>)Data.parse(new String(PacketMappingTests.class.getResourceAsStream("/farm/servers.json").readAllBytes()));
             port.configureServer(Data.map(catalog.get(0)));
             var skills=port.skillSnapshot();check(skills.stream().anyMatch(s->s.get("id").equals(67))&&skills.stream().anyMatch(s->s.get("id").equals(72))&&skills.size()==4,"learned support filter");ok("real learned skill model includes 67/72 and revive, excludes attack");
