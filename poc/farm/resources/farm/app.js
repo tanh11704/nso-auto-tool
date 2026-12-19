@@ -388,6 +388,9 @@ function slotCard(s){
    b.disabled=!active&&['mainQuest','daily','taThu','cave','reputation','rest'].some(running);
    b.onclick=()=>busy(b,'Đang xử lý…',async()=>{try{await api('slots/'+s.id+'/'+key,'POST',{action:active?'stop':'start'});slots=await api('slots');render();}catch(e){report(e);}});
    actions.append(b);
+   if(key==='reputation'&&s.snapshot?.reputation?.completed!=null){
+    const r=s.snapshot.reputation;body.append(line('Đã trả '+r.completed+' · Bỏ '+r.skipped+' · Đã dùng '+r.spentYen+' Yên'));
+   }
    if(active||s[key]?.result)body.append(line(label+' · '+(active?s.snapshot?.[key]?.phase||s[key].phase:dayResults[s[key].result]||s[key].result)));
   }
   if(running('rest'))body.append(line('Đang nghỉ ở làng'));
@@ -782,7 +785,7 @@ function renderUnsupportedGroup(parent,items){
   parent.append(details);
  }
 }
-const dayResults={DONE:'Hoàn thành',STOPPED:'Đã dừng',NO_QUEST:'Chưa nhận được nhiệm vụ',UNSUPPORTED_QUEST_KIND:'Chưa hỗ trợ loại nhiệm vụ này',AMEJI_MENU_UNKNOWN:'Chưa xác định được menu nhận và trả ở Ameji',AMEJI_NOT_FOUND:'Chưa thấy Ameji tại trường',RETURN_UNCONFIRMED:'Chưa xác nhận trả nhiệm vụ',REFUSED_CAVE_SOLO_ONLY:'Hãy rời nhóm trước khi đi hang',REFUSED_CAVE_LEVEL_REQUIRED:'Cấp độ chưa phù hợp',REFUSED_CAVE_NO_TURNS:'Hết lượt vào hang',REFUSED_CAVE_NO_TOKEN:'Thiếu lệnh bài',REFUSED_SCHOOL_REQUIRED:'Chọn map trường có Ameji',TIMEOUT:'Hết thời gian',STALLED:'Không có tiến độ'};
+const dayResults={CANCEL_UNAVAILABLE:'Ameji không có mục hủy',CANCEL_UNCONFIRMED:'Chưa xác nhận hủy',SKIP_LIMIT:'Đã hết lượt hủy',MANUAL_QUEST:'Cần tự làm nhiệm vụ này',BUY_DISABLED:'Đang chặn mua',BUY_LIMIT:'Vượt giới hạn mua',ITEM_UNKNOWN:'Chưa xác định được vật phẩm hoặc số lượng',SHOP_NOT_READY:'Chưa có dữ liệu cửa hàng mới',BUY_NO_ACK:'Chưa xác nhận mua',DONE:'Hoàn thành',STOPPED:'Đã dừng',NO_QUEST:'Chưa nhận được nhiệm vụ',UNSUPPORTED_QUEST_KIND:'Chưa hỗ trợ loại nhiệm vụ này',AMEJI_MENU_UNKNOWN:'Chưa xác định được menu nhận và trả ở Ameji',AMEJI_NOT_FOUND:'Chưa thấy Ameji tại trường',RETURN_UNCONFIRMED:'Chưa xác nhận trả nhiệm vụ',REFUSED_CAVE_SOLO_ONLY:'Hãy rời nhóm trước khi đi hang',REFUSED_CAVE_LEVEL_REQUIRED:'Cấp độ chưa phù hợp',REFUSED_CAVE_NO_TURNS:'Hết lượt vào hang',REFUSED_CAVE_NO_TOKEN:'Thiếu lệnh bài',REFUSED_SCHOOL_REQUIRED:'Chọn map trường có Ameji',TIMEOUT:'Hết thời gian',STALLED:'Không có tiến độ'};
 const dayKinds={DAILY:'NV ngày',TA_THU:'Tà Thú',CAVE:'Hang động',REPUTATION:'Danh vọng',REST:'Nghỉ'};
 function dayRows(){
  const plan=current.schedule??={legacy:true,items:[],generated:[]};
@@ -955,12 +958,22 @@ function featureFields(){const f=$('featureFields');f.replaceChildren();const ch
   if(current.role==='GRINDER'&&['Hang động','Danh vọng'].includes(tab)){
    const cave=tab==='Hang động',key=cave?'cave':'reputation';
    current[key]??={schedule:false,time:'',returnMap:-1,...(cave?{useToken:false}:{schoolMap:1})};
-   const cfg=section(f,'Auto '+tab,cave?'Đi một mình. Chỉ dùng lệnh bài khi hết lượt và đã bật tùy chọn.':'Tới Ameji, nhận nhiệm vụ Danh vọng, đánh quái theo yêu cầu rồi về trả. Dừng nếu chưa xác định được mục tiêu.');
+   const cfg=section(f,'Auto '+tab,cave?'Đi một mình. Chỉ dùng lệnh bài khi hết lượt và đã bật tùy chọn.':'Nhận tiếp sau mỗi lần trả hoặc hủy tại Ameji. Dừng nếu không nhận được nhiệm vụ mới.');
    const c=grid(cfg,'checks');check(c,'Tự chạy mỗi ngày',key+'.schedule');
    if(cave)check(c,'Dùng lệnh bài khi hết lượt','cave.useToken');
    const t=grid(cfg);field(t,scheduleLabel(),key+'.time','time');
    if(!cave)mapField(t,'Trường có Ameji','reputation.schoolMap');
    mapField(t,'Map quay lại up',key+'.returnMap');
+   if(!cave){
+    current.reputation={...{"skipNormal":false,"skipFarm":false,"skipCollect":false,"skipElite":false,"skipLeader":false,"skipRare":false,"skipBoss":true,"skipPk":true,"skipBuy":false,"skipExpensive":true,"buyItems":false,"noBuyFromLevel":50,"maxSpendYen":0,"maxSkips":5},...current.reputation};
+    const skip=section(f,'Bỏ nhiệm vụ','Đánh dấu loại muốn hủy. Nếu Ameji không có lựa chọn hủy, auto dừng. Boss và PK cần tự làm nếu giữ lại.');
+    const options=grid(skip,'checks');
+    for(const [id,name] of [["skipNormal","Quái thường"],["skipFarm","Quái ở bãi farm"],["skipCollect","Thu thập từ quái"],["skipElite","Tinh anh"],["skipLeader","Thủ lĩnh"],["skipRare","Vật phẩm hiếm"],["skipBoss","Boss"],["skipPk","PK"],["skipBuy","Yêu cầu mua vật phẩm"],["skipExpensive","Vật phẩm đắt hoặc bị chặn cấp"]])check(options,name,'reputation.'+id);
+    number(grid(skip),'Số lần hủy tối đa mỗi chuỗi','reputation.maxSkips');
+    const shop=section(f,'Mua vật phẩm','Chỉ mua bằng Yên khi xác định được ID và cấp vật phẩm. Đặt 50 để chặn từ cấp 50 trở lên. Ngân sách 0 chặn mọi giao dịch.');
+    check(grid(shop,'checks'),'Cho phép mua','reputation.buyItems');
+    const limits=grid(shop);number(limits,'Cấm mua từ cấp vật phẩm','reputation.noBuyFromLevel');number(limits,'Tổng Yên tối đa mỗi chuỗi','reputation.maxSpendYen');
+   }
   }
   const entry={'PK âm':'pk-negative','Hang động':'cave','Auto 20':'auto-level','Danh vọng':'reputation'}[tab];
   const hints={'Danh vọng':'Form riêng hiển thị 10 chỉ số danh vọng và tiến độ nhiệm vụ hiện có trong game.'};

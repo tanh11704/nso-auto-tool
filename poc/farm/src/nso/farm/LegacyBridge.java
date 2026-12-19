@@ -300,7 +300,7 @@ public final class LegacyBridge {
             case "start"->{
                 switch(kind){
                     case "cave"->port.startCave(profile);
-                    case "reputation"->port.ameji.start(Data.integer(Data.section(profile,kind),"schoolMap",0,254),System.currentTimeMillis());
+                    case "reputation"->port.ameji.start(Data.section(profile,kind),System.currentTimeMillis());
                     case "rest"->{port.deactivate();port.travel(DailyQuestController.REST_MAP);}
                     default->throw new IllegalArgumentException("INVALID_ACTIVITY");
                 }
@@ -425,7 +425,7 @@ public final class LegacyBridge {
         String key=world.gear().stream().map(i->i.signature()+":"+i.upgrade()+":"+i.bound()).sorted().toList().toString();
         return HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(key.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
     }
-    public void observed(Map<String,Object> data){automation.catalog(data);}
+    public void observed(Map<String,Object> data){automation.catalog(data);port.ameji.catalog(data);}
     public Map<String,Object> resupply(Map<String,Object> p)throws Exception {
         requireGameplay();if(appControl)throw new IllegalStateException("APP_CONTROL_ACTIVE");
         if(trip.busy()||!port.inGame()||!"GRINDER".equals(p.get("role")))return Map.of("busy",false,"deactivated",false);

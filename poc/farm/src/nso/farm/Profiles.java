@@ -26,7 +26,7 @@ public final class Profiles {
         "points":{"autoPotential":false,"autoSkill":false,"potentialPlan":{"str":0,"agi":0,"vit":0,"chakra":0}},
         "daily":{"schedule":false,"time":"","returnMap":-1},
         "taThu":{"schedule":false,"time":"","returnMap":-1,"maxZoneTries":5,"waitMinutes":3},
-        "reputation":{"schedule":false,"time":"","returnMap":-1,"schoolMap":1},
+        "reputation":{"schedule":false,"time":"","returnMap":-1,"schoolMap":1,"skipNormal":false,"skipFarm":false,"skipCollect":false,"skipElite":false,"skipLeader":false,"skipRare":false,"skipBoss":true,"skipPk":true,"skipBuy":false,"skipExpensive":true,"buyItems":false,"noBuyFromLevel":50,"maxSpendYen":0,"maxSkips":5},
         "cave":{"schedule":false,"time":"","returnMap":-1,"useToken":false},
         "schedule":{"items":[],"legacy":true,"generated":[]},
         "display":{"screen":"176x220","hideHud":false}}
@@ -228,6 +228,8 @@ public final class Profiles {
         if(Data.bool(cave,"schedule")&&!"GRINDER".equals(p.get("role")))throw new IllegalArgumentException("CAVE_GRINDER_ONLY");
         if(Data.bool(cave,"schedule")&&caveAt<0)throw new IllegalArgumentException("CAVE_TIME_REQUIRED");
         var rep=Data.section(p,"reputation");
+        Data.integer(rep,"noBuyFromLevel",1,150);Data.integer(rep,"maxSpendYen",0,Integer.MAX_VALUE);
+        Data.integer(rep,"maxSkips",0,50);
         Data.integer(rep,"schoolMap",0,254);Data.integer(rep,"returnMap",-1,255);
         if(DailyQuestController.minuteOfDay(Data.str(rep,"time"),"INVALID_REPUTATION_TIME")<0&&Data.bool(rep,"schedule"))throw new IllegalArgumentException("REPUTATION_TIME_REQUIRED");
         DayPlan.migrate(p);

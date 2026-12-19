@@ -10,6 +10,7 @@ import static nso.farm.DailyQuestController.Spec.*;
 /** PC activities share the same return and timeout policy as the slot supervisor. */
 final class DayMenu {
     private static final DailyQuestController.Spec[] kinds={DAILY,TA_THU,CAVE,REPUTATION,REST};
+    private static final String[][] SKIPS={{"skipNormal","Quái thường"},{"skipFarm","Quái ở bãi farm"},{"skipCollect","Thu thập từ quái"},{"skipElite","Tinh anh"},{"skipLeader","Thủ lĩnh"},{"skipRare","Vật phẩm hiếm"},{"skipBoss","Boss"},{"skipPk","PK"},{"skipBuy","Yêu cầu mua vật phẩm"},{"skipExpensive","Vật phẩm đắt hoặc bị chặn cấp"}};
     private static final String[] labels={"NV hằng ngày","Tà Thú","Hang động","Danh vọng Ameji","Nghỉ ở làng"};
     private final DesktopSession session;
     private final AutoMenu ui;
@@ -37,13 +38,26 @@ final class DayMenu {
         var spec=kinds[i];var p=prefs.node(spec.section());
         Form f=new Form(labels[i]);
         f.append(busy()?session.status:"Lịch chạy khi đang farm. Nếu trùng giờ, ưu tiên theo thứ tự trong danh sách.");
-        if(spec==REPUTATION)f.append("Gặp Ameji tại trường, nhận nhiệm vụ đánh quái rồi về trả. Yêu cầu khác sẽ dừng.");
+        if(spec==REPUTATION)f.append("Trả hoặc hủy xong sẽ nhận tiếp. Nếu không có nút hủy, auto sẽ dừng.");
         if(spec==CAVE)f.append("Đi một mình. Chỉ dùng lệnh bài khi hết lượt.");
         if(!p.get("last","").isEmpty())f.append("Lần trước · "+p.get("last",""));
         var enabled=ui.choice(f,"Tự chạy mỗi ngày",p.getBoolean("enabled",false)?1:0,"Tắt","Bật");
         var at=new TextField("Giờ chạy HH:MM",p.get("at","06:00"),5,TextField.ANY);f.append(at);
         var minutes=number(f,"Thời lượng (phút)",p.getInt("duration",spec==REST?30:180));
         var school=spec==REPUTATION?number(f,"Map trường có Ameji",p.getInt("school",1)):null;
+        var choices=new java.util.LinkedHashMap<String,ChoiceGroup>();
+        var rep=Data.section(session.profile,"reputation");
+        if(spec==REPUTATION){
+            f.append("Bỏ nhiệm vụ · Chỉ hủy loại đã chọn. Boss và PK cần tự làm nếu giữ lại.");
+            for(var row:SKIPS)choices.put(row[0],ui.choice(f,row[1],p.getBoolean(row[0],Data.bool(rep,row[0]))?1:0,"Giữ","Bỏ"));
+        }
+        var skips=spec==REPUTATION?number(f,"Số lần hủy tối đa mỗi chuỗi",p.getInt("maxSkips",5)):null;
+        if(spec==REPUTATION){
+            f.append("Mua vật phẩm · Cần ID rõ ràng và cửa hàng mới mở. Chỉ dùng Yên. 0 Yên sẽ chặn mua.");
+            choices.put("buyItems",ui.choice(f,"Cho phép mua",p.getBoolean("buyItems",false)?1:0,"Tắt","Bật"));
+        }
+        var level=spec==REPUTATION?number(f,"Cấm mua từ cấp vật phẩm",p.getInt("noBuyFromLevel",50)):null;
+        var budget=spec==REPUTATION?number(f,"Tổng Yên tối đa mỗi chuỗi",p.getInt("maxSpendYen",0)):null;
         var token=spec==CAVE?ui.choice(f,"Dùng lệnh bài",p.getBoolean("token",false)?1:0,"Tắt","Bật"):null;
         var wait=spec==TA_THU?number(f,"Chờ quái (phút)",p.getInt("wait",3)):null;
         var tries=spec==TA_THU?number(f,"Số lần đổi khu",p.getInt("tries",5)):null;
@@ -58,6 +72,11 @@ final class DayMenu {
             if(!time.matches("([01][0-9]|2[0-3]):[0-5][0-9]"))throw new IllegalArgumentException("Nhập giờ HH:MM");
             int duration=read(minutes,1,1440),map=school==null?1:read(school,0,254);
             int delay=wait==null?3:read(wait,1,9),limit=tries==null?5:read(tries,0,30);
+            if(spec==REPUTATION){
+                int cap=read(skips,0,50),block=read(level,1,150),yen=read(budget,0,999999999);
+                p.putInt("maxSkips",cap);p.putInt("noBuyFromLevel",block);p.putInt("maxSpendYen",yen);
+                choices.forEach((key,choice)->p.putBoolean(key,choice.getSelectedIndex()==1));
+            }
             p.put("at",time);p.putBoolean("enabled",enabled.getSelectedIndex()==1);p.putInt("duration",duration);
             p.putInt("school",map);p.putBoolean("token",token!=null&&token.getSelectedIndex()==1);
             p.putInt("wait",delay);p.putInt("tries",limit);
@@ -122,13 +141,22 @@ final class DayMenu {
         var action=job.tick(Map.of(spec.section(),status,"map",ui.r.get("cF","W",short.class,null),
             "zone",ui.r.get("cF","Y",byte.class,null),"travelActive",ui.r.get("a","e",boolean.class,null)),now);
         session.status=labels[index]+" · "+action.reason();
+        if(spec==REPUTATION)session.status=labels[index]+" · "+status.get("phase")+" · Đã trả "+status.get("completed")+" · Bỏ "+status.get("skipped")+" · "+status.get("spentYen")+" Yên";
         switch(action.kind()){
             case START->{
                 try{
                     if(spec==DAILY)port.startDaily(session.profile);
                     if(spec==TA_THU)port.startTaThu(session.profile);
                     if(spec==CAVE){Data.section(session.profile,"cave").put("useToken",p.getBoolean("token",false));port.startCave(session.profile);}
-                    if(spec==REPUTATION)port.ameji.start(p.getInt("school",1),now);
+                    if(spec==REPUTATION){
+                        var rep=Data.copy(Data.section(session.profile,"reputation"));
+                        rep.put("schoolMap",p.getInt("school",1));
+                        for(var row:SKIPS)rep.put(row[0],p.getBoolean(row[0],Data.bool(rep,row[0])));
+                        rep.put("buyItems",p.getBoolean("buyItems",false));
+                        for(String k:java.util.List.of("maxSkips","noBuyFromLevel","maxSpendYen"))
+                            rep.put(k,p.getInt(k,((Number)rep.get(k)).intValue()));
+                        port.ameji.start(rep,now);
+                    }
                     if(spec==REST){port.deactivate();port.travel(DailyQuestController.REST_MAP);}
                     job.started(now);
                 }catch(IllegalStateException ex){job.refused(ex.getMessage(),now);}

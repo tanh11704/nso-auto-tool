@@ -28,7 +28,7 @@ public final class DailyQuestController {
     public record Spec(String prefix,String section,String countKey,boolean repeat) {
         public static final Spec MAIN_QUEST=new Spec("MAIN_QUEST","mainQuest","questIndex",false);
         public static final Spec CAVE=new Spec("CAVE","cave","score",false);
-        public static final Spec REPUTATION=new Spec("REPUTATION","reputation","progress",false);
+        public static final Spec REPUTATION=new Spec("REPUTATION","reputation","completed",false);
         public static final Spec REST=new Spec("REST","rest","minutes",false);
         public static final Spec DAILY=new Spec("DAILY","daily","count",false);
         public static final Spec TA_THU=new Spec("TA_THU","taThu","remaining",true);
@@ -138,7 +138,7 @@ public final class DailyQuestController {
                         }
                         lastProgress=progress;
                     }
-                    List<Object> key=Arrays.asList(quest.get(spec.countKey()),quest.get("progress"),quest.get("questMap"),snapshot.get("map"),snapshot.get("zone"),spec==Spec.DAILY||spec==Spec.TA_THU?null:snapshot.get("exp"));
+                    List<Object> key=Arrays.asList(quest.get(spec.countKey()),quest.get("skipped"),quest.get("progress"),quest.get("questMap"),snapshot.get("map"),snapshot.get("zone"),spec==Spec.DAILY||spec==Spec.TA_THU?null:snapshot.get("exp"));
                     if(!key.equals(progressKey)){progressKey=key;progressAt=now;}
                     if(now-progressAt>(spec==Spec.DAILY&&"KILL".equals(quest.get("questKind"))?300000L:STALL_MS)){finishQuests("STALLED",now);return new Action(Kind.STOP,-1,reason);}
                     if(deadline==Long.MAX_VALUE&&now-startedAt>MAX_RUN_MS){finishQuests("TIMEOUT",now);return new Action(Kind.STOP,-1,reason);}

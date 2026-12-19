@@ -368,7 +368,7 @@ public final class PacketMappingTests {
                     put("cD","a",type("[Lbf;"),null,amejiTemplates);
                     add(amejiNPCs,type("cD").getConstructor(int.class,int.class,int.class,int.class,int.class).newInstance(0,1,100,100,7));
                     put("bP","V",type("cu"),null,amejiNPCs);put("aM","D",type("cu"),self,quests);put("cF","W",short.class,null,(short)1);
-                    var a=port.ameji;a.start(1,1000);
+                    var a=port.ameji;var rep=Data.section(daily,"reputation");a.start(rep,1000);
                     var request=capture(()->a.tick(1001));
                     check(npcPacket(request,1)&&capture(()->a.tick(2000)).isEmpty(),"Ameji accept once "+a.status());
                     Object commission=type("bn").getConstructor(byte.class,int.class,int.class,String.class,String.class,int.class,int.class)
@@ -378,8 +378,21 @@ public final class PacketMappingTests {
                     put("bn","bR",int.class,commission,4);put("cF","W",short.class,null,(short)1);
                     var submit=capture(()->a.tick(4000));
                     check(npcPacket(submit,2)&&!port.grindActive()&&capture(()->a.tick(5000)).isEmpty(),"Ameji submit once");
-                    clear(quests);a.tick(6000);check("DONE".equals(a.status().get("result")),"no hand-in confirmation");
-                    ok("Plan E Ameji: real NPC interaction with synthetic menu and quest, targeted hunt, submit once and await removal");
+                    clear(quests);a.tick(6000);
+                    check(a.active()&&a.status().get("completed").equals(1)&&npcPacket(capture(()->a.tick(7000)),1),"chain stopped after first hand-in");
+                    put("bn","B",String.class,commission,"Tiêu diệt boss");put("bn","bR",int.class,commission,0);add(quests,commission);
+                    check(npcPacket(capture(()->a.tick(8000)),0)&&capture(()->a.tick(9000)).isEmpty(),"boss skip once");
+                    clear(quests);a.tick(10000);
+                    check(a.status().get("skipped").equals(1)&&npcPacket(capture(()->a.tick(11000)),1),"no next commission after cancel");
+                    put("bn","B",String.class,commission,"Thu thập vật phẩm từ quái tinh anh");
+                    boolean oldLoot=(boolean)r.get("aM","bU",boolean.class,null);
+                    add(quests,commission);put("cF","W",short.class,null,(short)22);a.tick(12000);
+                    check(port.grindActive()&&(boolean)r.get("aM","bU",boolean.class,null)&&(boolean)r.get("aM","bH",boolean.class,null),"collection flags");
+                    put("bn","bR",int.class,commission,4);put("cF","W",short.class,null,(short)1);
+                    check(npcPacket(capture(()->a.tick(13000)),2)&&oldLoot==(boolean)r.get("aM","bU",boolean.class,null),"second submission restores loot");
+                    clear(quests);a.tick(14000);a.tick(15000);a.tick(30000);
+                    check(!a.active()&&a.status().get("completed").equals(2)&&"NO_QUEST".equals(a.status().get("result")),"chain end "+a.status());
+                    ok("Plan E Ameji: chain submits twice, skips boss, collects elite drops and restores flags");
                 }finally{
                     port.ameji.finish("STOPPED");put("cD","a",type("[Lbf;"),null,oldTemplates);put("bP","V",type("cu"),null,oldNpcs);
                     put("aM","D",type("cu"),self,oldQuests);put("cF","W",short.class,null,schoolBefore);
@@ -608,6 +621,28 @@ public final class PacketMappingTests {
         check(!timeout.resupply(profile,100001),"repeated failed purchase");
         ok("food: detached shop request expires after 30 seconds and does not retry");
         observation.enabled(false);
+        put("aM","de",int.class,self,10000);
+        var buyRules=Data.section(Profiles.defaults("01"),"reputation");
+        check(!AmejiPurchase.allowed(49,1,0,buyRules),"default purchase");
+        buyRules.put("buyItems",true);buyRules.put("maxSpendYen",100);
+        for(int lv:new int[]{50,51,49}){
+            var purchase=new AmejiPurchase(r,905,1000);
+            check("WAITING_SHOP".equals(purchase.open(Map.of(),buyRules,0)),"fresh shop expected");
+            Object merchandise=observedItem(0,905,18,lv,1);
+            put("aT","eZ",int.class,merchandise,9);put("aT","eV",int.class,merchandise,100);
+            var stock=shop.clone();stock[0]=merchandise;put("bP","z",type("[LaT;"),null,stock);
+            var sent=capture(()->purchase.tick(2000,0,buyRules));
+            if(lv>=50)check(sent.isEmpty()&&!purchase.waiting(),"blocked item purchased");
+            else{
+                check(sent.size()==1&&purchase.waiting()&&capture(()->purchase.tick(3000,0,buyRules)).isEmpty(),"duplicate purchase");
+                bag[8]=observedItem(8,905,18,lv,1);put("aM","de",int.class,self,9900);
+                check("BOUGHT".equals(purchase.tick(4000,0,buyRules))&&!AmejiPurchase.allowed(lv,1,100,buyRules),"budget");
+                bag[8]=null;put("aM","de",int.class,self,10000);
+            }
+        }
+        put("bP","z",type("[LaT;"),null,shop);
+        r.invoke("a","k",void.class,null,new Class<?>[0]);
+        ok("Ameji item threshold: block 50 and 51, buy level 49 once and confirm yen budget");
     }
     static final class MemorySocket implements SocketConnection {
         public InputStream openInputStream(){return new ByteArrayInputStream(new byte[0]);}public DataInputStream openDataInputStream(){return new DataInputStream(openInputStream());}

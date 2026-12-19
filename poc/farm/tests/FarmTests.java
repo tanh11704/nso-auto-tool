@@ -1149,6 +1149,17 @@ public final class FarmTests {
             var noon=java.time.LocalDateTime.of(2026,12,8,12,0);
             check(DailyQuestController.due(on,"taThu","",noon)&&!DailyQuestController.due(on,"taThu","2026-12-08",noon)&&!DailyQuestController.due(on,"",noon),"due per section");
         });
+        test("Ameji filtering and migration",()->{
+            var p=profile("01");var cfg=Data.section(p,"reputation");
+            cfg.keySet().retainAll(Set.of("time","schedule","schoolMap","returnMap"));
+            var migrated=Data.section(valid("01",p,Map.of(),Map.of()),"reputation");
+            check(Data.bool(migrated,"skipBoss")&&Data.bool(migrated,"skipPk")&&!Data.bool(migrated,"buyItems"),"legacy purchase enabled");
+            for(var pair:Map.of("Quái thường","Normal","Thu thập vật phẩm","Collect","Quái tinh anh","Elite","Thủ lĩnh","Leader",
+                "Vật phẩm tỷ lệ rơi thấp","Rare","Diệt boss","Boss","PK","Pk","Mua vật phẩm","Buy","Vật phẩm đắt tiền","Expensive").entrySet())
+                check(Ameji.classify(Ameji.norm(pair.getKey()),22,10).equals(pair.getValue()),pair.getKey());
+            check(Ameji.classify("quai thuong",22,22).equals("Farm"),"farm map");
+            check(AmejiPurchase.itemId("mua vat pham id 905")==905&&AmejiPurchase.itemId("id 905 id 906")==-1,"ambiguous item");
+        });
         test("Plan E quest kind, bounded searches and Ameji menu safety",()->{
             check(Ameji.findMenu(new String[][]{{"Khác","Nhận nhiệm vụ","Trả nhiệm vụ"}})==null,"wrong menu");
             check(Ameji.findMenu(new String[][]{{"Nhiệm vụ Danh vọng","Nhận nhiệm vụ","Nhận nhiệm vụ","Trả nhiệm vụ"}})==null,"ambiguous menu");

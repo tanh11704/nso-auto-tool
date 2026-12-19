@@ -4,7 +4,11 @@
 
 Mở **Auto → Nhiệm vụ ngày** và chọn NV hằng ngày, Tà Thú, Hang động, Danh vọng Ameji hoặc Nghỉ ở làng. Mỗi mục có giờ và thời lượng riêng. Mặc định lịch tắt. Chọn **Chạy ngay** để làm một lượt hoặc bật lịch và **Lưu** để tự chạy trong lúc farm. Khi trùng giờ PC ưu tiên theo thứ tự trong menu. Bảng điều khiển web cho sắp xếp và đặt nhiều giờ hơn.
 
-Với **Danh vọng Ameji**, chọn map trường, mặc định 1. Auto nhận nhiệm vụ đánh quái, về trả rồi trở lại bãi. Chưa hỗ trợ menu động và nhiệm vụ yêu cầu vật phẩm. Với **Hang động**, đi một mình và chỉ bật lệnh bài nếu muốn dùng khi hết lượt. Xem [phạm vi đã kiểm tra](../farm/README.md#plan-e--lịch-ngày-và-nhiệm-vụ-ameji).
+Với **Danh vọng Ameji**, chọn map trường, mặc định 1. Sau mỗi lần trả hoặc hủy được xác nhận, auto nhận tiếp. Khi không nhận được nhiệm vụ mới trong 15 giây, auto kết thúc chuỗi và quay lại bãi. Mặc định bỏ boss, PK và vật phẩm đắt, tối đa 5 lần hủy. Có thể chọn **Giữ** hoặc **Bỏ** riêng từng loại. Giữ boss hoặc PK sẽ dừng để bạn tự làm.
+
+**Mua vật phẩm Danh vọng** mặc định tắt. Đặt ngân sách Yên và bật cho phép mua để sử dụng. **Cấm mua từ cấp vật phẩm** mặc định 50, nên cấp 50 trở lên bị chặn. PC cần cửa hàng đúng vật phẩm được mở mới ở trường trong 30 giây khi báo `WAITING_SHOP`. Auto chỉ mua một vật phẩm có ID xác định, kiểm tra thay đổi hành trang và số Yên trước khi tiếp tục.
+
+Với **Hang động**, đi một mình và chỉ bật lệnh bài nếu muốn dùng khi hết lượt. Xem [phạm vi đã kiểm tra](../farm/README.md#plan-e--lịch-ngày-và-nhiệm-vụ-ameji).
 
 ## Farm và Quạt
 
