@@ -376,6 +376,21 @@ public final class WorkerMain {
             releaseAllInputs();
             return Json.obj().put("ok",true).put("result",java.util.Map.of("released",true));
         }
+        // bW.aF closes any existing socket while the server list loads. Do not block the MIDP
+        // event queue while waiting for the selection screen, or startup itself cannot advance.
+        if("configure".equals(command.get("cmd"))&&FARM_GUARD&&System.getProperty("nso.farm.networkPolicy")!=null){
+            long deadline=System.nanoTime()+4_500_000_000L;
+            while(true){
+                var ready=new java.util.concurrent.FutureTask<Boolean>(() -> {
+                    if(bridge==null)bridge=new nso.farm.LegacyBridge(gamePath,midlet.midlet.getClass().getClassLoader(),Boolean.getBoolean("nso.farm.activation"));
+                    return bridge.serverSelectionReady();
+                });
+                midlet.getDisplayAccess().getDisplay().callSerially(ready);
+                if(ready.get(1,TimeUnit.SECONDS))break;
+                if(System.nanoTime()>=deadline)return Json.obj().put("ok",false).put("error","SERVER_SELECTION_TIMEOUT");
+                Thread.sleep(40);
+            }
+        }
         // Execute reflection on the MIDP event queue; never mutate legacy state from HTTP/control threads.
         var task = new java.util.concurrent.FutureTask<Object>(() -> {
             if (bridge == null) bridge = new nso.farm.LegacyBridge(gamePath, midlet.midlet.getClass().getClassLoader(),FARM_GUARD&&Boolean.getBoolean("nso.farm.activation"));

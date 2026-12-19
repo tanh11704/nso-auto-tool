@@ -58,7 +58,7 @@ gameData.Bokken=null;$('lookupServer').value='Bokken';lookupRows();assert.match(
 console.log('PASS ID lookup searches names without accents or by ID, per server');
 gameData.Bisento.items.push({id:26,name:'Sashimi',type:18,gender:2,level:30},{id:249,name:'Sashimi cao cấp',type:18,gender:2,level:30},{id:410,name:'Tôm hùm',type:18,gender:2,level:70});
 assert.equal(foodLabel('Bisento',30),'Cấp 30 · Sashimi / Sashimi cao cấp','food level shows the dishes of that server');
-assert.equal(foodLabel('Bisento',70),'Cấp 70 · Tôm hùm · chỉ ăn, không tự mua','levels above 50 are eat-only');
+assert.equal(foodLabel('Bisento',70),'Cấp 70 · Tôm hùm · tự mua qua cửa hàng đã ghi nhận','levels above 50 require an observed shop for auto-buy');
 assert.equal(foodLabel('Bokken',10),'Cấp 10','no server data: level only');
 console.log('PASS food levels are named from the item data of the matching server; above 50 is marked eat-only');
 `,context);

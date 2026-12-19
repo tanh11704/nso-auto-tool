@@ -30,7 +30,7 @@ public final class ProgressionTests {
             var lower=profile();Data.section(lower,"progression").put("enabled",false);Data.section(lower,"support").put("onDeathLimit","LOWER_MAP");rejects("PROGRESSION_REQUIRED",()->validate(lower));
             var potential=profile();Data.section(potential,"points").put("autoPotential",true);rejects("POTENTIAL_PLAN_REQUIRED",()->validate(potential));
             var skills=profile();Data.section(skills,"combat").put("skillBar",List.of(1,1));rejects("INVALID_SKILL_BAR",()->validate(skills));
-            var unsupported=profile();Data.section(unsupported,"support").put("autoBuyPotion",true);rejects("PURCHASE_CONFIG_REQUIRED",()->LegacyBridge.validateActivation(unsupported));
+            var unsupported=profile();Data.section(unsupported,"support").put("autoBuyPotion",true);LegacyBridge.validateActivation(unsupported);
             Data.section(unsupported,"support").put("autoBuyPotion",false);Data.section(unsupported,"equip").put("autoEquip",true);LegacyBridge.validateActivation(unsupported);
         });
         test("level stability, non-overlap boundaries, ten-minute cooldown and two-hour cascading locks",()->{

@@ -66,9 +66,9 @@ public final class LegacyBridge {
         writes.put("aM.do",Data.integer(Data.section(support,"autoMp"),"belowPercent",1,100));
         // Food: the client eats aM.dp-level food from the bag when its food effect is gone (aM.bN, gated by aM.bs) and,
         // standing in a school/village during auto, buys that level (B.aV, gated by aM.bO, levels up to 50 only).
-        writes.put("aM.bs",Data.bool(Data.section(support,"autoFood"),"enabled"));
+        writes.put("aM.bs",Data.bool(Data.section(support,"autoFood"),"enabled")||Data.bool(support,"autoBuyFood"));
         writes.put("aM.dp",foodLevel(p));
-        writes.put("aM.bO",Data.bool(support,"autoBuyFood")&&!Data.bool(Data.section(support,"foodPurchase"),"enabled"));
+        writes.put("aM.bO",observation.nativeFood(Data.bool(support,"autoBuyFood")&&!Data.bool(Data.section(support,"foodPurchase"),"enabled")));
         // Support skills (aM.bt): idle self-buff in aM.bN when no task runs, and support skills mixed into the auto task
         // (c.E / c.a). Never for a Fan: its buff scheduler runs with no task, so the client would cast over it.
         writes.put("aM.bt",Data.bool(support,"useSupportSkill")&&!"BUFFER".equals(p.get("role")));
@@ -171,6 +171,10 @@ public final class LegacyBridge {
             m.put("school",inventory.world().school());m.put("gender",inventory.world().gender());
             var world=inventory.world();m.put("hpPotions",world.bag().stream().filter(i->i.type()==16).mapToInt(LegacyInventory.Item::count).sum());m.put("mpPotions",world.bag().stream().filter(i->i.type()==17).mapToInt(LegacyInventory.Item::count).sum());
             m.put("hpPotionsUsable",world.bag().stream().filter(i->i.type()==16&&i.level()<=world.level()&&(i.gender()==2||i.gender()==world.gender())).mapToInt(LegacyInventory.Item::count).sum());m.put("mpPotionsUsable",world.bag().stream().filter(i->i.type()==17&&i.level()<=world.level()&&(i.gender()==2||i.gender()==world.gender())).mapToInt(LegacyInventory.Item::count).sum());
+            m.put("forgeItems",java.util.stream.Stream.concat(world.bag().stream(),world.gear().stream())
+                .filter(i->i.type()>=0&&i.type()<10||i.type()==26||i.type()==18)
+                .map(i->Map.of("id",i.id(),"slot",i.slot(),"kind",i.type(),"level",i.level(),"upgrade",i.upgrade(),"bound",i.bound(),"worn",world.gear().contains(i))).toList());
+            m.put("xu",world.xu());m.put("gold",world.gold());
             if(appControl)observation.poll(System.currentTimeMillis());
             m.put("observation",observation.snapshot());m.put("automation",automation.telemetry());m.put("forge",forge.telemetry());
             m.put("equipmentSignature",world.gearKnown()?equipmentSignature(world):"UNKNOWN");m.put("skillBarModel",Arrays.stream((int[])access.get("V","H",int[].class,null)).boxed().toList());
@@ -200,6 +204,9 @@ public final class LegacyBridge {
         return new ArrayList<>(port.skillSnapshot());
     }
 
+    public boolean serverSelectionReady()throws Exception {
+        return profile!=null||cls("bW").isInstance(get("a","a",cls("cq"),null));
+    }
     public Map<String,Object> configure(Map<String,Object> p)throws Exception {
         port.preflight();
         if(gameplayAllowed) { cls("bv"); LegacyGuardAgent.require(); }
@@ -350,15 +357,15 @@ public final class LegacyBridge {
         }
         if((Data.bool(buff,"farBuff")||Data.bool(buff,"farRevive"))&&!Boolean.TRUE.equals(buff.get("returnAfterBuff")))throw new IllegalArgumentException("UNSUPPORTED_FAR_BUFF");
         if(!((List<?>)Data.section(p,"loot").get("filter")).isEmpty())throw new IllegalArgumentException("UNSUPPORTED_LOOT_FILTER");
-        if(Data.bool(support,"autoBuyPotion")){
-            var potion=Data.section(support,"potion");if(Data.integer(potion,"maxUnitPrice",0,Integer.MAX_VALUE)==0||Data.integer(potion,"hpItem",-1,32767)<0&&Data.integer(potion,"mpItem",-1,32767)<0)throw new IllegalArgumentException("PURCHASE_CONFIG_REQUIRED");
-        }
         if(Data.bool(Data.section(support,"foodPurchase"),"enabled")&&(Data.integer(Data.section(support,"foodPurchase"),"item",-1,32767)<0||Data.integer(Data.section(support,"foodPurchase"),"maxUnitPrice",0,Integer.MAX_VALUE)==0))throw new IllegalArgumentException("PURCHASE_CONFIG_REQUIRED");
     }
     public Map<String,Object> tick()throws Exception {
         login.tick(System.currentTimeMillis());
+        if(forge.running()&&!port.connected())forge.disconnected();
+        automation.expirePurchase(System.currentTimeMillis());
         if(appControl){if(profile!=null&&port.inGame())observation.poll(System.currentTimeMillis());return Map.of("reason","APP_CONTROL");}
         if(profile!=null && port.inGame()) {
+            observation.checkFoodMap();
             if(port.tickSelfRecovery(profile,System.currentTimeMillis()))return Map.of("reason",port.buffReason());
             if(forge.running()){forge.tick(profile,System.currentTimeMillis());return Map.of("reason","FORGE_RUNNING");}
             if(port.grindActive()||Boolean.TRUE.equals(port.mainQuestStatus().get("running")))progression.tick(profile,System.currentTimeMillis());
@@ -378,8 +385,8 @@ public final class LegacyBridge {
         requireGameplay();if(appControl)throw new IllegalStateException("APP_CONTROL_ACTIVE");
         if(!port.inGame()||!"GRINDER".equals(p.get("role")))return Map.of("busy",false,"deactivated",false);
         validateActivation(p);var world=inventory.world();Object self=access.invoke("aM","f",cls("aM"),null,new Class<?>[0]);
-        if(forge.running())return Map.of("busy",true,"deactivated",true);
-        boolean buyEnabled=Data.bool(Data.section(p,"support"),"autoBuyPotion")||Data.bool(Data.section(p,"support"),"autoBuyFood")&&Data.bool(Data.section(Data.section(p,"support"),"foodPurchase"),"enabled");
+        if(forge.running())return Map.of("busy",true,"deactivated",true,"forging",true);
+        boolean buyEnabled=Data.bool(Data.section(p,"support"),"autoBuyFood")&&Data.bool(Data.section(Data.section(p,"support"),"foodPurchase"),"enabled");
         var forgeCfg=Data.section(p,"forge");
         boolean forgeEnabled=Data.bool(forgeCfg,"enabled")&&Data.bool(forgeCfg,"runAtVillage")&&!forgeAttemptedInVisit;
         if((!buyEnabled&&!forgeEnabled)||!inventory.village(world.map())||(int)access.get("aM","cz",int.class,self)<=0)return Map.of("busy",false,"deactivated",false);
@@ -388,8 +395,14 @@ public final class LegacyBridge {
         if(buyEnabled&&automation.resupply(p,System.currentTimeMillis()))return Map.of("busy",true,"deactivated",true);
         if(forgeEnabled&&!automation.busy()){
             forgeAttemptedInVisit=true;
-            forge.start(p,System.currentTimeMillis());
-            return Map.of("busy",true,"deactivated",true);
+            try{
+                forge.start(p,System.currentTimeMillis());
+                profile=Data.copy(p);
+                return Map.of("busy",true,"deactivated",true,"forging",true);
+            }catch(IllegalStateException unavailable){
+                if(!unavailable.getMessage().startsWith("FORGE_"))throw unavailable;
+                return Map.of("busy",false,"deactivated",true,"forgeSkipped",unavailable.getMessage());
+            }
         }
         return Map.of("busy",false,"deactivated",true);
     }
@@ -399,6 +412,7 @@ public final class LegacyBridge {
         if(profile==null)throw new IllegalStateException("CONFIGURE_REQUIRED");
         return switch(Data.str(command,"action")) {
             case "start"->{
+                if(!port.inGame())throw new IllegalStateException("NOT_IN_GAME");
                 if(automation.busy())throw new IllegalStateException("ITEM_ACTION_PENDING");
                 yield forge.start(profile,System.currentTimeMillis());
             }

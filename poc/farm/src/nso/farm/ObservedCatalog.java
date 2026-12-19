@@ -51,8 +51,8 @@ final class ObservedCatalog {
     synchronized Map<String,Object> clearBlocks(String server)throws Exception {var value=get(server);value.put("blocked",new ArrayList<>());value.put("generation",((Number)value.getOrDefault("generation",0)).intValue()+1);Data.save(file(server),Json.write(value));cache.put(server,value);return Data.object(Json.write(value),4_000_000);}
     synchronized Map<String,Object> hints(String server,Map<String,Object> profile,int school)throws Exception {
         var all=get(server);var out=empty(server);out.put("generation",all.getOrDefault("generation",0));
-        Set<Integer> items=new HashSet<>();var support=Data.section(profile,"support");var potion=Data.section(support,"potion");
-        for(String key:List.of("hpItem","mpItem"))items.add(((Number)potion.get(key)).intValue());items.add(((Number)Data.section(support,"foodPurchase").get("item")).intValue());
+        Set<Integer> items=new HashSet<>();var support=Data.section(profile,"support");
+        items.add(((Number)Data.section(support,"foodPurchase").get("item")).intValue());
         for(String kind:List.of("shops","books","equipment","blocked")){
             List<Object> rows=new ArrayList<>();for(Object raw:(List<?>)all.get(kind)){var row=Data.map(raw);if(kind.equals("shops")?!items.contains(((Number)row.get("item")).intValue()):((Number)row.get("school")).intValue()!=school)continue;rows.add(row);}
             out.put(kind,rows.subList(Math.max(0,rows.size()-64),rows.size()));

@@ -83,6 +83,11 @@ final class LegacyInventory {
         }
         return rows;
     }
+    void refreshPrice(Item item)throws Exception {
+        if(item.type()!=18)throw new IllegalArgumentException("FOOD_REQUIRED");
+        r.put("aT","ci",boolean.class,item.object(),false);
+        details(item);
+    }
     void details(Item item)throws Exception {r.invoke("bK","o",void.class,r.invoke("bK","a",type("bK"),null,new Class<?>[0]),new Class<?>[]{int.class,int.class},n("aT","eZ",item.object),item.slot);}
     boolean village(int map)throws Exception{return Boolean.TRUE.equals(r.invoke("cF","n",boolean.class,null,new Class<?>[]{int.class},map))||Boolean.TRUE.equals(r.invoke("cF","p",boolean.class,null,new Class<?>[]{int.class},map));}
     boolean reserved(Item item)throws Exception {

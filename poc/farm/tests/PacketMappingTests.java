@@ -81,6 +81,9 @@ public final class PacketMappingTests {
             while(System.currentTimeMillis()<deadline&&(MIDletBridge.getMIDletAccess()==null||MIDletBridge.getMIDletAccess().getDisplayAccess()==null||MIDletBridge.getMIDletAccess().getDisplayAccess().getCurrent()==null))Thread.sleep(10);
             check(MIDletBridge.getMIDletAccess()!=null&&MIDletBridge.getMIDletAccess().getDisplayAccess().getCurrent()!=null,"display startup");
             r=new LegacyAccess(midlet.getClass().getClassLoader());type("bv");LegacyGuardAgent.require();
+            // Let the splash screen finish resetting the connection before installing the mock world.
+            while(!type("bW").isInstance(r.get("a","a",type("cq"),null))&&System.currentTimeMillis()<deadline)Thread.sleep(50);
+            check(type("bW").isInstance(r.get("a","a",type("cq"),null)),"login screen startup");
             int attempts=NetAudit.attempts();Object fetched=r.invoke("bv","s",String.class,null,new Class<?>[0]);check(fetched==null&&NetAudit.attempts()==attempts,"fetch was not blocked before I/O");ok("bv.s patched in memory before HTTP/DNS, original JAR unchanged");
             var port=new LegacyGamePort(r);port.preflight();ok("login/select/buff/revive/activate descriptors resolve against real PC classes");
             var p=Profiles.defaults("02");p.put("role","BUFFER");Data.section(p,"account").put("username","fixture");Data.section(p,"buff").put("targetName","fixtureTarget");
@@ -216,6 +219,16 @@ public final class PacketMappingTests {
                     &&Boolean.FALSE.equals(back.get("aM.bq"))&&Boolean.FALSE.equals(back.get("aM.br")),"food/potion readback "+back);
                 check(Boolean.FALSE.equals(r.invoke("A","w",boolean.class,null,new Class<?>[0]))&&Boolean.FALSE.equals(r.invoke("A","u",boolean.class,null,new Class<?>[0])),"disabled HP/MP still used a potion");
                 ok("food on (level 30, auto-buy) and HP/MP off read back from the client's own flags; its potion hooks honour the off flags");
+                int nativeShop=((int[])r.get("B","$np_R33OHJ",int[].class,null))[15];
+                short current=(short)r.get("cF","W",short.class,null);
+                ObservedHooks.buy(nativeShop,3,1);
+                check(Boolean.FALSE.equals(r.get("aM","bO",boolean.class,null)),"native food loop remained armed");
+                check(Boolean.FALSE.equals(Data.section(bridge.apply(fed),"readback").get("aM.bO")),"same map retried");
+                r.put("cF","W",short.class,null,(short)(current+1));
+                ((LegacyObservation)ObservedHooks.sink).checkFoodMap();
+                check(Boolean.TRUE.equals(r.get("aM","bO",boolean.class,null)),"food never rearmed");
+                r.put("cF","W",short.class,null,current);
+                ok("native food: one attempt per map visit, even when auto is reapplied");
                 // The client's own auto toggles default to ON; a profile with them off must turn them off in the client
                 // (live: "Chuyển map hết boss" left on made the hunt rotate zones instead of fighting).
                 for(String f:List.of("bK","bW","bN","bM","bJ","bL","bY"))r.put("aM",f,boolean.class,null,true);
@@ -434,7 +447,7 @@ public final class PacketMappingTests {
         if(r.get("a","a",type("ck"),null)==null)put("a","a",type("ck"),null,construct("ck"));
         var inventory=new LegacyInventory(r);var observation=new LegacyObservation(inventory);observation.enabled(true);Object service=singleton("bK");long now=System.currentTimeMillis();
         r.invoke("bK","a",void.class,service,new Class<?>[]{byte.class,int.class,int.class,int.class},(byte)0,25,0,0);
-        Object hp=observedItem(0,901,16,10,1);put("aT","eZ",int.class,hp,9);put("aT","eV",int.class,hp,10);Object[] shop=(Object[])java.lang.reflect.Array.newInstance(type("aT"),1);shop[0]=hp;put("bP","z",type("[LaT;"),null,shop);observation.poll(now+1);
+        Object hp=observedItem(0,901,18,10,1);put("aT","eZ",int.class,hp,9);put("aT","eV",int.class,hp,10);Object[] shop=(Object[])java.lang.reflect.Array.newInstance(type("aT"),1);shop[0]=hp;put("bP","z",type("[LaT;"),null,shop);observation.poll(now+1);
         var evidence=ObservedCatalog.empty("Bokken");for(Object raw:(List<?>)observation.snapshot().get("records")){var record=Data.map(raw);if("shops".equals(record.get("kind")))evidence.put("shops",List.of(record.get("data")));}
         check(((List<?>)evidence.get("shops")).size()==1&&"YEN".equals(Data.map(((List<?>)evidence.get("shops")).get(0)).get("currency")),"shop price/yen not observed "+observation.snapshot());
         bag[0]=observedItem(0,900,24,20,2);var original=capture(()->r.invoke("bK","F",void.class,service,new Class<?>[]{int.class},0));check(original.size()==1,"use wrapper changed native packet count");put("aT","eR",int.class,bag[0],1);add(r.get("aM","y",type("cu"),self),skill(97,1));observation.poll(now+2);
@@ -452,11 +465,40 @@ public final class PacketMappingTests {
         check(((List<?>)equipment.telemetry().get("events")).stream().map(Data::map).anyMatch(row->"EQUIPPED".equals(row.get("code"))),"no EQUIPPED after confirmed slot change");check(bag[3]==old,"old item destroyed");Data.section(profile,"equip").put("autoEquip",false);
         ok("auto equip: protects upgraded/locked/timed/reserved gear, uses original ha lock confirmation, confirms worn slot, keeps old item");
         Object npcTemplate=construct("bf");put("bf","fc",int.class,npcTemplate,25);Object[] templates=(Object[])java.lang.reflect.Array.newInstance(type("bf"),1);templates[0]=npcTemplate;put("cD","a",type("[Lbf;"),null,templates);Object npc=type("cD").getConstructor(int.class,int.class,int.class,int.class,int.class).newInstance(0,0,100,100,0);Object npcs=construct("cu");add(npcs,npc);put("bP","V",type("cu"),null,npcs);
-        var supplies=new LegacyAutomation(inventory,observation);supplies.catalog(evidence);Data.section(profile,"support").put("autoBuyPotion",true);Data.section(Data.section(profile,"support"),"potion").putAll(Map.of("hpItem",901,"maxUnitPrice",10,"reserveYen",9990));
-        check(supplies.resupply(profile,50000),"recorded shop not opened");Object fresh=observedItem(0,901,16,10,1);put("aT","eZ",int.class,fresh,9);put("aT","eV",int.class,fresh,10);Object[] freshShop=(Object[])java.lang.reflect.Array.newInstance(type("aT"),1);freshShop[0]=fresh;put("bP","z",type("[LaT;"),null,freshShop);
-        var expected=capture(()->r.invoke("bK","b",void.class,service,new Class<?>[]{int.class,int.class,int.class},9,0,1));var bought=capture(()->check(supplies.resupply(profile,51000),"purchase not pending"));check(bought.size()==1&&Arrays.equals(payload(expected.get(0)),payload(bought.get(0)))&&command(expected.get(0))==command(bought.get(0)),"buy packet/quantity/reserve differs from original");bag[4]=observedItem(4,901,16,10,1);put("aM","de",int.class,self,9990);supplies.resupply(profile,52000);check(((List<?>)supplies.telemetry().get("events")).stream().map(Data::map).anyMatch(row->"POTIONS_BOUGHT".equals(row.get("code"))),"purchase not confirmed");check((int)r.get("aM","dc",int.class,self)==12&&(int)r.get("aM","df",int.class,self)==5,"spent xu or gold");
-        bag[4]=null;put("aM","de",int.class,self,10000);var changed=new LegacyAutomation(inventory,observation);changed.catalog(evidence);check(changed.resupply(profile,60000),"shop reopen missing");Object gold=observedItem(0,901,16,10,1);put("aT","eZ",int.class,gold,9);put("aT","eW",int.class,gold,10);Object[] goldShop=(Object[])java.lang.reflect.Array.newInstance(type("aT"),1);goldShop[0]=gold;put("bP","z",type("[LaT;"),null,goldShop);check(capture(()->changed.resupply(profile,61000)).isEmpty(),"used gold after currency changed");
+        var supplies=new LegacyAutomation(inventory,observation);supplies.catalog(evidence);var support=Data.section(profile,"support");
+        support.put("autoBuyPotion",true);
+        check(!supplies.resupply(profile,49999),"old potion flag still triggers resupply");
+        support.put("autoBuyFood",true);
+        Data.section(support,"autoFood").put("foodLevel",10);
+        Data.section(support,"foodPurchase").putAll(Map.of("enabled",true,"item",901,"maxUnitPrice",10,"reserveYen",0));
+        check(supplies.resupply(profile,50000),"recorded shop not opened");Object fresh=observedItem(0,901,18,10,1);put("aT","eZ",int.class,fresh,9);put("aT","eV",int.class,fresh,10);Object[] freshShop=(Object[])java.lang.reflect.Array.newInstance(type("aT"),1);freshShop[0]=fresh;put("bP","z",type("[LaT;"),null,freshShop);
+        var expected=capture(()->r.invoke("bK","b",void.class,service,new Class<?>[]{int.class,int.class,int.class},9,0,1));var bought=capture(()->check(supplies.resupply(profile,51000),"purchase not pending"));check(bought.size()==1&&Arrays.equals(payload(expected.get(0)),payload(bought.get(0)))&&command(expected.get(0))==command(bought.get(0)),"buy packet/quantity/reserve differs from original");bag[4]=observedItem(4,901,18,10,1);put("aM","de",int.class,self,9990);supplies.resupply(profile,52000);check(((List<?>)supplies.telemetry().get("events")).stream().map(Data::map).anyMatch(row->"FOOD_BOUGHT".equals(row.get("code"))),"purchase not confirmed");check((int)r.get("aM","dc",int.class,self)==12&&(int)r.get("aM","df",int.class,self)==5,"spent xu or gold");
+        check(!supplies.resupply(profile,53000),"existing spare should prevent a purchase");
+        bag[4]=null;put("aM","de",int.class,self,10000);
+        // Simulate dismissal of the native loading dialog by the server reply.
+        r.invoke("a","k",void.class,null,new Class<?>[0]);
+        var changed=new LegacyAutomation(inventory,observation);changed.catalog(evidence);check(changed.resupply(profile,60000),"shop reopen missing");Object gold=observedItem(0,901,18,10,1);put("aT","eZ",int.class,gold,9);put("aT","eW",int.class,gold,10);Object[] goldShop=(Object[])java.lang.reflect.Array.newInstance(type("aT"),1);goldShop[0]=gold;put("bP","z",type("[LaT;"),null,goldShop);check(capture(()->changed.resupply(profile,61000)).isEmpty(),"used gold after currency changed");
         ok("auto buy: recorded village route, fresh shop identity/prices, original bK.b packet, reserve-limited quantity, inventory+yen confirmation, gold refused");
+        r.invoke("a","k",void.class,null,new Class<?>[0]);
+        var cached=new LegacyAutomation(inventory,observation);cached.catalog(evidence);
+        put("bP","z",type("[LaT;"),null,freshShop);
+        check(cached.resupply(profile,63000),"cached NPC open");
+        check(capture(()->cached.resupply(profile,63500)).isEmpty(),"used stale shop price");
+        check(capture(()->cached.resupply(profile,65000)).size()==1&&!inventory.item(fresh).details(),"missing price refresh");
+        put("aT","ci",boolean.class,fresh,true);
+        var retry=capture(()->cached.resupply(profile,66000));
+        check(retry.size()==1&&Arrays.equals(payload(expected.get(0)),payload(retry.get(0)))&&command(expected.get(0))==command(retry.get(0)),"cached shop buy");
+        cached.expirePurchase(96000);
+        check(!cached.busy()&&"BUY_NO_ACK".equals(cached.telemetry().get("status")),"lost reply retried");
+        ok("cached shop requires fresh price and does not replay an unconfirmed purchase");
+        r.invoke("a","k",void.class,null,new Class<?>[0]);
+        var timeout=new LegacyAutomation(inventory,observation);timeout.catalog(evidence);
+        check(timeout.resupply(profile,70000),"missing NPC open");
+        timeout.expirePurchase(99999);check(timeout.busy(),"premature timeout");
+        timeout.expirePurchase(100000);
+        check(!timeout.busy()&&"SHOP_NOT_READY".equals(timeout.telemetry().get("status")),"stale purchase after 30 seconds");
+        check(!timeout.resupply(profile,100001),"repeated failed purchase");
+        ok("food: detached shop request expires after 30 seconds and does not retry");
         observation.enabled(false);
     }
     static final class MemorySocket implements SocketConnection {

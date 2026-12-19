@@ -15,10 +15,14 @@ public final class ObservedTests {
         test("profile migration: automation opt-in, strict purchase limits, explicit book rules",()->{
             var p=Profiles.defaults("01");Data.section(p,"account").put("username","fixture");Data.section(p,"support").remove("potion");Data.section(p,"support").remove("foodPurchase");Data.section(p,"support").remove("onPotionLow");Data.section(p,"combat").remove("books");Data.section(p,"combat").remove("autoSkillOrder");Data.section(p,"equip").remove("allowUpgradeLoss");
             var migrated=Profiles.validate("01",p,Map.of(),Map.of(),Set.of("Bokken"));check(!Data.bool(Data.section(Data.section(migrated,"support"),"potion"),"monitor")&&!Data.bool(Data.section(migrated,"equip"),"allowUpgradeLoss"),"migration enabled new actions");
-            Data.section(migrated,"support").put("autoBuyPotion",true);rejects(()->LegacyBridge.validateActivation(migrated));Data.section(Data.section(migrated,"support"),"potion").putAll(Map.of("hpItem",1,"maxUnitPrice",100));LegacyBridge.validateActivation(migrated);
+            Data.section(migrated,"support").put("autoBuyPotion",true);
+            var oldPotion=Data.section(Data.section(migrated,"support"),"potion");
+            oldPotion.putAll(Map.of("hpItem",1,"maxUnitPrice",100,"buyTo",1));
+            var upgraded=Profiles.validate("01",migrated,Map.of(),Map.of(),Set.of("Bokken"));
+            check(!Data.section(upgraded,"support").containsKey("autoBuyPotion")&&!Data.section(Data.section(upgraded,"support"),"potion").containsKey("hpItem"),"removed purchase settings survived migration");
+            LegacyBridge.validateActivation(upgraded);
             Data.section(migrated,"combat").put("books",List.of(Map.of("item",90,"minLevel",20,"school",6,"gender",2)));Profiles.validate("01",migrated,Map.of(),Map.of(),Set.of("Bokken"));
             Data.section(migrated,"combat").put("books",List.of(Map.of("item",90,"minLevel",20,"school",6,"gender",2,"guess",true)));rejects(()->Profiles.validate("01",migrated,Map.of(),Map.of(),Set.of("Bokken")));
-            Data.section(Data.section(migrated,"support"),"potion").put("buyTo",1);rejects(()->Profiles.validate("01",migrated,Map.of(),Map.of(),Set.of("Bokken")));
         });
         test("observed store: per-server evidence, strict keys, conflict quarantine and owner-only persistence",()->{
             Path root=Files.createTempDirectory("nso-observed");var store=new ObservedCatalog(root);store.merge("Bokken","books",book(99));
@@ -49,6 +53,30 @@ public final class ObservedTests {
                 var p=Profiles.defaults("01");Data.section(p,"account").put("username","fixture");Data.section(Data.section(p,"support"),"potion").put("monitor",true);Data.section(p,"support").put("onPotionLow","STOP_GRIND");m.save("01",p);m.start("01");m.tick();m.tick();
                 check("POTION_LOW".equals(Data.map(m.statuses().get(0)).get("reason")),"did not hold grinding");check(m.events("01",0).stream().filter(e->"POTION_LOW".equals(e.get("code"))).count()==1,"shortage event flooded");check(commands.stream().filter(c->"deactivate".equals(c.get("cmd"))).count()==1,"deactivate repeated");
                 snapshot.put("hpPotions",2);m.tick();check(commands.stream().anyMatch(c->"applyConfig".equals(c.get("cmd"))),"did not resume after refill");
+            }
+        });
+        for(String failure:List.of("BAD_PASSWORD","FORGE_DISCONNECTED"))test("no automatic retry after "+failure,()->{
+            var snapshot=new LinkedHashMap<String,Object>(Map.of("inGame",true,"hp",100,"level",50,"map",1,"zone",0));
+            var starts=new java.util.concurrent.atomic.AtomicInteger();
+            var clock=new java.util.concurrent.atomic.AtomicLong(100000);
+            Worker worker=new Worker(){
+                boolean alive;
+                public void start(){alive=true;starts.incrementAndGet();}
+                public boolean alive(){return alive;}
+                public void close(){alive=false;}
+                public Map<String,Object> request(Map<String,Object> cmd){
+                    return Map.of("result","snapshot".equals(cmd.get("cmd"))?snapshot:Map.of("buffActive",false));
+                }
+            };
+            try(var m=new SlotManager(Files.createTempDirectory("nso-no-replay"),id->worker,new Secrets.Memory(),true,clock::get)){
+                var p=Profiles.defaults("01");Data.section(p,"account").put("username","fixture");
+                m.save("01",p);m.start("01");
+                if(failure.equals("FORGE_DISCONNECTED")){
+                    snapshot.put("forge",Map.of("running",true));m.tick();snapshot.remove("forge");
+                }else snapshot.put("fatalError","BAD_PASSWORD");
+                snapshot.put("inGame",false);m.tick();clock.addAndGet(60000);m.tick();
+                var row=Data.map(m.statuses().get(0));
+                check(starts.get()==1&&failure.equals(row.get("error"))&&"ERROR".equals(row.get("state")),"unexpected reconnect "+row.get("error"));
             }
         });
         test("school selection: stop at native wait state, one event, explicit class continues original task",()->{

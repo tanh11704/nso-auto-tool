@@ -6,6 +6,25 @@ import java.util.*;
 final class LegacyObservation implements ObservedHooks.Sink {
     private final LegacyInventory inventory;
     private boolean enabled;
+    private int foodAttemptMap=-1;
+    private boolean nativeFood;
+    synchronized boolean nativeFood(boolean requested) {
+        nativeFood=requested;
+        return requested&&foodAttemptMap<0;
+    }
+    synchronized void checkFoodMap()throws Exception {
+        if(foodAttemptMap>=0&&(short)inventory.r.get("cF","W",short.class,null)!=foodAttemptMap){
+            foodAttemptMap=-1;
+            if(nativeFood)inventory.r.put("aM","bO",boolean.class,null,true);
+        }
+    }
+    // B.aV runs on every auto cycle. Its native purchase has no acknowledgement gate.
+    private void limitFood(int shop)throws Exception {
+        int[] constants=(int[])inventory.r.get("B","$np_R33OHJ",int[].class,null);
+        if(shop!=constants[15])return;
+        foodAttemptMap=(short)inventory.r.get("cF","W",short.class,null);
+        inventory.r.put("aM","bO",boolean.class,null,false);
+    }
     private String status="OFF";
     private long seq,detailsAt,routeBlockedUntil;
     private final ArrayDeque<Map<String,Object>> records=new ArrayDeque<>();
@@ -19,6 +38,7 @@ final class LegacyObservation implements ObservedHooks.Sink {
     private Class<?> type(String name)throws Exception{return inventory.r.type(name);}
     @Override public synchronized void failed(){pending=null;route=null;enabled=false;status="OBSERVATION_READ_FAILED";}
     @Override public synchronized void before(int kind,int[] args)throws Exception {
+        if(nativeFood&&kind==2&&!enabled)limitFood(args[0]);
         if(!enabled)return;
         if(inventory.r.get("B","c",type("c"),null)!=null){pending=null;return;}
         long now=System.currentTimeMillis();var world=inventory.world();

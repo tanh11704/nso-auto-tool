@@ -25,7 +25,16 @@ public final class LegacyGuardAgent {
             @Override public byte[] transform(ClassLoader loader,String name,Class<?> redef,
                                                ProtectionDomain domain,byte[] bytes) {
                 try {
-                    if ("bK".equals(name)) {byte[] patched=ObservedPatch.patch(bytes);observationHooked=true;return patched;}
+                    if ("n".equals(name)&&Boolean.getBoolean("nso.desktop")&&loader instanceof org.microemu.app.classloader.MIDletClassLoader){
+                        if(loader instanceof org.microemu.app.classloader.MIDletClassLoader midlet)
+                            midlet.disableClassPreporcessing(ObservedHooks.class);
+                        return ObservedPatch.menu(bytes);
+                    }
+                    if ("bK".equals(name)) {
+                        // The MIDlet loader isolates game classes. Delegate this callback to the worker's loader.
+                        if(loader instanceof org.microemu.app.classloader.MIDletClassLoader midlet)
+                            midlet.disableClassPreporcessing(ObservedHooks.class);
+                        byte[] patched=ObservedPatch.patch(bytes);observationHooked=true;return patched;}
                     if ("bv".equals(name)) { byte[] patched=blockFetch(bytes); fetchBlocked=true; return patched; }
                     if (hideHud&&"bP".equals(name)) { byte[] patched=hideHud(bytes); hudHidden=true; return patched; }
                     return null;

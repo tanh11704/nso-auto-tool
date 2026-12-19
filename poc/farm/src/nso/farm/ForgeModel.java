@@ -97,8 +97,8 @@ final class ForgeModel {
             int required=table(rate,target.level),money=table(cost,target.level),cap=table("ae",target.level),goldCost=careful?table("af",target.level):0;
             valid&=required>0&&money>=0&&cap>=0&&goldCost>=0;
             if(valid){
-                long raw=power*100/required;int chance=(int)Math.min(raw,cap);
-                if(careful)chance=(int)(chance*1.5);
+                long raw=power*100/required;int chance=AutoUpgradePlanner.ceiling((int)Math.min(raw,cap),careful);
+                out.put("ceiling",AutoUpgradePlanner.ceiling(cap,careful));
                 out.put("successPercent",chance);out.put("stoneRatioPercent",raw);out.put("moneyCost",money);out.put("goldCost",goldCost);
                 out.put("enoughMoney",(long)yen+xu>=money&&gold>=goldCost);
             }

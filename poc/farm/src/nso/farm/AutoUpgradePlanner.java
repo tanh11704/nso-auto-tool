@@ -20,13 +20,16 @@ final class AutoUpgradePlanner {
     }
 
     private AutoUpgradePlanner(){}
+    static int ceiling(int base,boolean careful){return careful?base*3/2:base;}
 
     static Plan stop(String reason){return new Plan(null,List.of(),null,false,0,0,0,0,reason);}
 
     static Plan plan(List<Gear> bagGear,List<Stone> stones,List<Insurance> insurances,Tables tables,int maxMaterialSlots,int yen,int xu,int gold,Map<String,Object> forgeCfg){
         int targetLevel=Data.integer(forgeCfg,"targetLevel",1,16);
-        int minSuccess=Data.integer(forgeCfg,"minSuccessPercent",1,100);
+
         int maxStoneLevel=Data.integer(forgeCfg,"maxStoneLevel",1,12);
+        boolean yenOnly=Data.bool(forgeCfg,"yenOnly");
+        if(yenOnly&&Data.bool(forgeCfg,"useCareful"))return stop("FORGE_YEN_ONLY");
         boolean useCareful=Data.bool(forgeCfg,"useCareful");
         boolean useInsurance=Data.bool(forgeCfg,"useInsurance");
         int insuranceFrom=Data.integer(forgeCfg,"insuranceFromLevel",1,16);
@@ -58,7 +61,7 @@ final class AutoUpgradePlanner {
                 if(firstFailure.isEmpty())firstFailure="FORGE_TABLE_UNAVAILABLE";
                 continue;
             }
-            long totalMoney=(long)yen+xu;
+            long totalMoney=(long)yen+(yenOnly?0:xu);
             if(totalMoney<moneyCost||(long)yen-moneyCost<reserveYen&&totalMoney-moneyCost<reserveYen){
                 if(firstFailure.isEmpty())firstFailure="FORGE_FUNDS_REQUIRED";
                 continue;
@@ -67,11 +70,7 @@ final class AutoUpgradePlanner {
                 if(firstFailure.isEmpty())firstFailure="FORGE_FUNDS_REQUIRED";
                 continue;
             }
-            int maxChance=useCareful?(int)(cap*1.5):cap;
-            if(maxChance<minSuccess){
-                if(firstFailure.isEmpty())firstFailure="FORGE_CHANCE_BELOW_MIN";
-                continue;
-            }
+            int maxChance=ceiling(cap,useCareful);
             Insurance ins=null;
             if(useInsurance&&g.level()>=insuranceFrom){
                 if(insurances.isEmpty()){
@@ -85,23 +84,24 @@ final class AutoUpgradePlanner {
                 if(firstFailure.isEmpty())firstFailure="FORGE_STONES_INSUFFICIENT";
                 continue;
             }
-            int desiredRaw=useCareful?Math.min(cap,(int)Math.ceil(minSuccess/1.5)):Math.min(cap,minSuccess);
-            long neededPower=(long)Math.ceil(desiredRaw*(double)req/100.0);
+
             List<Stone> eligible=new ArrayList<>();
             for(Stone s:stones){
                 int w=tables.weight(s.template());
                 if(s.stoneLevel()<=maxStoneLevel&&w>0)eligible.add(new Stone(s.slot(),s.template(),s.stoneLevel(),w));
             }
-            List<Stone> chosen=selectStones(eligible,stoneCap,neededPower);
+            var recipe=g.kind()==1&&!useCareful&&Boolean.TRUE.equals(forgeCfg.get("preferWeaponRecipe"))
+                ?WeaponRecipe.match(g.level(),tables.weights(),req,cap):null;
+            List<Stone> chosen=recipe==null?List.of():recipe.pick(eligible,stoneCap);
+            if(chosen.isEmpty())chosen=selectStones(eligible,stoneCap,((long)cap*req+99)/100);
             if(chosen.isEmpty()){
                 if(firstFailure.isEmpty())firstFailure="FORGE_STONES_INSUFFICIENT";
                 continue;
             }
             long power=0;for(Stone s:chosen)power+=s.weight();
             int raw=(int)(power*100L/req);
-            int chance=(int)Math.min(raw,cap);
-            if(useCareful)chance=(int)(chance*1.5);
-            if(chance<minSuccess){
+            int chance=ceiling(Math.min(raw,cap),useCareful);
+            if(chance<maxChance){
                 if(firstFailure.isEmpty())firstFailure="FORGE_STONES_INSUFFICIENT";
                 continue;
             }
@@ -117,36 +117,24 @@ final class AutoUpgradePlanner {
     /** Picks up to {@code cap} stones reaching {@code neededPower} while minimizing wasted stone power. */
     private static List<Stone> selectStones(List<Stone> eligible,int cap,long neededPower){
         if(eligible.isEmpty()||cap<=0||neededPower<=0)return List.of();
-        List<Stone> asc=new ArrayList<>(eligible);
-        asc.sort(Comparator.comparingInt(Stone::weight).thenComparingInt(Stone::slot));
-        long maxPossible=0;
-        for(int i=asc.size()-1,used=0;i>=0&&used<cap;i--,used++)maxPossible+=asc.get(i).weight();
-        if(maxPossible<neededPower)return List.of();
-
-        List<Stone> pool=new ArrayList<>(asc);
-        List<Stone> chosen=new ArrayList<>();
-        long sum=0;
-        while(sum<neededPower&&chosen.size()<cap&&!pool.isEmpty()){
-            long rem=neededPower-sum;
-            Stone best=null;
-            // If a single remaining stone already covers the gap, prefer the smallest one that fits.
-            for(Stone s:pool){
-                if(s.weight()>=rem){best=s;break;}
+        // Compare every one-stone finish against filling the gap with smaller stones.
+        // In the native base-four grades this avoids consuming a large stone unnecessarily.
+        List<Stone> sorted=new ArrayList<>(eligible);
+        sorted.sort(Comparator.comparingInt(Stone::weight).reversed().thenComparingInt(Stone::slot));
+        List<Stone> prefix=new ArrayList<>(),best=List.of();
+        long sum=0,bestSum=Long.MAX_VALUE;
+        for(Stone stone:sorted){
+            if(prefix.size()==cap)break;
+            long next=sum+stone.weight();
+            if(next>=neededPower){
+                if(next<bestSum||next==bestSum&&prefix.size()+1<best.size()){
+                    best=new ArrayList<>(prefix);best.add(stone);bestSum=next;
+                }
+                if(next==neededPower)break;
+            }else{
+                prefix.add(stone);sum=next;
             }
-            if(best==null)best=pool.get(pool.size()-1);
-            pool.remove(best);
-            chosen.add(best);
-            sum+=best.weight();
         }
-        if(sum<neededPower)return List.of();
-        // Drop any redundant smaller stones if the target is still met.
-        chosen.sort(Comparator.comparingInt(Stone::weight));
-        for(int i=0;i<chosen.size();){
-            if(sum-chosen.get(i).weight()>=neededPower){
-                sum-=chosen.get(i).weight();
-                chosen.remove(i);
-            }else i++;
-        }
-        return chosen;
+        return best;
     }
 }

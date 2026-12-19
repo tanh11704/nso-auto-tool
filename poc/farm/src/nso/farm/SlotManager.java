@@ -23,7 +23,7 @@ public final class SlotManager implements AutoCloseable {
     /** Upper bound for a wait the game itself asks for ("vui lòng chờ N giây/phút"). */
     static final long LOGIN_WAIT_MAX_MS=30*60_000L;
     private static final java.util.regex.Pattern LOGIN_WAIT=java.util.regex.Pattern.compile("(?:cho|doi|sau)\\D{0,30}?(\\d{1,5})\\s*(giay|phut|s|p)\\b");
-    private static final Set<String> TERMINAL=Set.of("BAD_PASSWORD","ACCOUNT_LOCKED","SELF_HOME_UNKNOWN","PROXY_DOWN","PROXY_AUTH_FAILED","PROXY_CREDENTIALS_REQUIRED","PROXY_DNS_FAILED","PROXY_NOT_FOUND","ARTIFACT_PIN_MISMATCH","NETWORK_GATE_P5","CHARACTER_SELECTION_REQUIRED","CHARACTER_NOT_FOUND","NO_CHARACTER","MANUAL_VERIFICATION_REQUIRED","FAN_CLASS_REQUIRED","SKILL_NOT_LEARNED","RECONFIGURE_REQUIRED","CREDENTIALS_REQUIRED","PINNED_SERVER_CHANGED","LEGACY_FETCH_GUARD_REQUIRED","UNSUPPORTED_SETTING","UNSUPPORTED_COMBAT_SETTING","UNSUPPORTED_FOOD_SETTING","UNSUPPORTED_FOOD_LEVEL","FOOD_LEVEL_NOT_BUYABLE","SUPPORT_SKILL_GRINDER_ONLY","HUD_PATCH_FAILED","INVALID_SCREEN_SIZE","UNSUPPORTED_LOOT_FILTER","UNSUPPORTED_FAR_BUFF","UNSUPPORTED_MOB_FILTER","UNSUPPORTED_POINTS_SETTING","UNSUPPORTED_POTION_SETTING","UNSUPPORTED_AUTO_EQUIP","UNSUPPORTED_SKILL_LEARN","PURCHASE_CONFIG_REQUIRED","OBSERVED_DATA_INVALID","OBSERVATION_HOOK_REQUIRED","LEGACY_RECOVERY_CANNOT_BE_DISABLED","P5_WINDOW_EXPIRED","P5_PROFILE_CHANGED","P5_SINGLE_SLOT_ONLY","P5_DIRECT_ONLY","SECONDARY_ACCOUNT_CONFIRMATION_REQUIRED","SERVER_OWNERSHIP_UNVERIFIED","MOD_NOT_FOUND","MOD_HASH_MISMATCH","MOD_REQUIRES_LIVE_MODE","ACCOUNT_NOT_FOUND","INVALID_MOD_ID");
+    private static final Set<String> TERMINAL=Set.of("FORGE_DISCONNECTED","BAD_PASSWORD","ACCOUNT_LOCKED","SELF_HOME_UNKNOWN","PROXY_DOWN","PROXY_AUTH_FAILED","PROXY_CREDENTIALS_REQUIRED","PROXY_DNS_FAILED","PROXY_NOT_FOUND","ARTIFACT_PIN_MISMATCH","NETWORK_GATE_P5","CHARACTER_SELECTION_REQUIRED","CHARACTER_NOT_FOUND","NO_CHARACTER","MANUAL_VERIFICATION_REQUIRED","FAN_CLASS_REQUIRED","SKILL_NOT_LEARNED","RECONFIGURE_REQUIRED","CREDENTIALS_REQUIRED","PINNED_SERVER_CHANGED","LEGACY_FETCH_GUARD_REQUIRED","UNSUPPORTED_SETTING","UNSUPPORTED_COMBAT_SETTING","UNSUPPORTED_FOOD_SETTING","UNSUPPORTED_FOOD_LEVEL","FOOD_LEVEL_NOT_BUYABLE","SUPPORT_SKILL_GRINDER_ONLY","HUD_PATCH_FAILED","INVALID_SCREEN_SIZE","UNSUPPORTED_LOOT_FILTER","UNSUPPORTED_FAR_BUFF","UNSUPPORTED_MOB_FILTER","UNSUPPORTED_POINTS_SETTING","UNSUPPORTED_POTION_SETTING","UNSUPPORTED_AUTO_EQUIP","UNSUPPORTED_SKILL_LEARN","PURCHASE_CONFIG_REQUIRED","OBSERVED_DATA_INVALID","OBSERVATION_HOOK_REQUIRED","LEGACY_RECOVERY_CANNOT_BE_DISABLED","P5_WINDOW_EXPIRED","P5_PROFILE_CHANGED","P5_SINGLE_SLOT_ONLY","P5_DIRECT_ONLY","SECONDARY_ACCOUNT_CONFIRMATION_REQUIRED","SERVER_OWNERSHIP_UNVERIFIED","MOD_NOT_FOUND","MOD_HASH_MISMATCH","MOD_REQUIRES_LIVE_MODE","ACCOUNT_NOT_FOUND","INVALID_MOD_ID");
     public static final class InputRateLimitException extends IllegalStateException {
         public InputRateLimitException() { super("INPUT_RATE_LIMIT"); }
     }
@@ -47,7 +47,7 @@ public final class SlotManager implements AutoCloseable {
         long loginDeadline,observedAt;
         Integer lastHp,lastLevel;long lastPointsSpent;
         long deadSince=-1,reviveRequestedAt=-1,selfVillageRequests;boolean reviveFailed,selfReviveFailed;
-        boolean bagFull,safetyPaused,deathStopped,deathLimitNotified,potionLow,resupplying,villageVisit;long observedCursor,actionCursor,forgeCursor;
+        boolean forging,bagFull,safetyPaused,deathStopped,deathLimitNotified,potionLow,resupplying,villageVisit;long observedCursor,actionCursor,forgeCursor;
         final DeathTracker deaths=new DeathTracker();
         Map<String,Object> homeAnchor=Map.of();
         int retries;
@@ -353,7 +353,7 @@ public final class SlotManager implements AutoCloseable {
             }
             if(!fake)startPolicy.check(s.profile);
             s.state=State.STARTING;
-            s.worker=factory.create(s.id);s.lastPointsSpent=0;s.observedCursor=0;s.actionCursor=0;s.resupplying=false;s.pointsPaused.clear();
+            s.worker=factory.create(s.id);s.forgeCursor=0;s.forging=false;s.lastPointsSpent=0;s.observedCursor=0;s.actionCursor=0;s.resupplying=false;s.pointsPaused.clear();
             s.worker.display(Data.section(s.profile,"display"));
             String modId=Data.str(Data.section(s.profile,"game"),"mod");
             if(!modId.isEmpty()){
@@ -388,6 +388,10 @@ public final class SlotManager implements AutoCloseable {
 
         s.snapshot=Data.map(ProcessWorker.result(s.worker.snapshot()));
         s.observedAt=clock.getAsLong();
+        if(s.snapshot.get("forge") instanceof Map<?,?> state){
+            if("FORGE_DISCONNECTED".equals(state.get("lastReason")))throw new IllegalStateException("FORGE_DISCONNECTED");
+            s.forging=Boolean.TRUE.equals(state.get("running"));
+        }
         if(s.snapshot.get("homeAnchor") instanceof Map<?,?> anchor&&!anchor.isEmpty())s.homeAnchor=Data.copy(Data.map(anchor));
         learnBuffEffects(s);
         if(s.snapshot.get("fatalError") instanceof String fatal&&(TERMINAL.contains(fatal)||"MAINTENANCE".equals(fatal))){
@@ -443,7 +447,7 @@ public final class SlotManager implements AutoCloseable {
         observeDeathLimit(s);
         reviveTimeout(s);
         observeBag(s);
-        if(runResupply(s)){s.state=State.RUNNING;s.reason="BUYING_SUPPLIES";return;}
+        if(runResupply(s)){s.state=State.RUNNING;s.reason=s.forging?"FORGE_RUNNING":"BUYING_SUPPLIES";return;}
         if(s.snapshot.get("forge") instanceof Map<?,?> fg&&Boolean.TRUE.equals(fg.get("running"))){s.state=State.RUNNING;s.reason="FORGE_RUNNING";return;}
         if(s.snapshot.get("automation") instanceof Map<?,?> action&&Boolean.TRUE.equals(action.get("busy"))&&!s.resupplying){s.state=State.RUNNING;s.reason="ITEM_ACTION_PENDING";return;}
         if("GRINDER".equals(s.profile.get("role"))&&!s.bagFull&&!s.deathStopped&&activeQuest(s)==null&&s.progressionMap<0
@@ -563,7 +567,7 @@ public final class SlotManager implements AutoCloseable {
     }
     private void observePotionLow(Slot s)throws Exception {
         var support=Data.section(s.profile,"support");var cfg=Data.section(support,"potion");
-        if(!Data.bool(cfg,"monitor")&&!Data.bool(support,"autoBuyPotion")){s.potionLow=false;return;}
+        if(!Data.bool(cfg,"monitor")){s.potionLow=false;return;}
         int threshold=Data.integer(cfg,"lowBelow",0,100);boolean low=false;
         if(Data.bool(Data.section(support,"autoHp"),"enabled")&&s.snapshot.getOrDefault("hpPotionsUsable",s.snapshot.get("hpPotions")) instanceof Number n&&n.intValue()<=threshold)low=true;
         if(Data.bool(Data.section(support,"autoMp"),"enabled")&&s.snapshot.getOrDefault("mpPotionsUsable",s.snapshot.get("mpPotions")) instanceof Number n&&n.intValue()<=threshold)low=true;
@@ -573,11 +577,14 @@ public final class SlotManager implements AutoCloseable {
     private boolean runResupply(Slot s)throws Exception {
         if(!"GRINDER".equals(s.profile.get("role")))return false;
         var support=Data.section(s.profile,"support");var forgeCfg=Data.section(s.profile,"forge");
-        boolean buyWanted=Data.bool(support,"autoBuyPotion")||(Data.bool(support,"autoBuyFood")&&Data.bool(Data.section(support,"foodPurchase"),"enabled"));
+        boolean buyWanted=(Data.bool(support,"autoBuyFood")&&Data.bool(Data.section(support,"foodPurchase"),"enabled"));
         boolean forgeWanted=Data.bool(forgeCfg,"enabled")&&Data.bool(forgeCfg,"runAtVillage");
         if(!buyWanted&&!forgeWanted)return false;
         var quest=activeQuest(s);if(!s.resupplying&&s.applied&&!s.villageVisit&&(quest==null||quest.phase()!=DailyQuestController.Phase.RETURNING))return false;
+        if(forgeWanted)s.forging=true; // A lost start reply must not cause a second submission.
         var result=Data.map(ProcessWorker.result(s.worker.request(Map.of("cmd","resupply","profile",effectiveProfile(s),"observed",observedHints(s)))));
+        s.forging=Boolean.TRUE.equals(result.get("forging"));
+        if(result.get("forgeSkipped") instanceof String reason)event(s,"FORGE_SKIPPED",Map.of("result",reason));
         s.villageVisit=false;s.resupplying=Boolean.TRUE.equals(result.get("busy"));if(Boolean.TRUE.equals(result.get("deactivated"))){s.applied=false;s.lastBuff=null;}return s.resupplying;
     }
     public synchronized Map<String,Object> observations(String server)throws Exception{requireServer(server);return observed.get(server);}
@@ -742,7 +749,9 @@ public final class SlotManager implements AutoCloseable {
         if("start".equals(action)){
             if(activeQuest(s)!=null)throw new IllegalStateException("QUEST_ALREADY_RUNNING");
             if(s.snapshot.get("automation") instanceof Map<?,?> a&&Boolean.TRUE.equals(a.get("busy")))throw new IllegalStateException("ITEM_ACTION_PENDING");
-            return Data.map(ProcessWorker.result(s.worker.request(Map.of("cmd","forge","action","start"))));
+            var result=Data.map(ProcessWorker.result(s.worker.request(Map.of("cmd","forge","action","start"))));
+            s.forging=true;
+            return result;
         }
         if("stop".equals(action))return Data.map(ProcessWorker.result(s.worker.request(Map.of("cmd","forge","action","stop"))));
         throw new IllegalArgumentException("UNSUPPORTED_FORGE_ACTION");
@@ -877,6 +886,8 @@ public final class SlotManager implements AutoCloseable {
     private static int number(Map<String,Object> m,String k,int fallback){return m.get(k) instanceof Number n?n.intValue():fallback;}
     public synchronized List<Map<String,Object>> events(String id,long since){required(id);return events.since(id,since);}
     private void fail(Slot s,String error){
+        // A dropped reply can mean the server already spent the materials. Never replay on reconnect.
+        if(s.forging){error="FORGE_DISCONNECTED";s.forging=false;}
         s.reason="";
         event(s,"DISCONNECTED",Map.of("error",error));
         if(error.startsWith("PROXY_"))event(s,error,Map.of());

@@ -33,8 +33,8 @@ let map=input('progression.bands.0.map');map.value='2';map.onchange();assert.equ
 let min=input('progression.bands.0.minLevel'),max=input('progression.bands.0.maxLevel');min.value='46';min.onchange();max=input('progression.bands.0.maxLevel');max.value='50';max.onchange();
 current.support.onDeathLimit='LOWER_MAP';featureFields();assert.equal(input('support.onDeathLimit').value,'LOWER_MAP');
 assert.match(text($('featureFields')),/Chưa có số liệu/);
-for(const path of ['support.autoBuyPotion','equip.autoEquip','combat.autoLearn'])assert.ok(!input(path).disabled,'supported control is editable: '+path);
-current.support.autoBuyPotion=true;featureFields();assert.equal(Boolean(input('support.autoBuyPotion').disabled),false,'purchase control stays editable');input('support.autoBuyPotion').checked=false;input('support.autoBuyPotion').onchange();
+for(const path of ['equip.autoEquip','combat.autoLearn'])assert.ok(!input(path).disabled,'supported control is editable: '+path);
+assert.ok(!input('support.autoBuyPotion'),'potion purchase control is removed');
 let potential=input('points.potentialPlan.chakra');potential.value='100';potential.onchange();assert.equal(current.points.potentialPlan.chakra,100);
 let ids=all($('featureFields'),n=>n.dataset?.skillIds)[0];ids.value='2, 3';ids.onchange();assert.equal(JSON.stringify(current.combat.skillBar),'[2,3]','skill IDs must be numbers');
 featureFields();let mode=all($('featureFields'),n=>n.dataset?.skillMode)[0];mode.value='AUTO';mode.onchange();assert.equal(current.combat.skillBar,'AUTO');

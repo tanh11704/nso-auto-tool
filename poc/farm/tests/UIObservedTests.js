@@ -37,7 +37,7 @@ const button=label=>all($('featureFields'),n=>n.tag==='button'&&n.textContent===
 const input=path=>all($('featureFields'),n=>n.dataset?.path===path)[0];
 assert.equal(current.support.potion.monitor,false);assert.equal(current.support.autoBuyPotion,false);assert.equal(current.equip.allowUpgradeLoss,false);
 button('Thêm sách vào danh sách trắng').onclick();assert.equal(current.combat.books.length,1);assert.equal(current.combat.books[0].school,6);assert.match(text($('featureFields')),/Mô tả do server gửi/);
-input('support.potion.maxUnitPrice').value='100';input('support.potion.maxUnitPrice').onchange();assert.equal(current.support.potion.maxUnitPrice,100);
+input('support.foodPurchase.maxUnitPrice').value='100';input('support.foodPurchase.maxUnitPrice').onchange();assert.equal(current.support.foodPurchase.maxUnitPrice,100);
 input('combat.autoSkillOrder').value='AREA';input('combat.autoSkillOrder').onchange();assert.equal(current.combat.autoSkillOrder,'AREA');
 assert.match(text($('featureFields')),/Chưa đủ dữ liệu sát thương/);
 console.log('PASS observation UI: purchase/monitor opt-in, explicit caps, school-specific book whitelist, descriptions, area priority without fake DPS');

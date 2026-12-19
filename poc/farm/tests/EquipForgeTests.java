@@ -101,17 +101,20 @@ public final class EquipForgeTests {
             var lowYen=AutoUpgradePlanner.plan(List.of(boundWeapon),stones,List.of(),tables,10,6000,0,0,cfg);
             check("FORGE_FUNDS_REQUIRED".equals(lowYen.stopReason()),"expected funds refusal got "+lowYen.stopReason());
 
+            check(!AutoUpgradePlanner.plan(List.of(boundWeapon),stones,List.of(),tables,10,6000,999999,0,cfg).ready(),"xu covered yen reserve");
             // Target level 4 when weapon is level 4 => FORGE_DONE
             var atTarget=new AutoUpgradePlanner.Gear(0,800,1,4,12,true,"Kiếm");
             var done=AutoUpgradePlanner.plan(List.of(atTarget),stones,List.of(),tables,10,50000,0,0,cfg);
             check("FORGE_DONE".equals(done.stopReason()),"expected FORGE_DONE got "+done.stopReason());
 
-            // Careful mode unlocks level 4 (cap=60 < minSuccess=80 normal, 60*1.5=90 careful)
+            // The cap changes with the current level, regardless of old profile thresholds.
             var lv4=new AutoUpgradePlanner.Gear(0,800,1,4,12,true,"Kiếm");
-            cfg.put("targetLevel",6);
+            cfg.put("targetLevel",6);cfg.put("maxStoneLevel",5);
             var normalLow=AutoUpgradePlanner.plan(List.of(lv4),List.of(new AutoUpgradePlanner.Stone(5,4,5,810)),List.of(),tables,10,50000,0,20,cfg);
-            check("FORGE_CHANCE_BELOW_MIN".equals(normalLow.stopReason()),"expected chance below min got "+normalLow.stopReason());
+            check(normalLow.ready()&&normalLow.successPercent()==60,"new cap ignored");
             cfg.put("useCareful",true);cfg.put("maxStoneLevel",5);
+            check("FORGE_YEN_ONLY".equals(AutoUpgradePlanner.plan(List.of(lv4),stones,List.of(),tables,10,50000,0,20,cfg).stopReason()),"careful spent gold");
+            cfg.put("yenOnly",false);
             var carefulOk=AutoUpgradePlanner.plan(List.of(lv4),List.of(new AutoUpgradePlanner.Stone(5,4,5,810)),List.of(),tables,10,50000,0,20,cfg);
             check(carefulOk.ready()&&carefulOk.careful()&&carefulOk.goldCost()==10&&carefulOk.successPercent()==90,"careful plan failed: "+carefulOk);
         });
@@ -202,6 +205,7 @@ public final class EquipForgeTests {
         PacketMappingTests.r=r;
         PacketMappingTests.world();
         Object self=PacketMappingTests.self;
+        r.put("aM","cw",int.class,self,50);r.put("aM","cr",int.class,self,0);
         Object[] bag=(Object[])Array.newInstance(r.type("aT"),32);
         r.put("aM","b",r.type("[LaT;"),self,bag);
         r.put("aM","de",int.class,self,100_000);r.put("aM","dc",int.class,self,0);r.put("aM","df",int.class,self,0);
@@ -232,11 +236,25 @@ public final class EquipForgeTests {
         check(bag0!=null&&bag0.options().size()==2,"options missing from LegacyInventory.Item");
         check(bag0.options().get(0).active()&&!bag0.options().get(1).active(),"upgrade=0 must activate type=0 and keep type=3 (+4) inactive");
 
+        Object template=PacketMappingTests.construct("bf");
+        r.put("bf","fc",int.class,template,6);
+        Object[] templates=(Object[])Array.newInstance(r.type("bf"),1);templates[0]=template;
+        r.put("cD","a",r.type("[Lbf;"),null,templates);
+        Object npc=r.type("cD").getConstructor(int.class,int.class,int.class,int.class,int.class).newInstance(0,0,100,100,0);
+        Object npcs=PacketMappingTests.construct("cu");PacketMappingTests.add(npcs,npc);
+        r.put("bP","V",r.type("cu"),null,npcs);
+        var timeout=new AutoUpgradeController(r,inv,()->{});
         var ctrl=new AutoUpgradeController(r,inv,()->{});
         var profile=Profiles.defaults("01");
         Data.section(profile,"forge").putAll(Map.of("enabled",true,"targetLevel",2,"minSuccessPercent",80,"maxStoneLevel",4,"itemKinds",List.of(1),"reserveYen",0));
         PacketMappingTests.clear(PacketMappingTests.queue);
+        timeout.start(profile,0);
+        timeout.tick(profile,10000);
+        check("FORGE_NPC_TIMEOUT".equals(timeout.telemetry().get("lastReason"))&&bag[0]==gearBound,"NPC timeout moved gear");
         ctrl.start(profile,1000L);
+        ctrl.tick(profile,1000L);
+        check("WAITING_SMITH".equals(ctrl.telemetry().get("phase")),"submitted without blacksmith");
+        smithReply(r);
         ctrl.tick(profile,1000L);
         check(ctrl.running()&&"WAITING_ACK".equals(ctrl.telemetry().get("phase")),"controller did not enter WAITING_ACK");
         check(PacketMappingTests.packets().stream().anyMatch(p->{try{return PacketMappingTests.command(p)==21;}catch(Exception e){return false;}}),"real packet 21 not enqueued");
@@ -250,8 +268,66 @@ public final class EquipForgeTests {
         ctrl.tick(profile,2000L);
         check(((Number)ctrl.telemetry().get("successes")).intValue()==1,"success count not incremented");
         ctrl.stop("STOPPED");
+        var cfg=Data.section(profile,"forge");
+        cfg.put("targetSlot",0);cfg.put("targetItem",801);
+        rejects(()->ctrl.start(profile,3000),"FORGE_TARGET_CHANGED");
+        cfg.put("targetItem",800);cfg.put("stopOnFailStreak",1);
+        Object decoy=makeItem(r,bag,5,800,1,"Same template",true,0,List.of());
+        Object[] worn=(Object[])Array.newInstance(r.type("aT"),16);
+        r.put("aM","d",r.type("[LaT;"),self,worn);
+        for(String scenario:List.of("FAIL_STREAK","DOWNGRADED","NO_ACK","DISCONNECTED","RESTORE")){
+            boolean restore=scenario.equals("RESTORE");
+            cfg.put("fromEquipment",restore);cfg.put("targetSlot",restore?1:0);
+            r.put("aT","eT",int.class,gearBound,1);
+            r.put("aT","eQ",int.class,gearBound,restore?1:0);
+            bag[0]=restore?null:gearBound;worn[1]=restore?gearBound:null;
+            bag[2]=stone;bag[5]=decoy;
+            r.invoke("a","k",void.class,null,new Class<?>[0]);
+            r.put("bP","d",r.type("aT"),null,null);
+            Arrays.fill((Object[])r.get("bP","G",r.type("[LaT;"),null),null);
+            var c=new AutoUpgradeController(r,inv,()->{});
+            PacketMappingTests.clear(PacketMappingTests.queue);
+            c.start(profile,5000);
+            smithReply(r);
+            if(restore)c.tick(profile,5050);
+            if(restore){
+                check("REMOVING".equals(c.telemetry().get("phase"))&&!PacketMappingTests.packets().isEmpty(),"remove request missing");
+                c.tick(profile,5100);check("REMOVING".equals(c.telemetry().get("phase")),"did not wait for removal");
+                worn[1]=null;bag[0]=gearBound;r.put("aT","eQ",int.class,gearBound,0);
+                r.invoke("a","k",void.class,null,new Class<?>[0]);
+            }
+            c.tick(profile,5500);
+            check("WAITING_ACK".equals(c.telemetry().get("phase"))&&r.get("bP","d",r.type("aT"),null)==gearBound,"wrong item "+c.telemetry());
+            if(scenario.equals("DISCONNECTED")){
+                c.disconnected();c.tick(profile,6000);
+                check(((Number)c.telemetry().get("attempts")).intValue()==0,"invented a response");
+            }else if(scenario.equals("NO_ACK")){
+                c.tick(profile,35500);
+            }else{
+                r.put("aT","eT",int.class,gearBound,restore?2:scenario.equals("DOWNGRADED")?0:1);
+                Arrays.fill((Object[])r.get("bP","G",r.type("[LaT;"),null),null);
+                r.invoke("a","k",void.class,null,new Class<?>[0]);
+                c.tick(profile,6000);
+                if(restore){
+                    PacketMappingTests.clear(PacketMappingTests.queue);
+                    c.tick(profile,7000);
+                    check("RESTORING".equals(c.telemetry().get("phase"))&&!PacketMappingTests.packets().isEmpty(),"no restore "+c.telemetry());
+                    bag[0]=null;
+                    makeItem(r,worn,1,800,1,"Fixture kiếm khoá",true,2,List.of());
+                    c.tick(profile,8000);
+                }
+            }
+            check(!c.running()&&("FORGE_"+(restore?"DONE":scenario)).equals(c.telemetry().get("lastReason")),"unexpected "+c.telemetry());
+            check(bag[5]==decoy,"other identical template moved");
+            System.out.println("PASS exact item "+scenario);
+        }
+        check(SlotManager.loginWaitMs("Vui lòng chờ 30 giây rồi đăng nhập lại")==32000,"login cooldown");
     }
 
+    private static void smithReply(LegacyAccess r)throws Exception{
+        Object screen=r.invoke("bP","a",r.type("bP"),null,new Class<?>[0]);
+        r.invoke("bP","aw",void.class,screen,new Class<?>[]{int.class},10);
+    }
     private static Object makeItem(LegacyAccess r,Object[] bag,int slot,int id,int kind,String name,boolean bound,int upgrade,List<Object[]> options)throws Exception {
         Object template=r.type("aW").getConstructor(short.class,byte.class,byte.class,String.class,String.class,byte.class,short.class,short.class,boolean.class)
             .newInstance((short)id,(byte)kind,(byte)0,name,"fixture",(byte)10,(short)0,(short)0,false);

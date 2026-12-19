@@ -19,7 +19,7 @@ final class LegacyAutomation {
     void activated(){resumeRequired=false;}
     private record Use(String action,LegacyInventory.Item item,LegacyInventory.World before,long at){}
     private static final class Purchase {
-        LegacyInventory.Item item;Map<String,Object> source;Map<String,Object> limits;LegacyInventory.World before;Set<Object> arrays;long at,detailsAt;boolean sent;int quantity;
+        Object refreshed;LegacyInventory.Item item;Map<String,Object> source;Map<String,Object> limits;LegacyInventory.World before;Set<Object> arrays;long at,detailsAt;boolean sent;int quantity;
     }
     LegacyAutomation(LegacyInventory inventory,LegacyObservation observation){inv=inventory;this.observation=observation;}
     void catalog(Map<String,Object> data){long gen=((Number)data.getOrDefault("generation",0)).longValue();if(gen!=generation){localBlocks.clear();warned.clear();generation=gen;}catalog=Data.copy(data);}
@@ -81,45 +81,82 @@ final class LegacyAutomation {
     /** Called only at a village/school visit before travelling/activating again. True keeps that visit on hold. */
     boolean resupply(Map<String,Object> profile,long now)throws Exception {
         var world=inv.world();if(pending!=null)return true;
-        if(purchase!=null)return advancePurchase(world,now);
-        if(!inv.village(world.map())||!inv.idle())return false;
-        var support=Data.section(profile,"support");var potion=Data.section(support,"potion");
-        List<int[]> targets=new ArrayList<>();
-        if(Data.bool(support,"autoBuyPotion")){targets.add(new int[]{Data.integer(potion,"hpItem",-1,32767),16});targets.add(new int[]{Data.integer(potion,"mpItem",-1,32767),17});}
-        var food=Data.section(support,"foodPurchase");if(Data.bool(support,"autoBuyFood")&&Data.bool(food,"enabled"))targets.add(new int[]{Data.integer(food,"item",-1,32767),18});
-        for(int[] target:targets) {
-            int id=target[0];if(id<0||blocked("BUY",id,world.school()))continue;
-            var limits=target[1]==18?food:potion;if(world.count(id)>=Data.integer(limits,"buyBelow",0,999))continue;
-            Map<String,Object> source=null;
-            for(Object raw:(List<?>)catalog.getOrDefault("shops",List.of())){var row=Data.map(raw);if(((Number)row.get("item")).intValue()==id&&((Number)row.get("type")).intValue()==target[1]&&((Number)row.get("map")).intValue()==world.map()&&"YEN".equals(row.get("currency")))source=row;}
-            if(source==null){warn("BUY",id,"SHOP_NOT_OBSERVED");continue;}
-            if(((Number)source.get("level")).intValue()>world.level()||((Number)source.get("gender")).intValue()!=2&&((Number)source.get("gender")).intValue()!=world.gender()){warn("BUY",id,"ITEM_LEVEL_REQUIRED");continue;}
-            int price=((Number)source.get("price")).intValue(),cap=Data.integer(limits,"maxUnitPrice",0,Integer.MAX_VALUE),reserve=Data.integer(limits,"reserveYen",0,Integer.MAX_VALUE);
-            if(price>cap||price<=0){warn("BUY",id,"PURCHASE_PRICE_LIMIT");continue;}
-            if((long)world.yen()-reserve<price){warn("BUY",id,"PURCHASE_RESERVE");continue;}
-            var p=new Purchase();p.source=Data.copy(source);p.limits=Data.copy(limits);p.before=world;p.at=now;p.arrays=Collections.newSetFromMap(new IdentityHashMap<>());for(var row:inv.shops())p.arrays.add(row.array());
-            purchase=p;status="WAITING_SHOP";
-            if(!inv.npc(((Number)source.get("npc")).intValue(),((Number)source.get("menu")).intValue(),((Number)source.get("option")).intValue())){purchase=null;warn("BUY",id,"NPC_NOT_VISIBLE");return false;}
-            return true;
+        if(purchase!=null){
+            expirePurchase(now);
+            if(purchase==null)return false;
+            try{return advancePurchase(world,now);}
+            catch(Exception e){
+                var p=purchase;purchase=null;
+                if(p!=null)block("BUY",((Number)p.source.get("item")).intValue(),world.school(),"BUY_NO_ACK");
+                throw e;
+            }
         }
-        return false;
+        if(!inv.village(world.map())||!inv.idle())return false;
+        var support=Data.section(profile,"support");
+        var food=Data.section(support,"foodPurchase");
+        if(!Data.bool(support,"autoBuyFood")||!Data.bool(food,"enabled"))return false;
+        int level=LegacyBridge.foodLevel(profile);
+        int id=Data.integer(food,"item",-1,32767);
+        if(id<0||blocked("BUY",id,world.school())||hasFood(world,level)||inv.bagFree()<=0)return false;
+        Map<String,Object> source=null;
+        for(Object raw:(List<?>)catalog.getOrDefault("shops",List.of())){
+            var row=Data.map(raw);
+            if(((Number)row.get("item")).intValue()==id&&((Number)row.get("type")).intValue()==18
+                &&((Number)row.get("level")).intValue()==level&&((Number)row.get("map")).intValue()==world.map()
+                &&"YEN".equals(row.get("currency")))source=row;
+        }
+        if(source==null){warn("BUY",id,"SHOP_NOT_OBSERVED");return false;}
+        if(level>world.level()||((Number)source.get("gender")).intValue()!=2&&((Number)source.get("gender")).intValue()!=world.gender()){
+            warn("BUY",id,"ITEM_LEVEL_REQUIRED");return false;
+        }
+        int price=((Number)source.get("price")).intValue();
+        if(price<=0||price>Data.integer(food,"maxUnitPrice",0,Integer.MAX_VALUE)){warn("BUY",id,"PURCHASE_PRICE_LIMIT");return false;}
+        if((long)world.yen()-Data.integer(food,"reserveYen",0,Integer.MAX_VALUE)<price){warn("BUY",id,"PURCHASE_RESERVE");return false;}
+        var p=new Purchase();
+        p.source=Data.copy(source);p.limits=Data.copy(food);p.before=world;p.at=now;
+        p.arrays=Collections.newSetFromMap(new IdentityHashMap<>());
+        for(var row:inv.shops())p.arrays.add(row.array());
+        purchase=p;status="WAITING_SHOP";
+        if(!inv.npc(((Number)source.get("npc")).intValue(),((Number)source.get("menu")).intValue(),((Number)source.get("option")).intValue())){
+            purchase=null;status="IDLE";warn("BUY",id,"NPC_NOT_VISIBLE");return false;
+        }
+        return true;
+    }
+    private static boolean hasFood(LegacyInventory.World world,int level){
+        return world.bag().stream().anyMatch(item->item.type()==18&&item.level()==level&&item.count()>0
+            &&item.level()<=world.level()&&gender(item,world));
+    }
+    // Progress deadlines even if the supervisor cannot call resupply (travel, task change or death).
+    void expirePurchase(long now){
+        Purchase p=purchase;
+        if(p==null||now-p.at<30000)return;
+        purchase=null;
+        block("BUY",((Number)p.source.get("item")).intValue(),p.before.school(),p.sent?"BUY_NO_ACK":"SHOP_NOT_READY");
     }
     private boolean advancePurchase(LegacyInventory.World world,long now)throws Exception {
         Purchase p=purchase;int id=((Number)p.source.get("item")).intValue();
         if(world.map()!=p.before.map()||world.school()!=p.before.school()){purchase=null;block("BUY",id,p.before.school(),"ACTION_CONTEXT_CHANGED");return false;}
         if(p.sent){
             int gain=world.count(id)-p.before.count(id);
-            if(gain>=p.quantity&&world.yen()==p.before.yen()-p.quantity*((Number)p.source.get("price")).intValue()&&world.xu()==p.before.xu()&&world.gold()==p.before.gold()) {event("POTIONS_BOUGHT",id,"CONFIRMED",-1);purchase=null;status="IDLE";return true;}
-            if(now-p.at>30_000){purchase=null;block("BUY",id,world.school(),"BUY_NO_ACK");return false;}return true;
+            if(gain>=p.quantity&&world.yen()==p.before.yen()-p.quantity*((Number)p.source.get("price")).intValue()&&world.xu()==p.before.xu()&&world.gold()==p.before.gold()) {event("FOOD_BOUGHT",id,"CONFIRMED",-1);purchase=null;status="IDLE";return true;}
+            return true;
         }
-        if(now-p.at>30_000){purchase=null;block("BUY",id,world.school(),"SHOP_NOT_READY");return false;}
-        for(var shop:inv.shops())if(shop.item().id()==id&&!p.arrays.contains(shop.array())&&shop.shop()==((Number)p.source.get("shop")).intValue()&&shop.index()==((Number)p.source.get("index")).intValue()) {
+
+        for(var shop:inv.shops())if(shop.item().id()==id&&shop.shop()==((Number)p.source.get("shop")).intValue()&&shop.index()==((Number)p.source.get("index")).intValue()) {
+            // A second visit can reuse the same array. Require a fresh server price before buying.
+            if(p.arrays.contains(shop.array())&&shop.item().object()!=p.refreshed){
+                if(now-p.at<1500)return true;
+                p.refreshed=shop.item().object();
+                inv.refreshPrice(shop.item());p.detailsAt=now;
+                return true;
+            }
             if(!shop.item().details()){if(now-p.detailsAt>=1000){inv.details(shop.item());p.detailsAt=now;}return true;}
             if(!"YEN".equals(shop.currency())||!shop.item().signature().equals(p.source.get("signature"))||shop.price()!=((Number)p.source.get("price")).intValue()||shop.price()>Data.integer(p.limits,"maxUnitPrice",0,Integer.MAX_VALUE)){purchase=null;block("BUY",id,world.school(),"SHOP_CHANGED");return false;}
-            long available=(long)world.yen()-Data.integer(p.limits,"reserveYen",0,Integer.MAX_VALUE);int wanted=Data.integer(p.limits,"buyTo",1,999)-world.count(id);
-            int quantity=(int)Math.min(Math.min(wanted,available/shop.price()),999);if(quantity<=0){purchase=null;warn("BUY",id,"PURCHASE_RESERVE");return false;}
+            if(hasFood(world,shop.item().level())){purchase=null;status="IDLE";return false;}
+            long available=(long)world.yen()-Data.integer(p.limits,"reserveYen",0,Integer.MAX_VALUE);
+            if(available<shop.price()){purchase=null;warn("BUY",id,"PURCHASE_RESERVE");return false;}
             if(inv.bagFree()<=0){purchase=null;warn("BUY",id,"BAG_FULL");return false;}
-            p.before=world;p.sent=true;p.at=now;p.quantity=quantity;p.item=shop.item();status="WAITING_PURCHASE_ACK";inv.buy(shop,quantity);return true;
+            p.before=world;p.sent=true;p.at=now;p.quantity=1;p.item=shop.item();status="WAITING_PURCHASE_ACK";inv.buy(shop,1);return true;
         }
         return true;
     }
