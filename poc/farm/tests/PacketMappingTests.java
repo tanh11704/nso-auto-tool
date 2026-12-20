@@ -383,8 +383,8 @@ public final class PacketMappingTests {
                 short schoolBefore=(short)r.get("cF","W",short.class,null);
                 try{
                     Object amejiTemplate=construct("bf"),amejiNPCs=construct("cu"),quests=construct("cu");
-                    put("bf","fc",int.class,amejiTemplate,7);put("bf","C",String.class,amejiTemplate,"Ameji");
-                    put("bf","a",String[][].class,amejiTemplate,new String[][]{{"Khác"},{"Nhiệm vụ Danh Vọng","Hủy","Nhận nhiệm vụ","Trả nhiệm vụ"}});
+                    put("bf","fc",int.class,amejiTemplate,7);put("bf","C",String.class,amejiTemplate,"Ameji(7)");
+                    put("bf","a",String[][].class,amejiTemplate,new String[][]{{"Khác"},{"Nhiệm vụ Danh Vọng","Huỷ","Nhận","Trả","Nhận Geningan"}});
                     Object[] amejiTemplates=(Object[])java.lang.reflect.Array.newInstance(type("bf"),8);amejiTemplates[7]=amejiTemplate;
                     put("cD","a",type("[Lbf;"),null,amejiTemplates);
                     add(amejiNPCs,type("cD").getConstructor(int.class,int.class,int.class,int.class,int.class).newInstance(0,1,100,100,7));
@@ -413,6 +413,12 @@ public final class PacketMappingTests {
                     check(npcPacket(capture(()->a.tick(13000)),2)&&oldLoot==(boolean)r.get("aM","bU",boolean.class,null),"second submission restores loot");
                     clear(quests);a.tick(14000);a.tick(15000);a.tick(30000);
                     check(!a.active()&&a.status().get("completed").equals(2)&&"NO_QUEST".equals(a.status().get("result")),"chain end "+a.status());
+                    put("bn","a",String.class,commission,"Nhiệm vụ");put("bn","B",String.class,commission,"Tiêu diệt");
+                    put("bn","E",int.class,commission,4);put("bn","bR",int.class,commission,1);
+                    add(quests,commission);put("cF","W",short.class,null,(short)22);
+                    rep.put("skipRare",true);a.start(rep,31000);a.tick(31001);
+                    check(port.grindActive()&&"Elite".equals(a.status().get("kind"))&&"HUNTING".equals(a.status().get("phase")),"resume existing typed objective "+a.status());
+                    check(a.objectives(self).get(0).get("progress")==1,"held progress");a.finish("STOPPED");
                     ok("Plan E Ameji: chain submits twice, skips boss, collects elite drops and restores flags");
                 }finally{
                     port.ameji.finish("STOPPED");put("cD","a",type("[Lbf;"),null,oldTemplates);put("bP","V",type("cu"),null,oldNpcs);

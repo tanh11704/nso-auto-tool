@@ -23,6 +23,17 @@ public final class VisitTests {
         check(safety.retreat(49,100,50)&&!safety.canCast(),"must break off at low HP");
         check(safety.update(false,true,true,false,1).equals("BUFF_RETURNING"),"retreat");
         check(safety.update(true,true,false,false,2).equals("BUFF_HOME"),"home");
+        var repeatDeath=new BuffRecovery();
+        repeatDeath.tick(false,true,false,30,0);
+        check(repeatDeath.tick(false,true,false,30,30000)==BuffRecovery.Action.VILLAGE,"first death");
+        repeatDeath.requested(30000);
+        check(repeatDeath.tick(true,true,false,30,31000)==BuffRecovery.Action.HOME,"village acknowledged");
+        check(repeatDeath.tick(false,true,false,30,41000)==BuffRecovery.Action.WAIT,"died returning");
+        check(repeatDeath.tick(false,true,false,30,70999)==BuffRecovery.Action.WAIT,"new grace period");
+        check(repeatDeath.tick(false,true,false,30,71000)==BuffRecovery.Action.VILLAGE,"second death blocked");
+        repeatDeath.requested(71000);
+        check(repeatDeath.tick(false,true,false,30,72000)==BuffRecovery.Action.WAIT,"duplicate request");
+        ok("Fan can revive again after dying before reaching the zone pole");
         var recovery=new BuffRecovery();
         check(recovery.tick(false,true,false,30,0)==BuffRecovery.Action.WAIT,"self revive too early");
         check(recovery.tick(false,true,false,30,30_000)==BuffRecovery.Action.VILLAGE,"missing village");recovery.requested(30_000);

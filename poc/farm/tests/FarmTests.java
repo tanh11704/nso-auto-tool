@@ -1280,10 +1280,17 @@ public final class FarmTests {
             for(var pair:Map.of("Quái thường","Normal","Thu thập vật phẩm","Collect","Quái tinh anh","Elite","Thủ lĩnh","Leader",
                 "Vật phẩm tỷ lệ rơi thấp","Rare","Diệt boss","Boss","PK","Pk","Mua vật phẩm","Buy","Vật phẩm đắt tiền","Expensive").entrySet())
                 check(Ameji.classify(Ameji.norm(pair.getKey()),22,10).equals(pair.getValue()),pair.getKey());
+            check(Ameji.classify(Ameji.norm("Nhiệm vụ Danh vọng"),22,10).equals("Normal"),"nhiem is not hiem");
+            check(Ameji.commission(3,"")&&Ameji.commission(4,"")&&Ameji.commission(5,""),"typed objectives");
+            check(!Ameji.commission(0,"")&&!Ameji.commission(1,"")&&!Ameji.commission(2,""),"unrelated task");
             check(Ameji.classify("quai thuong",22,22).equals("Farm"),"farm map");
             check(AmejiPurchase.itemId("mua vat pham id 905")==905&&AmejiPurchase.itemId("id 905 id 906")==-1,"ambiguous item");
         });
         test("Plan E quest kind, bounded searches and Ameji menu safety",()->{
+            check(Ameji.isAmeji("Ameji(2)",2)&&Ameji.isAmeji("Ameji (2)",2)&&Ameji.isAmeji("Ameji",2),"PC display name");
+            check(!Ameji.isAmeji("Ameji(20)",2)&&!Ameji.isAmeji("Fake Ameji(2)",2),"wrong NPC");
+            check(new Ameji.Menu(1,0,1,2).equals(Ameji.findMenu(new String[][]{{"Trang sức","Liên","Nhẫn"},{"Nhiệm vụ danh vọng","Nhận","Trả","Huỷ","Nhận Geningan","Nâng cấp","Nâng cấp vip","Hướng dẫn"}})),"Bisento short labels");
+            check(Ameji.findMenu(new String[][]{{"Nhiệm vụ danh vọng","Nhận","Nhận nhiệm vụ","Trả"}})==null,"mixed duplicate");
             check(Ameji.findMenu(new String[][]{{"Khác","Nhận nhiệm vụ","Trả nhiệm vụ"}})==null,"wrong menu");
             check(Ameji.findMenu(new String[][]{{"Nhiệm vụ Danh vọng","Nhận nhiệm vụ","Nhận nhiệm vụ","Trả nhiệm vụ"}})==null,"ambiguous menu");
             var q=new DailyQuestController();q.start("MANUAL",1,0,10000);q.started(10000);

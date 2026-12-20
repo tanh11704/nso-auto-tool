@@ -11,7 +11,7 @@ function authHeader(){
  return 'Bearer '+token;
 }
 async function api(path,method='GET',body){const r=await fetch('/api/'+path,{method,headers:{Authorization:authHeader(),...(body===undefined?{}:{'Content-Type':'application/json'})},body:body===undefined?undefined:JSON.stringify(body)});if(!r.ok){if(r.status===401)rememberToken('');let e;try{e=await r.json();}catch{e={error:'HTTP '+r.status};}throw Error(e.error);}return r.json();}
-const errorMessages={SERVER_BUSY:'Máy chủ đang quá tải, chờ ít nhất 5 phút trước khi thử lại.',CAVE_WEAPON_REQUIRED:'Chưa đọc được vũ khí đang mặc hoặc cấp vũ khí thấp hơn mức yêu cầu.',INVALID_SESSION:'Phiên không còn hiệu lực. Vui lòng đăng nhập lại.',UNSUPPORTED_IDLE_GRIND:"Quạt chưa hỗ trợ đánh khi rảnh.",INVALID_SKILLS:"Chọn ít nhất một skill hợp lệ trong mỗi danh sách.",SKILL_NOT_LEARNED:"Quạt chưa học skill đã chọn. Kiểm tra cả danh sách riêng.",MOB_FILTER_EMPTY:'Chọn ít nhất một loại quái trong Tàn sát.',INVENTORY_LIST_REQUIRED:'Chọn thao tác và ID được phép dọn trong Nhặt / Lọc.',FARM_TRIP_ACTIVE:'Chờ kết thúc chuyến đi hoặc dừng farm trước khi điều khiển.',VIEWER_READ_ONLY:'Bạn đang dùng link chỉ xem: không thể thay đổi cài đặt hay điều khiển ô.',UNAUTHORIZED:'Token đã hết hạn (daemon vừa khởi động lại). Mở link “Mở dashboard (tự đăng nhập)” mà daemon in ra, hoặc dán token mới.',INVALID_ACCESS_TOKEN:'Token không hợp lệ. Hãy dán đúng chuỗi 64 ký tự 0–9/a–f từ file token, không dán lệnh hoặc đường dẫn.',UNSUPPORTED_FAR_BUFF:'Bật chế độ tới buff rồi quay về trong Nhóm / Buff để dùng buff xa.',P5_WINDOW_EXPIRED:'Lượt thử P5 đã hết thời gian.',PINNED_SERVER_CHANGED:'Server đã chọn nằm ngoài lượt P5 đang mở.',PROXY_GCF_NOT_READY:'Chế độ P5 cũ chỉ chạy Chung IP; dùng --mode live để chạy qua proxy.',PROXY_DOWN:'Proxy không kết nối được hoặc đã ngắt; ô đã dừng, không chuyển sang IP máy.',PROXY_AUTH_FAILED:'Proxy từ chối tài khoản/mật khẩu; ô đã dừng.',PROXY_CREDENTIALS_REQUIRED:'Chưa lưu mật khẩu proxy trong Quản lý proxy.',PROXY_DNS_FAILED:'Không phân giải được địa chỉ proxy.',PROXY_NOT_FOUND:'Proxy của ô không còn trong danh sách.',SERVER_DNS_FAILED:'Không phân giải được địa chỉ server; kiểm tra mạng rồi thử lại.',SERVER_NOT_IN_CATALOG:'Server không có trong danh sách đã ghim.',CREDENTIALS_REQUIRED:'Chưa lưu mật khẩu cho ô này. Nhập vào mục “Tài khoản & mạng → Mật khẩu” (hoặc lưu mật khẩu trong nút “Tài khoản game”) rồi bấm Lưu.',NETWORK_GATE_P5:'Daemon đang chạy offline; khởi động lại với --mode live để chạy thật.',UNSUPPORTED_SETTING:'Đang bật tính năng chưa hỗ trợ; mở Cài đặt và tắt các mục gắn nhãn “chưa hỗ trợ”.',UNSUPPORTED_FOOD_SETTING:'“Tự ăn thức ăn” chưa hỗ trợ; tắt trong Cài đặt.',UNSUPPORTED_COMBAT_SETTING:'Đang bật mục Tàn sát chưa hỗ trợ; mở Cài đặt → Tàn sát.',UNSUPPORTED_LOOT_FILTER:'Lọc item chưa hỗ trợ; xoá “ID item lọc” trong Nhặt / Lọc.',UNSUPPORTED_POINTS_SETTING:'Cấu hình cộng điểm chưa được client hỗ trợ.',UNSUPPORTED_MOB_FILTER:'Ô đánh quái phải bật đủ Quái thường, Tinh anh, Thủ lĩnh.',DAILY_GRINDER_ONLY:'“Tự chạy mỗi ngày” (tab NV hằng ngày) chỉ dành cho vai trò Đánh quái.',UNSUPPORTED_FOOD_LEVEL:'Cấp thức ăn phải là một trong 1, 10, 20, 30, 40, 50, 60, 70, 90 (như menu trong game).',SUPPORT_SKILL_GRINDER_ONLY:'“Dùng skill hỗ trợ” (tab Tính năng → Tự động) chỉ dành cho ô Đánh quái; Quạt buff dùng lịch buff riêng.',REMAP_GRINDER_ONLY:'“Chết thì về làng rồi quay lại map/khu up (Remap)” (tab Tính năng → Tự động) chỉ dành cho ô Đánh quái.',FOOD_LEVEL_NOT_BUYABLE:'Game chỉ tự mua thức ăn cấp 50 trở xuống; chọn cấp thấp hơn hoặc tắt Tự mua thức ăn.',DAILY_REQUIRES_RUNNING_SLOT:'Ô cần đang chạy và ở trong game để làm nhiệm vụ.',DAILY_TIME_REQUIRED:'Chọn “Giờ chạy” trong tab NV hằng ngày.',INVALID_DAILY_TIME:'“Giờ chạy” trong tab NV hằng ngày phải có dạng HH:MM (00:00–23:59).',TA_THU_GRINDER_ONLY:'“Tự chạy mỗi ngày” (tab Tà Thú) chỉ dành cho vai trò Đánh quái.',TA_THU_REQUIRES_RUNNING_SLOT:'Ô cần đang chạy và ở trong game để làm Tà Thú.',TA_THU_TIME_REQUIRED:'Chọn “Giờ chạy” trong tab Tà Thú.',INVALID_TA_THU_TIME:'“Giờ chạy” trong tab Tà Thú phải có dạng HH:MM (00:00–23:59).',TA_THU_NO_TURNS:'Hết lượt Truy bắt Tà Thú hôm nay.',QUEST_ALREADY_RUNNING:'Ô đang làm nhiệm vụ khác; chờ xong hoặc dừng nhiệm vụ đó trước.',UNSUPPORTED_TA_THU_ACTION:'Thao tác Tà Thú không được hỗ trợ.',};
+const errorMessages={ITEM_CHANGED:'Món đã thay đổi. Hãy đọc lại hành trang.',INVALID_ITEM:'Mã món không hợp lệ. Hãy mở lại hành trang.',SERVER_BUSY:'Máy chủ đang quá tải, chờ ít nhất 5 phút trước khi thử lại.',CAVE_WEAPON_REQUIRED:'Chưa đọc được vũ khí đang mặc hoặc cấp vũ khí thấp hơn mức yêu cầu.',INVALID_SESSION:'Phiên không còn hiệu lực. Vui lòng đăng nhập lại.',UNSUPPORTED_IDLE_GRIND:"Quạt chưa hỗ trợ đánh khi rảnh.",INVALID_SKILLS:"Chọn ít nhất một skill hợp lệ trong mỗi danh sách.",SKILL_NOT_LEARNED:"Quạt chưa học skill đã chọn. Kiểm tra cả danh sách riêng.",MOB_FILTER_EMPTY:'Chọn ít nhất một loại quái trong Tàn sát.',INVENTORY_LIST_REQUIRED:'Chọn thao tác và ID được phép dọn trong Nhặt / Lọc.',FARM_TRIP_ACTIVE:'Chờ kết thúc chuyến đi hoặc dừng farm trước khi điều khiển.',VIEWER_READ_ONLY:'Bạn đang dùng link chỉ xem: không thể thay đổi cài đặt hay điều khiển ô.',UNAUTHORIZED:'Token đã hết hạn (daemon vừa khởi động lại). Mở link “Mở dashboard (tự đăng nhập)” mà daemon in ra, hoặc dán token mới.',INVALID_ACCESS_TOKEN:'Token không hợp lệ. Hãy dán đúng chuỗi 64 ký tự 0–9/a–f từ file token, không dán lệnh hoặc đường dẫn.',UNSUPPORTED_FAR_BUFF:'Bật chế độ tới buff rồi quay về trong Nhóm / Buff để dùng buff xa.',P5_WINDOW_EXPIRED:'Lượt thử P5 đã hết thời gian.',PINNED_SERVER_CHANGED:'Server đã chọn nằm ngoài lượt P5 đang mở.',PROXY_GCF_NOT_READY:'Chế độ P5 cũ chỉ chạy Chung IP; dùng --mode live để chạy qua proxy.',PROXY_DOWN:'Proxy không kết nối được hoặc đã ngắt; ô đã dừng, không chuyển sang IP máy.',PROXY_AUTH_FAILED:'Proxy từ chối tài khoản/mật khẩu; ô đã dừng.',PROXY_CREDENTIALS_REQUIRED:'Chưa lưu mật khẩu proxy trong Quản lý proxy.',PROXY_DNS_FAILED:'Không phân giải được địa chỉ proxy.',PROXY_NOT_FOUND:'Proxy của ô không còn trong danh sách.',SERVER_DNS_FAILED:'Không phân giải được địa chỉ server; kiểm tra mạng rồi thử lại.',SERVER_NOT_IN_CATALOG:'Server không có trong danh sách đã ghim.',CREDENTIALS_REQUIRED:'Chưa lưu mật khẩu cho ô này. Nhập vào mục “Tài khoản & mạng → Mật khẩu” (hoặc lưu mật khẩu trong nút “Tài khoản game”) rồi bấm Lưu.',NETWORK_GATE_P5:'Daemon đang chạy offline; khởi động lại với --mode live để chạy thật.',UNSUPPORTED_SETTING:'Đang bật tính năng chưa hỗ trợ; mở Cài đặt và tắt các mục gắn nhãn “chưa hỗ trợ”.',UNSUPPORTED_FOOD_SETTING:'“Tự ăn thức ăn” chưa hỗ trợ; tắt trong Cài đặt.',UNSUPPORTED_COMBAT_SETTING:'Đang bật mục Tàn sát chưa hỗ trợ; mở Cài đặt → Tàn sát.',UNSUPPORTED_LOOT_FILTER:'Lọc item chưa hỗ trợ; xoá “ID item lọc” trong Nhặt / Lọc.',UNSUPPORTED_POINTS_SETTING:'Cấu hình cộng điểm chưa được client hỗ trợ.',UNSUPPORTED_MOB_FILTER:'Ô đánh quái phải bật đủ Quái thường, Tinh anh, Thủ lĩnh.',DAILY_GRINDER_ONLY:'“Tự chạy mỗi ngày” (tab NV hằng ngày) chỉ dành cho vai trò Đánh quái.',UNSUPPORTED_FOOD_LEVEL:'Cấp thức ăn phải là một trong 1, 10, 20, 30, 40, 50, 60, 70, 90 (như menu trong game).',SUPPORT_SKILL_GRINDER_ONLY:'“Dùng skill hỗ trợ” (tab Tính năng → Tự động) chỉ dành cho ô Đánh quái; Quạt buff dùng lịch buff riêng.',REMAP_GRINDER_ONLY:'“Chết thì về làng rồi quay lại map/khu up (Remap)” (tab Tính năng → Tự động) chỉ dành cho ô Đánh quái.',FOOD_LEVEL_NOT_BUYABLE:'Game chỉ tự mua thức ăn cấp 50 trở xuống; chọn cấp thấp hơn hoặc tắt Tự mua thức ăn.',DAILY_REQUIRES_RUNNING_SLOT:'Ô cần đang chạy và ở trong game để làm nhiệm vụ.',DAILY_TIME_REQUIRED:'Chọn “Giờ chạy” trong tab NV hằng ngày.',INVALID_DAILY_TIME:'“Giờ chạy” trong tab NV hằng ngày phải có dạng HH:MM (00:00–23:59).',TA_THU_GRINDER_ONLY:'“Tự chạy mỗi ngày” (tab Tà Thú) chỉ dành cho vai trò Đánh quái.',TA_THU_REQUIRES_RUNNING_SLOT:'Ô cần đang chạy và ở trong game để làm Tà Thú.',TA_THU_TIME_REQUIRED:'Chọn “Giờ chạy” trong tab Tà Thú.',INVALID_TA_THU_TIME:'“Giờ chạy” trong tab Tà Thú phải có dạng HH:MM (00:00–23:59).',TA_THU_NO_TURNS:'Hết lượt Truy bắt Tà Thú hôm nay.',QUEST_ALREADY_RUNNING:'Ô đang làm nhiệm vụ khác; chờ xong hoặc dừng nhiệm vụ đó trước.',UNSUPPORTED_TA_THU_ACTION:'Thao tác Tà Thú không được hỗ trợ.',};
 Object.assign(errorMessages,{
  PROGRESSION_BAND_INVALID:'Bảng lên cấp cần tối đa 30 dòng: cấp 1–150, từ cấp ≤ tới cấp, map 0–255, khu -1 hoặc 0–29, map lùi 0–255 nếu có.',
  PROGRESSION_BAND_OVERLAP:'Các khung cấp trong bảng không được chồng lấn.',PROGRESSION_GRINDER_ONLY:'Bảng Lên cấp, Cộng điểm, Kỹ năng và Mua thức ăn/Mặc đồ (tab Lên cấp) chỉ dành cho ô Đánh quái.',
@@ -443,6 +443,10 @@ function slotCard(s){
    b.onclick=()=>busy(b,'Đang xử lý…',async()=>{try{await api('slots/'+s.id+'/'+key,'POST',{action:active?'stop':'start'});slots=await api('slots');render();}catch(e){report(e);}});
    actions.append(b);
    if(key==='reputation'&&s.snapshot?.reputation?.completed!=null){
+    for(const q of s.snapshot.questObjectives||[]){
+     const kind=({3:'Quái thường',4:'Tinh anh',5:'Thủ lĩnh',6:'Hộ tống'})[q.code];
+     if(kind)body.append(line('Danh vọng · '+kind+' · '+q.progress+'/'+q.target+(q.code===6?'':' · Map '+q.map+' · Quái '+q.mob)));
+    }
     const r=s.snapshot.reputation;body.append(line('Đã trả '+r.completed+' · Bỏ '+r.skipped+' · Đã dùng '+r.spentYen+' Yên'));
    }
    if(active||s[key]?.result)body.append(line(label+' · '+(active?s.snapshot?.[key]?.phase||s[key].phase:dayResults[s[key].result]||s[key].result)));
@@ -2130,9 +2134,10 @@ function inventoryOptions(parent,item){
   const label=String(o.label||'Thuộc tính '+o.id);
   parent.append(el('small',(label.includes('#')?label.replace('#',String(o.value)):label+' '+o.value)+(o.active?'':' · chưa kích hoạt')));
  }
- if(!item.options?.length)parent.append(el('small','Chưa nhận được thuộc tính chi tiết.','hint'));
+ if(!item.options?.length)parent.append(el('small',item.details?'Không có dòng thuộc tính bổ sung.':'Chưa nhận được thuộc tính chi tiết.','hint'));
 }
-function renderInventory(root,slot,view){
+function needsDetails(item){return item?.element!=null&&!item.details;}
+function renderInventory(root,slot,view,refresh){
  root.replaceChildren();
  const gear=view.gear||[],bag=view.bag||[];
  const time=new Date().toLocaleTimeString('vi-VN');
@@ -2158,7 +2163,7 @@ function renderInventory(root,slot,view){
      try{
       await api('slots/'+slot.id+'/mark-sale','POST',{slot:item.slot,key:item.saleKey,marked:!item.marked});
       if(root.isConnected)await showInventory(slot);
-     }catch(e){button.disabled=false;details.append(el('p','Không thể cập nhật. Đọc lại túi và kiểm tra ô đang chạy.','hint'));}
+     }catch(e){button.disabled=false;details.append(el('p',errorMessages[e.message]||'Không thể cập nhật. Đọc lại túi và kiểm tra ô đang chạy.','hint'));}
     });
     details.append(button);
    }
@@ -2166,7 +2171,12 @@ function renderInventory(root,slot,view){
    const currentGear=items===bag&&gear.find(x=>x.type===item.type);
    if(currentGear){
     details.append(el('strong','Đang mặc cùng loại · '+namedItem(slot.server,currentGear)),el('small',itemDescription(currentGear)));
+    if(currentGear.element!=null)details.append(el('small',({1:'Hỏa',2:'Thủy',3:'Phong'})[currentGear.element]||(currentGear.details?'Chưa rõ hệ · giữ lại':'Chưa tải thuộc tính')));
     inventoryOptions(details,currentGear);
+   }
+   if(refresh&&(needsDetails(item)||needsDetails(currentGear))){
+    details.append(deskButton('Đọc lại thuộc tính',refresh));
+    details.addEventListener('toggle',()=>{if(details.open&&!details.restored)refresh();details.restored=false;});
    }
    grid.append(details);
   }
@@ -2182,22 +2192,39 @@ async function showInventory(slot){
   const [data,c]=await Promise.all([api('slots/'+slot.id+'/inventory'),catalogOf(slot.server)||api('catalog/'+encodeURIComponent(slot.server)).catch(()=>null)]);
   if(req!==deskRequest||viewer)return;
   if(c)gameData[slot.server]=c;
-  let view=data;
-  for(let pass=0;pass<=30;pass++){
-   const expanded=new Set([...root.querySelectorAll('details[open]')].map(d=>d.dataset.itemKey));
-   const scroll=root.scrollTop;
-   renderInventory(root,slot,view);
-   for(const d of root.querySelectorAll('details'))d.open=expanded.has(d.dataset.itemKey);
-   root.scrollTop=scroll;
-   const waiting=[...view.bag,...view.gear].filter(i=>i.element!=null&&!i.details).length;
-   if(!waiting)break;
-   root.prepend(el('p',pass===30?'Còn '+waiting+' món chưa tải được. Hãy đọc lại hành trang.':'Đang đọc thuộc tính · còn '+waiting+' món','hint'));
-   if(pass===30)break;
-   await new Promise(resolve=>setTimeout(resolve,2000));
-   if(req!==deskRequest||viewer||!$('deskDialog').open)return;
-   view=await api('slots/'+slot.id+'/inventory');
-   if(req!==deskRequest||viewer||!$('deskDialog').open)return;
+  const dialog=$('deskDialog');
+  const active=()=>req===deskRequest&&!viewer&&dialog.open;
+  let timer,busy=false,attempts=0,last='';
+  async function refresh(){
+   if(!active()||busy)return;
+   clearTimeout(timer);busy=true;
+   try{
+    const next=await api('slots/'+slot.id+'/inventory');
+    if(active())paint(next);
+   }catch(e){
+    if(active()){
+     $('deskNote').textContent='Chưa đọc được dữ liệu mới. Đang giữ kết quả lần trước.';
+     if(attempts++<30)timer=setTimeout(refresh,4000);
+    }
+   }finally{busy=false;}
   }
+  function paint(view){
+   const waiting=[...view.bag,...view.gear].filter(needsDetails).length;
+   const key=JSON.stringify(view);
+   if(last!==key){
+    const expanded=new Set([...root.querySelectorAll('details[open]')].map(d=>d.dataset.itemKey));
+    const top=dialog.scrollTop,scroll=root.scrollTop;
+    renderInventory(root,slot,view,refresh);
+    for(const d of root.querySelectorAll('details'))if(expanded.has(d.dataset.itemKey)){
+     d.restored=true;d.open=true;
+    }
+    dialog.scrollTop=top;root.scrollTop=scroll;last=key;
+   }
+   $('deskNote').textContent=waiting?'Đang đọc thuộc tính · còn '+waiting+' món. Mở món để kiểm tra lại.':'Đã cập nhật lúc '+new Date().toLocaleTimeString('vi-VN')+' · Bấm vào món để so sánh hoặc đánh dấu bán.';
+   // Keep the dialog current even after the initial inventory was completely loaded.
+   timer=setTimeout(refresh,waiting&&attempts++<30?2000:10000);
+  }
+  paint(data);
  }catch(e){if(req===deskRequest)root.replaceChildren(el('p',errorMessages[e.message]||'Chưa đọc được hành trang.'));}
 }
 function atlasData(server,catalog){

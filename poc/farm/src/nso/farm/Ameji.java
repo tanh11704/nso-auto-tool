@@ -26,6 +26,13 @@ final class Ameji {
         return java.text.Normalizer.normalize(Objects.toString(text,""),java.text.Normalizer.Form.NFD)
             .replaceAll("\\p{M}","").toLowerCase(Locale.ROOT).replace('đ','d').strip().replaceAll("\\s+"," ");
     }
+    // The PC map loader appends the template ID to the display name.
+    static boolean isAmeji(String raw,int id){
+        String label=norm(raw);
+        String suffix="("+id+")";
+        if(label.endsWith(suffix))label=label.substring(0,label.length()-suffix.length()).strip();
+        return label.equals("ameji");
+    }
     record Menu(int row,int receive,int submit,int cancel){}
     static Menu findMenu(String[][] rows){
         Menu found=null;
@@ -36,8 +43,8 @@ final class Ameji {
             for(int j=1;j<row.length;j++){
                 String label=norm(row[j]);
                 if(Set.of("huy","huy nhiem vu","bo nhiem vu").contains(label)){if(cancel>=0)return null;cancel=j-1;}
-                if(label.equals("nhan nhiem vu")){if(receive>=0)return null;receive=j-1;}
-                if(label.equals("tra nhiem vu")||label.equals("hoan thanh nhiem vu")){if(submit>=0)return null;submit=j-1;}
+                if(label.equals("nhan")||label.equals("nhan nhiem vu")){if(receive>=0)return null;receive=j-1;}
+                if(label.equals("tra")||label.equals("tra nhiem vu")||label.equals("hoan thanh nhiem vu")){if(submit>=0)return null;submit=j-1;}
             }
             if(found!=null||receive<0||submit<0)return null;
             found=new Menu(i,receive,submit,cancel);
@@ -51,7 +58,7 @@ final class Ameji {
         cfg=Data.copy(settings);farm=(short)r.get("cF","W",short.class,null);
         completed=skipped=spent=0;buy=null;currentKind=pending="";
         port.deactivate();this.school=school;progress=target=0;map=mob=-1;result="";hunting=false;
-        phase="TO_AMEJI";since=now;retry=0;
+        phase="TO_AMEJI";since=now;retry=0;searchSince=-1;
     }
     void finish(String outcome)throws Exception{
         stopHunt();buy=null;
@@ -75,7 +82,7 @@ final class Ameji {
         if(text.matches(".*\\b(boss|trum)\\b.*"))return "Boss";
         if(text.contains("dat tien")||text.contains("gia cao"))return "Expensive";
         if(text.matches(".*\\b(mua|nop vat pham|giao vat pham)\\b.*"))return "Buy";
-        if(text.contains("ti le roi thap")||text.contains("ty le roi thap")||text.contains("hiem"))return "Rare";
+        if(text.contains("ti le roi thap")||text.contains("ty le roi thap")||text.matches(".*\\bhiem\\b.*"))return "Rare";
         if(text.contains("thu thap")||text.contains("nhat ")||text.contains("vat pham roi"))return "Collect";
         if(text.contains("tinh anh"))return "Elite";
         if(text.contains("thu linh"))return "Leader";
@@ -85,12 +92,25 @@ final class Ameji {
         return value(q,"E")+":"+value(q,"cc")+":"+value(q,"bS")+":"+value(q,"a")+":"+norm((String)r.get("bn","a",String.class,q));
     }
     private int value(Object q,String field)throws Exception{return (int)r.get("bn",field,int.class,q);}
+    // bP draws the objective from bn.E. Codes 0, 1 and 2 belong to other tasks.
+    static boolean commission(int code,String label){
+        return code>=3&&code<=6||code>6&&(label.contains("danh vong")||label.contains("ameji"));
+    }
+    List<Map<String,Integer>> objectives(Object self)throws Exception{
+        List<Map<String,Integer>> rows=new ArrayList<>();
+        for(Object q:r.list(r.get("aM","D",r.type("cu"),self))){
+            if(q==null||rows.size()>=12)continue;
+            rows.add(Map.of("code",value(q,"E"),"progress",value(q,"bR"),"target",value(q,"a"),
+                "map",value(q,"bS"),"mob",value(q,"cc")));
+        }
+        return rows;
+    }
     private Object held(Object self)throws Exception{
         Object found=null;
         for(Object q:r.list(r.get("aM","D",r.type("cu"),self))){
             if(q==null)continue;
             String label=label(q);
-            if(!label.contains("danh vong")&&!label.contains("ameji"))continue;
+            if(!commission(value(q,"E"),label))continue;
             if(found!=null)throw new IllegalStateException("AMBIGUOUS_QUEST");
             found=q;
         }
@@ -132,7 +152,16 @@ final class Ameji {
             progress=value(q,"bR");target=value(q,"a");
             int dest=value(q,"bS"),id=value(q,"cc");
             String text=label(q);
-            if(currentKind.isEmpty())currentKind=classify(text,dest,farm);
+            int code=value(q,"E");
+            if(currentKind.isEmpty()){
+                currentKind=classify(text,dest,farm);
+                if(Set.of("Normal","Farm").contains(currentKind)){
+                    if(code==4)currentKind="Elite";
+                    if(code==5)currentKind="Leader";
+                }
+                if(code==6)currentKind="Escort";
+                retry=0;
+            }
             boolean done=target>0&&progress>=target;
             if(buy!=null&&buy.waiting()&&!phase.equals("BOUGHT")){
                 phase=buy.tick(now,spent,cfg);
@@ -140,6 +169,7 @@ final class Ameji {
                 if(!phase.equals("BOUGHT")){finish(phase);return;}
                 spent+=buy.cost();since=now;
             }
+            if(!done&&code==6){finish("MANUAL_QUEST");return;}
             skip=!done&&Boolean.TRUE.equals(cfg.get("skip"+currentKind));
             if(!done&&!skip&&(currentKind.equals("Buy")||currentKind.equals("Expensive"))){
                 if(here!=school){route(school,now);return;}
@@ -168,7 +198,7 @@ final class Ameji {
                 }
                 map=dest;mob=id;phase="TO_HUNT";
                 if(here!=map){route(map,now);return;}
-                boolean elite=text.contains("tinh anh"),leader=text.contains("thu linh");
+                boolean elite=code==4||text.contains("tinh anh"),leader=code==5||text.contains("thu linh");
                 flag("bG",!elite&&!leader);flag("bH",elite);flag("bI",leader);
                 if(currentKind.equals("Collect")||currentKind.equals("Rare"))flag("bU",true);
                 hunting=true;port.huntMob(mob,map);phase="HUNTING";return;
@@ -177,22 +207,24 @@ final class Ameji {
             if(skip&&skipped>=Data.integer(cfg,"maxSkips",0,50)){finish("SKIP_LIMIT");return;}
             if(!phase.equals("RETURNING")){phase="RETURNING";since=now;}
         }
-        if(here!=school){route(school,now);return;}
+        if(here!=school){searchSince=-1;route(school,now);return;}
+        if(searchSince<0)searchSince=now;
         for(Object npc:r.list(r.get("bP","V",r.type("cu"),null))){
             if(npc==null)continue;
             Object template=r.get("cD","a",r.type("bf"),npc);
-            if(template==null||!norm((String)r.get("bf","C",String.class,template)).equals("ameji"))continue;
+            if(template==null)continue;
+            int id=(int)r.get("bf","fc",int.class,template);
+            if(!isAmeji((String)r.get("bf","C",String.class,template),id))continue;
             Menu menu=findMenu((String[][])r.get("bf","a",String[][].class,template));
             if(menu==null){finish("AMEJI_MENU_UNKNOWN");return;}
-            int id=(int)r.get("bf","fc",int.class,template);
             if(skip&&menu.cancel()<0){finish("CANCEL_UNAVAILABLE");return;}
-            phase=q==null?"REQUESTED":skip?"CANCELLED":"SUBMITTED";since=now;
+            searchSince=-1;phase=q==null?"REQUESTED":skip?"CANCELLED":"SUBMITTED";since=now;
             r.invoke("bP","e",void.class,null,new Class<?>[]{int.class,int.class,int.class},id,menu.row(),q==null?menu.receive():skip?menu.cancel():menu.submit());
             return;
         }
-        if(now-since>15000)finish("AMEJI_NOT_FOUND");
+        if(now-searchSince>15000)finish("AMEJI_NOT_FOUND");
     }
-    private long retry;
+    private long retry,searchSince=-1;
     private void route(int destination,long now)throws Exception{
         if(now<retry)return;
         retry=now+30000;port.travel(destination);

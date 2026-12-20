@@ -24,3 +24,11 @@ Chọn trường có Ameji trong tab **Danh vọng** (mặc định map 1). Auto
 | Quà online và quà cấp | UNKNOWN handler nhận thưởng riêng trong các task đăng ký ở `B` | Chờ dữ liệu menu và xác nhận nhận quà |
 | Sự kiện | VERIFIED `z.toString()` là Auto vpsk, có `z.F()`. UNKNOWN khả năng áp dụng cho từng sự kiện | Khảo sát từng sự kiện |
 | Danh vọng | VERIFIED `NativeApp.reputation` đọc chỉ số. Auto Ameji được bổ sung theo yêu cầu riêng | Đối chiếu menu trên server trước khi treo dài |
+
+### Nhận diện NPC trên Bisento
+
+Ở trường Hirosaki (map 1), client PC hiển thị Ameji(2). Hệ thống chấp nhận tên trần hoặc hậu tố số khớp ID NPC. Thời gian chờ NPC 15 giây bắt đầu khi đã đến trường. Trong hàng **Nhiệm vụ danh vọng**, hệ thống nhận cả nhãn ngắn **Nhận / Trả / Huỷ** và nhãn đầy đủ. Mục **Nhận Geningan** không phải thao tác nhận nhiệm vụ. Nếu có nhiều lựa chọn trùng nghĩa, hệ thống dừng để tránh chọn nhầm.
+
+### Tiếp tục nhiệm vụ đang giữ
+
+Trước khi xin nhiệm vụ, hệ thống đọc danh sách nhiệm vụ phụ của nhân vật. Mã 3 là diệt quái, 4 là tinh anh, 5 là thủ lĩnh. Mã 6 là hộ tống và cần thao tác tay nếu chưa xong. Mã 0, 1 và 2 thuộc nhóm khác. Thẻ nhân vật hiển thị tiến độ cùng map và mã quái cho các nhiệm vụ săn. Khi đang giữ nhiệm vụ, bấm **Làm Danh vọng** để đi tiếp. Nếu xuất hiện nhiều mục tiêu Danh vọng đồng thời, hệ thống dừng để tránh chọn nhầm.

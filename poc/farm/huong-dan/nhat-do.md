@@ -51,4 +51,4 @@ Dấu gắn với đúng món và ô túi trong phiên worker hiện tại. Khi 
 
 ### Khi chưa thấy hệ
 
-Hành trang tự đọc chi tiết từng trang bị từ máy chủ theo vị trí trong túi hoặc trên người. Hai món cùng ID có thể khác hệ. Khi mở cửa sổ, giao diện cập nhật mỗi 2 giây trong tối đa một phút. Khi bật bán khác hệ, ô farm tự đọc trang bị trong túi ngay cả khi đóng web. Mỗi ô nhân vật gửi tối đa một yêu cầu tra hệ mỗi giây, tối đa ba lần cho cùng một món chưa có phản hồi trong phiên. Bộ lọc bán khác hệ giữ lại cả món chưa tải xong và món đã tải nhưng mã hệ không xác định.
+Hành trang tự đọc chi tiết từng trang bị từ máy chủ theo vị trí trong túi hoặc trên người. Hai món cùng ID có thể khác hệ. Khi còn thiếu dữ liệu, giao diện kiểm tra mỗi 2 giây trong phút đầu, sau đó mỗi 10 giây khi cửa sổ còn mở. Mở món chưa tải hoặc bấm **Đọc lại thuộc tính** để kiểm tra ngay. Khi bật bán khác hệ, ô farm tự đọc trang bị trong túi ngay cả khi đóng web. Mỗi ô nhân vật gửi tối đa một yêu cầu tra hệ mỗi giây, tối đa ba lần cho cùng một món chưa có phản hồi trong phiên. Bộ lọc bán khác hệ giữ lại cả món chưa tải xong và món đã tải nhưng mã hệ không xác định.

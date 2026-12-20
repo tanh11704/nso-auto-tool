@@ -287,6 +287,7 @@ public final class LegacyBridge {
             m.put("mainQuest",port.mainQuestStatus());
             m.put("daily",port.dailyStatus());
             m.put("taThu",port.taThuStatus());m.put("cave",port.caveStatus());m.put("reputation",port.ameji.status());
+            m.put("questObjectives",port.ameji.objectives(ch));
         }
         m.put("hudHidden",LegacyGuardAgent.hudHidden());
         m.put("loginPhase",login.phase().name());

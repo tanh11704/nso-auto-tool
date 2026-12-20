@@ -11,7 +11,8 @@ public final class BuffRecovery {
             if(requestedAt>=0&&now-requestedAt>=60_000)failed=true;
             return Action.WAIT;
         }
-        deadAt=-1;
+        // A positive HP sample acknowledges this death, even before the return trip ends.
+        deadAt=-1;requestedAt=-1;failed=false;
         if(recovering&&enabled&&!atHome)return Action.HOME;
         reset();return Action.READY;
     }
