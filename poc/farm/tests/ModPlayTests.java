@@ -199,6 +199,22 @@ public final class ModPlayTests {
             String tok = Data.str(login, "token");
             check("player".equals(login.get("role")) && users.resolveSession(tok) != null, "session valid");
 
+            users.remember(tok);
+            check(!Files.readString(root.resolve("users.json")).contains(tok),"never persist raw session");
+            Users restarted=new Users(root,now::get);
+            check(restarted.resolveSession(tok)!=null,"remember across restart");
+            restarted.revoke("bob");
+            check(new Users(root,now::get).resolveSession(tok)==null,"admin revoke survives restart");
+            String single=Data.str(users.login("bob","playerpass1".toCharArray()),"token");
+            users.remember(single);
+            users.logout(single);
+            check(new Users(root,now::get).resolveSession(single)==null,"logout survives restart");
+            String other=Data.str(users.login("bob","playerpass1".toCharArray()),"token");
+            users.remember(other);
+            now.addAndGet(Users.REMEMBER_MS-1);
+            check(users.resolveSession(other)!=null,"still active");
+            now.incrementAndGet();
+            check(users.resolveSession(other)==null,"fixed expiry");
             // Password change revokes session
             users.update("bob", null, "newpassword1".toCharArray());
             check(users.resolveSession(tok) == null, "session revoked on password change");
@@ -272,6 +288,13 @@ public final class ModPlayTests {
                 // Bad login -> 401
                 check(send(client, base + "/api/login", "POST", null, "{\"username\":\"alice\",\"password\":\"wrong123\"}").statusCode() == 401, "bad login");
 
+                var web=send(client,base+"/api/login","POST",null,"{\"username\":\"alice\",\"password\":\"alicepass1\",\"browser\":true,\"remember\":true}");
+                String cookie=web.headers().firstValue("Set-Cookie").orElseThrow();
+                check(cookie.contains("HttpOnly")&&cookie.contains("SameSite=Strict")&&cookie.contains("Max-Age=2592000")&&!web.body().contains("token"),"protected cookie");
+                var sessionReq=java.net.http.HttpRequest.newBuilder(java.net.URI.create(base+"/api/info")).header("Cookie",cookie.split(";")[0]).header("Authorization","Session").GET().build();
+                check(client.send(sessionReq,java.net.http.HttpResponse.BodyHandlers.ofString()).statusCode()==200,"session cookie");
+                check(send(client,base+"/api/users/alice/revoke","POST",adminTok,"{}").statusCode()==200,"admin revoke");
+                check(client.send(sessionReq,java.net.http.HttpResponse.BodyHandlers.ofString()).statusCode()==401,"session revoked");
                 var aliceLogin = Data.object(send(client, base + "/api/login", "POST", null, "{\"username\":\"alice\",\"password\":\"alicepass1\"}").body());
                 var bobLogin = Data.object(send(client, base + "/api/login", "POST", null, "{\"username\":\"bob\",\"password\":\"bobpass123\"}").body());
                 String aliceTok = Data.str(aliceLogin, "token");

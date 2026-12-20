@@ -242,7 +242,7 @@ Mục tiêu: các ô gắn trong cùng một web chia sẻ map/khu/toạ độ c
 
 **Test:** mỗi giai đoạn thêm ca offline vào `tests/VisitTests.java` với `FakeWorkerMain`, chỉ macOS. Live vẫn sau cổng P5 và cần người dùng đồng ý riêng.
 
-**Cập nhật triển khai:** đã thêm `targetSlots` + migration, `resolveAll`, hàng đợi theo từng mục tiêu, ghép chuyến cùng map/khu, lịch cast ước tính, chờ ổn định vị trí, backoff/reject khu, phân công/cân bằng giữa các Quạt và checkbox/dashboard. Giữ nguyên phần staged trước đó; chưa commit, chưa thay JAR active hoặc chạy live. Chi tiết và giới hạn thời lượng/khởi động lại tại [README farm](../../poc/farm/README.md#quạt-phục-vụ-nhiều-ô-được-chọn-offline). Nick ngoài hệ thống và mapping hiệu ứng thực nhận vẫn để sau.
+**Cập nhật triển khai:** đã thêm `targetSlots` + migration, `resolveAll`, hàng đợi theo từng mục tiêu, ghép chuyến cùng map/khu, lịch cast ước tính, chờ ổn định vị trí, backoff/reject khu, phân công/cân bằng giữa các Quạt và checkbox/dashboard. Giữ nguyên phần staged trước đó; chưa commit, chưa thay JAR active hoặc chạy live. Chi tiết và giới hạn thời lượng/khởi động lại tại [README farm](../../poc/farm/huong-dan/quat.md). Nick ngoài hệ thống và mapping hiệu ứng thực nhận vẫn để sau.
 
 
 ## 6. Menu quản lý (UI)

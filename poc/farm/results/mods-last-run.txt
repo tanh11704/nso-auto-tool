@@ -1,4 +1,4 @@
-=== test-mods.sh (2026-12-19T09:54:09Z) ===
+=== test-mods.sh (2026-12-20T05:30:58Z) ===
 --- nso.farm.ModPlayTests ---
   INFO legacy/NST_X1.jar compat ok=false missingCount=50 sample=[B.J:()V, B.a:(I)LaT;, B.a:Lj;, B.b:(LaW;)Z, B.g:Lcu;]
 PASS ModCompat accepts game.jar copy, rejects missing bv.s or missing MIDlet-1, reports legacy/NST_X1.jar
@@ -136,6 +136,7 @@ PASS zoom fills the screen; Esc and leaving the tab exit it before the panel clo
 PASS Màn hình tab edits the screen size preset and the hide-HUD option
 --- UILoginTests.js ---
 PASS the daemon link signs in and leaves the address bar; a remembered token signs in quietly; malformed links are ignored
+PASS browser auto-login uses a marker, not a bearer credential
 PASS a 401 forgets the remembered token and explains that the daemon restarted
 --- UIModsTests.js ---
 PASS admin sees built-in + mod rows with Play and Delete buttons
@@ -192,4 +193,4 @@ PASS the viewer flow sends GET requests only
 PASS UI offers only other same-server slots; selecting/unselecting checkboxes updates the explicit list
 PASS Plan D per-target skill priority controls
 PASS dashboard renders current target, map, zone and remaining target count
-PASS original daemon/worker JAR unchanged; isolated build: /private/tmp/nso-poc/build-mods-2XcZ9g
+PASS original daemon/worker JAR unchanged; isolated build: /private/tmp/nso-poc/build-mods-lnWaHB

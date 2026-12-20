@@ -326,7 +326,14 @@ public final class FarmDaemon implements AutoCloseable {
                 String username=Data.str(req,"username");
                 char[] password=Data.str(req,"password").toCharArray();
                 try{
-                    json(x,200,users.login(username,password));
+                    var login=users.login(username,password);
+                    if(Boolean.TRUE.equals(req.get("browser"))){
+                        String sid=Data.str(login,"token");
+                        boolean remember=Boolean.TRUE.equals(req.get("remember"));
+                        if(remember)users.remember(sid);
+                        sessionCookie(x,sid,remember?2592000:-1);
+                        json(x,200,Map.of("username",username,"role",login.get("role"),"browser",true));
+                    }else json(x,200,login);
                 }catch(IllegalStateException failed){
                     if("INVALID_CREDENTIALS".equals(failed.getMessage()))json(x,401,Map.of("error","INVALID_CREDENTIALS"));
                     else throw failed;
@@ -336,6 +343,12 @@ public final class FarmDaemon implements AutoCloseable {
             String authorization=x.getRequestHeaders().getFirst("Authorization");
             byte[] presented=authorization==null?new byte[0]:authorization.getBytes(StandardCharsets.UTF_8);
             String bearer=authorization!=null&&authorization.startsWith("Bearer ")?authorization.substring(7):"";
+            boolean browser="Session".equals(authorization);
+            if(browser){
+                for(String line:x.getRequestHeaders().getOrDefault("Cookie",List.of()))
+                    for(String pair:line.split(";"))if(pair.trim().matches("nso_session=[a-f0-9]{64}"))
+                        bearer=pair.trim().substring("nso_session=".length());
+            }
             String role=null,sessionUser="";
             if(MessageDigest.isEqual(("Bearer "+token).getBytes(StandardCharsets.UTF_8),presented)){
                 role="admin";
@@ -350,6 +363,11 @@ public final class FarmDaemon implements AutoCloseable {
                 return;
             }
             boolean viewer="viewer".equals(role),player="player".equals(role),admin="admin".equals(role);
+            if(!sessionUser.isEmpty()&&path.equals("/api/logout")&&method.equals("POST")){
+                users.logout(bearer);
+                if(browser)sessionCookie(x,"",0);
+                ok(x);return;
+            }
             if(viewer&&!RemoteAccess.viewerAllowed(method,path)){
                 json(x,403,Map.of("error","VIEWER_READ_ONLY"));
                 return;
@@ -370,8 +388,9 @@ public final class FarmDaemon implements AutoCloseable {
                 ok(x);
                 return;
             }
+            String sessionKey=sessionUser.isEmpty()?null:bearer;
             if(path.equals("/api/events")&&method.equals("GET")){
-                try { events(x,viewer?viewerStreams:player?playerStreams:streams,player?sessionUser:null); } catch (IOException disconnected) { /* SSE clients may close at any time. */ }
+                try { events(x,viewer?viewerStreams:player?playerStreams:streams,player?sessionUser:null,sessionKey); } catch (IOException disconnected) { /* SSE clients may close at any time. */ }
                 return;
             }
             if(viewer&&path.equals("/api/proxies")){
@@ -495,6 +514,9 @@ public final class FarmDaemon implements AutoCloseable {
                     ok(x);
                     return;
                 }
+            }
+            if(admin&&parts.length==5&&parts[2].equals("users")&&parts[4].equals("revoke")&&method.equals("POST")){
+                users.revoke(parts[3]);ok(x);return;
             }
             if(parts.length==4&&parts[2].equals("users")){
                 String uname=parts[3];
@@ -651,7 +673,7 @@ public final class FarmDaemon implements AutoCloseable {
                         manager.playRelease(id);ok(x);return;
                     }
                     if(op.equals("stream")&&method.equals("GET")){
-                        stream(x,id);
+                        stream(x,id,sessionKey);
                         return;
                     }
                 }
@@ -760,7 +782,14 @@ public final class FarmDaemon implements AutoCloseable {
         for(Object item:list)if(item instanceof Map<?,?> row&&owner.equals(row.get("owner")))out.add(item);
         return out;
     }
-    private void stream(HttpExchange x,String id)throws IOException,InterruptedException {
+    private static void sessionCookie(HttpExchange x,String value,int seconds){
+        String origin=x.getRequestHeaders().getFirst("Origin");
+        boolean secure=origin==null||origin.startsWith("https://");
+        x.getResponseHeaders().add("Set-Cookie","nso_session="+value+"; Path=/api/; HttpOnly; SameSite=Strict"
+            +(secure?"; Secure":"")+(seconds<0?"":"; Max-Age="+seconds));
+    }
+
+    private void stream(HttpExchange x,String id,String sessionKey)throws IOException,InterruptedException {
         String query=x.getRequestURI().getRawQuery();
         int fps=15;
         if(query!=null&&!query.isEmpty()){
@@ -778,7 +807,7 @@ public final class FarmDaemon implements AutoCloseable {
             OutputStream out=x.getResponseBody();
             byte[] prev=null,lenBuf=new byte[4],zero=new byte[4];
             long lastSent=0,intervalMs=1000L/fps;
-            while(!closed){
+            while(!closed&&(sessionKey==null||users.resolveSession(sessionKey)!=null)){
                 byte[] frame=null;
                 if(manager.hasWorker(id))try{frame=manager.frameFast(id);}catch(Exception ignored){}
                 long now=System.currentTimeMillis();
@@ -802,7 +831,7 @@ public final class FarmDaemon implements AutoCloseable {
             frameStreams.release();
         }
     }
-    private void events(HttpExchange x,Semaphore streams,String ownerFilter)throws IOException,InterruptedException {
+    private void events(HttpExchange x,Semaphore streams,String ownerFilter,String sessionKey)throws IOException,InterruptedException {
         if(!streams.tryAcquire()){
             json(x,429,Map.of("error","SSE_LIMIT"));
             return;
@@ -811,7 +840,7 @@ public final class FarmDaemon implements AutoCloseable {
             x.getResponseHeaders().set("Content-Type","text/event-stream; charset=utf-8");
             x.sendResponseHeaders(200,0);
             OutputStream out=x.getResponseBody();
-            while(!closed){
+            while(!closed&&(sessionKey==null||users.resolveSession(sessionKey)!=null)){
                 List<Object> list=manager.statuses();
                 out.write(("event: status\ndata: "+Json.write(ownerFilter==null?list:playerStatuses(list,ownerFilter))+"\n\n").getBytes(StandardCharsets.UTF_8));
                 out.flush();

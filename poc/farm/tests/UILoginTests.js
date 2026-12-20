@@ -35,6 +35,11 @@ const good='ab'.repeat(32),other='cd'.repeat(32);
  assert.deepEqual(JSON.parse(JSON.stringify(context.calls)),[[other,true]],'remembered token signs in quietly');
  for(const bad of ['#token=xyz','#token='+good+'&x=1','#foo='+good]){location.hash=bad;store.clear();vm.runInContext('calls.length=0;autoSignIn()',context);assert.equal(context.calls.length,0,'ignored '+bad);}
  console.log('PASS the daemon link signs in and leaves the address bar; a remembered token signs in quietly; malformed links are ignored');
+ location.hash='';store.set('nso.farm.token','cookie');
+ vm.runInContext('calls.length=0;autoSignIn()',context);
+ assert.deepEqual(JSON.parse(JSON.stringify(context.calls)),[['cookie',true]]);
+ assert.equal(vm.runInContext("token='cookie';authHeader()",context),'Session');
+ console.log('PASS browser auto-login uses a marker, not a bearer credential');
  // rememberToken / 401: a daemon restart makes the stored token useless, so it is forgotten.
  vm.runInContext(`rememberToken('${good}')`,context);assert.equal(store.get('nso.farm.token'),good);
  vm.runInContext(`token='${good}'`,context);status=401;

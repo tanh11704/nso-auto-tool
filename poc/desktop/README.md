@@ -8,7 +8,7 @@ Với **Danh vọng Ameji**, chọn map trường, mặc định 1. Sau mỗi l�
 
 **Mua vật phẩm Danh vọng** mặc định tắt. Đặt ngân sách Yên và bật cho phép mua để sử dụng. **Cấm mua từ cấp vật phẩm** mặc định 50, nên cấp 50 trở lên bị chặn. PC cần cửa hàng đúng vật phẩm được mở mới ở trường trong 30 giây khi báo `WAITING_SHOP`. Auto chỉ mua một vật phẩm có ID xác định, kiểm tra thay đổi hành trang và số Yên trước khi tiếp tục.
 
-Với **Hang động**, đi một mình và chỉ bật lệnh bài nếu muốn dùng khi hết lượt. Xem [phạm vi đã kiểm tra](../farm/README.md#plan-e--lịch-ngày-và-nhiệm-vụ-ameji).
+Với **Hang động**, đi một mình và chỉ bật lệnh bài nếu muốn dùng khi hết lượt. Xem [phạm vi đã kiểm tra](../farm/huong-dan/lich.md).
 
 ## Farm và Quạt
 

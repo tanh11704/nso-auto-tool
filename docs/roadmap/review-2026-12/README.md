@@ -12,7 +12,7 @@ Kiểm thử offline chưa xác nhận độ phủ dữ liệu trên server th�
 
 ## Website L–P
 
-[Hướng dẫn và giới hạn kiểm chứng](../../../poc/farm/README.md#website-lp) bao gồm nhóm cài đặt client, luyện đá PC, chọn bãi theo quan sát, độ phủ dữ liệu từng server và kiểm thử. Dữ liệu thực tế phụ thuộc từng server và nhân vật đã vào game.
+[Hướng dẫn và giới hạn kiểm chứng](../../../poc/farm/huong-dan/tra-cuu.md) bao gồm nhóm cài đặt client, luyện đá PC, chọn bãi theo quan sát, độ phủ dữ liệu từng server và kiểm thử. Dữ liệu thực tế phụ thuộc từng server và nhân vật đã vào game.
 
 ## Các đề xuất ban đầu
 

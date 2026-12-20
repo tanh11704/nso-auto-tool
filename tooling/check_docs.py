@@ -51,6 +51,17 @@ def main():
     parser.add_argument('--matrix', action='store_true', help='Also validate weighted decision table arithmetic')
     args = parser.parse_args()
     errors, files, links = [], sorted((ROOT / 'docs').rglob('*.md')), 0
+    guides = sorted((ROOT / 'poc/farm/huong-dan').glob('*.md'))
+    files.extend(guides)
+    for index in (ROOT / 'README.md', ROOT / 'poc/farm/README.md'):
+        if not index.is_file():
+            errors.append(f'Missing index: {index.relative_to(ROOT)}')
+            continue
+        files.append(index)
+        content = index.read_text()
+        for guide in guides:
+            if f']({guide.relative_to(index.parent).as_posix()})' not in content:
+                errors.append(f'{index.relative_to(ROOT)}: missing guide {guide.name}')
     for folder, names in REQUIRED.items():
         for name in names.split():
             filename = name if name.endswith('.md') else name + '.md'

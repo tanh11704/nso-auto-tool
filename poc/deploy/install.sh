@@ -49,7 +49,7 @@ fi
 # 4. Files: stage, then swap; the previous install stays as PREFIX.prev (running JVMs keep their open files).
 rm -rf "$prefix.new"
 mkdir -p "$prefix.new/bin"
-cp -R "$bundle/poc" "$bundle/NSO-CLI" "$bundle/SHA256SUMS" "$prefix.new/"
+cp -R "$bundle/poc" "$bundle/NSO-CLI" "$bundle/SHA256SUMS" "$bundle/VERSION" "$prefix.new/"
 # The dedicated unshare copy: a real binary (busybox applets are symlinks; copy the target, it dispatches on argv[0]).
 cp "$(readlink -f "$unshare_src")" "$prefix.new/bin/unshare"
 chown -R root:root "$prefix.new"

@@ -11,12 +11,14 @@ import javax.crypto.spec.PBEKeySpec;
 import nso.poc.common.Json;
 
 /**
- * Web user accounts ({@code <state>/users.json}) and in-memory bearer sessions.
+ * Web user accounts ({@code <state>/users.json}) and revocable sessions.
  * Passwords are stored only as PBKDF2-HMAC-SHA256 hashes (210,000 iterations, 16-byte random salt).
  */
 public final class Users {
     public static final int ITERATIONS = 210_000;
     public static final long SESSION_TTL_MS = 12L * 3600_000L;
+    static final long REMEMBER_MS = 30L * 24 * 3600_000;
+    private final Map<String,Session> remembered = new HashMap<>();
     public static final int MAX_USER_FAILS = 5;
     public static final int MAX_GLOBAL_FAILS = 30;
     public static final long RATE_WINDOW_MS = 60_000L;
@@ -51,6 +53,8 @@ public final class Users {
 
     private void loadFromDisk() throws IOException {
         users.clear();
+        remembered.clear();
+        sessions.clear();
         if (Files.isRegularFile(file)) {
             lastLoadedTime = Files.getLastModifiedTime(file);
             Map<String, Object> loaded = Data.object(Files.readString(file), 2 << 20);
@@ -64,6 +68,11 @@ public final class Users {
                 Data.integer(row, "iterations", 10000, 5_000_000);
                 Data.str(row, "createdAt");
                 users.put(e.getKey(), row);
+                if(row.containsKey("remembered")){
+                    var records=Data.section(row,"remembered");
+                    records.entrySet().removeIf(r->!(r.getValue() instanceof Number n)||n.longValue()<=clock.getAsLong());
+                    records.forEach((digest,until)->remembered.put(digest,new Session(e.getKey(),role,((Number)until).longValue())));
+                }
             }
         } else {
             lastLoadedTime = null;
@@ -74,7 +83,7 @@ public final class Users {
         if (Files.isRegularFile(file)) {
             var mtime = Files.getLastModifiedTime(file);
             if (!mtime.equals(lastLoadedTime)) loadFromDisk();
-        }
+        } else if(lastLoadedTime!=null)loadFromDisk();
     }
 
     public static void checkUsername(String username) {
@@ -135,8 +144,8 @@ public final class Users {
             }
             existing.put("role", role);
             setHash(existing, password);
-            save();
             revokeUserSessions(username);
+            save();
             return Map.of("username", username, "role", role, "createdAt", existing.get("createdAt"));
         } finally {
             if (password != null) Arrays.fill(password, '\0');
@@ -159,8 +168,8 @@ public final class Users {
                 checkPassword(password);
                 setHash(entry, password);
             }
-            save();
             revokeUserSessions(username);
+            save();
             return Map.of("username", username, "role", entry.get("role"), "createdAt", entry.get("createdAt"));
         } finally {
             if (password != null) Arrays.fill(password, '\0');
@@ -175,8 +184,8 @@ public final class Users {
             throw new IllegalStateException("LAST_ADMIN");
         }
         users.remove(username);
-        save();
         revokeUserSessions(username);
+        save();
     }
 
     public synchronized Map<String, Object> login(String username, char[] password) throws Exception {
@@ -208,11 +217,46 @@ public final class Users {
         }
     }
 
+    private static String digest(String token){
+        try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(HexFormat.of().parseHex(token)));}
+        catch(NoSuchAlgorithmException impossible){throw new AssertionError(impossible);}
+    }
+
+    public synchronized void remember(String token)throws IOException {
+        var session=sessions.remove(token);
+        if(session==null)throw new IllegalStateException("INVALID_SESSION");
+        String key=digest(token);
+        long now=clock.getAsLong(),until=now+REMEMBER_MS;
+        var row=users.get(session.username());
+        row.putIfAbsent("remembered",new LinkedHashMap<String,Object>());
+        var records=Data.section(row,"remembered");
+        records.entrySet().removeIf(e->((Number)e.getValue()).longValue()<=now);
+        remembered.values().removeIf(s->s.expiresAt()<=now);
+        while(records.size()>=16){
+            var oldest=Collections.min(records.entrySet(),Comparator.comparingLong(e->((Number)e.getValue()).longValue())).getKey();
+            records.remove(oldest);remembered.remove(oldest);
+        }
+        records.put(key,until);
+        save();
+        remembered.put(key,new Session(session.username(),session.role(),until));
+    }
+
+    public synchronized void revoke(String username)throws IOException{
+        reloadIfChanged();
+        if(!users.containsKey(username))throw new IllegalStateException("USER_NOT_FOUND");
+        revokeUserSessions(username);
+        save();
+    }
+
     public synchronized Session resolveSession(String token) {
         if (token == null || !token.matches("[0-9a-f]{64}")) return null;
+        try{reloadIfChanged();}catch(IOException|RuntimeException unavailable){return null;}
         long now = clock.getAsLong();
         Session s = sessions.get(token);
-        if (s == null) return null;
+        if(s==null){
+            var saved=remembered.get(digest(token));
+            return saved!=null&&now<saved.expiresAt()?saved:null;
+        }
         if (now >= s.expiresAt()) {
             sessions.remove(token);
             return null;
@@ -222,11 +266,21 @@ public final class Users {
         return renewed;
     }
 
-    public synchronized void logout(String token) {
-        if (token != null) sessions.remove(token);
+    public synchronized void logout(String token)throws IOException {
+        if(token==null||!token.matches("[a-f0-9]{64}"))return;
+        reloadIfChanged();
+        sessions.remove(token);
+        String key=digest(token);
+        var saved=remembered.remove(key);
+        if(saved!=null){
+            Data.section(users.get(saved.username()),"remembered").remove(key);
+            save();
+        }
     }
 
     private void revokeUserSessions(String username) {
+        if(users.containsKey(username))users.get(username).remove("remembered");
+        remembered.values().removeIf(s->s.username().equals(username));
         sessions.entrySet().removeIf(e -> username.equals(e.getValue().username()));
     }
 
