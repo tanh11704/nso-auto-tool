@@ -15,6 +15,7 @@ public final class LegacyBridge {
     private final LegacyInventory inventory;
     private final FarmPolicy farmPolicy;
     private final FarmTrip trip;
+    private final MarkedSales sales;
     private final LegacyObservation observation;
     private final LegacyAutomation automation;
     private final AutoUpgradeController forge;
@@ -28,7 +29,7 @@ public final class LegacyBridge {
         if(!expected.equals(NsoPoc.sha256(game)))throw new IllegalStateException("UNSUPPORTED_GAME_HASH");
         this.loader=loader;
         this.gameplayAllowed=gameplayAllowed;
-        access=new LegacyAccess(loader);farmPolicy=new FarmPolicy(access);port=new LegacyGamePort(access);login=new LoginController(port);nativeApp=new NativeApp(access);progression=new LegacyProgression(access);inventory=new LegacyInventory(access);trip=new FarmTrip(inventory,port);observation=new LegacyObservation(inventory);automation=new LegacyAutomation(inventory,observation);automation.stopBeforeUse(port::deactivate);forge=new AutoUpgradeController(access,inventory,port::deactivate);
+        access=new LegacyAccess(loader);farmPolicy=new FarmPolicy(access);port=new LegacyGamePort(access);login=new LoginController(port);nativeApp=new NativeApp(access);progression=new LegacyProgression(access);inventory=new LegacyInventory(access);trip=new FarmTrip(inventory,port);sales=new MarkedSales(trip,inventory,port);trip.deferred=sales::marked;observation=new LegacyObservation(inventory);automation=new LegacyAutomation(inventory,observation);automation.stopBeforeUse(port::deactivate);forge=new AutoUpgradeController(access,inventory,port::deactivate);
     }
     private Class<?> cls(String s) throws Exception{
         return Class.forName(s,true,loader);
@@ -163,11 +164,28 @@ public final class LegacyBridge {
         // replace NJlink, including any stale third-party list
         return Map.of("count",size,"names",List.of(names),"hosts",List.of(hosts));
     }
-    /** Read-only, only when requested. Do not put inventory objects into SSE. */
+    private long showElementsUntil;
+    private List<Map<String,Object>> detailedRows(List<LegacyInventory.Item> items)throws Exception{
+        var rows=inventoryRows(items).stream().<Map<String,Object>>map(LinkedHashMap::new).toList();
+        for(int n=0;n<items.size();n++){
+            var i=items.get(n);
+            if(LegacyInventory.equipment(i))rows.get(n).put("element",i.details()?inventory.element(i):0);
+        }
+        return rows;
+    }
+    /** Request only native read-only item details. Inventory objects stay out of SSE. */
     public Map<String,Object> inventoryView()throws Exception{
         if(!port.inGame())throw new IllegalStateException("NOT_IN_GAME");
         var world=inventory.world();
-        return Map.of("gearKnown",world.gearKnown(),"gear",inventoryRows(world.gear()),"bag",inventoryRows(world.bag()));
+        if(gameplayAllowed&&!appControl)showElementsUntil=System.currentTimeMillis()+30000;
+        var rows=detailedRows(world.bag());
+        if(!appControl&&profile!=null)sales.describe(world,rows,Data.section(profile,"inventory"));
+        return Map.of("gearKnown",world.gearKnown(),"gear",detailedRows(world.gear()),"bag",rows);
+    }
+    public Map<String,Object> markSale(Map<String,Object> request)throws Exception{
+        if(!gameplayAllowed||appControl||!port.inGame()||trip.busy())throw new IllegalStateException("ACTIVITY_NOT_READY");
+        sales.mark(Data.integer(request,"slot",0,127),Data.str(request,"key"),Data.bool(request,"marked"),Data.section(profile,"inventory"));
+        return Map.of("ok",true);
     }
     static List<Map<String,Object>> inventoryRows(List<LegacyInventory.Item> items){
         return items.stream().map(i->Map.<String,Object>of(
@@ -206,6 +224,19 @@ public final class LegacyBridge {
     }
     private static void npcId(Set<Integer> ids,int id){if(id>=0&&id<=255)ids.add(id);}
 
+    // Targeting evidence only, not proof of the last hit.
+    private String pressure(Object self){
+        try{
+            int id=(int)get("aM","cq",int.class,self);
+            boolean pk=false,mob=false;
+            for(Object other:port.visibleCharacters())
+                if(other!=null&&other!=self&&id>0&&(int)get("aM","dh",int.class,other)==id)pk=true;
+            for(Object enemy:access.list(get("bP","U",cls("cu"),null)))
+                if(enemy!=null&&get("cC","k",cls("aM"),enemy)==self){mob=true;break;}
+            return pk?(mob?"BOTH_TARGETING":"PK_TARGETING"):(mob?"MOB_TARGETING":"UNKNOWN");
+        }catch(Exception unavailable){return "UNKNOWN";}
+    }
+    private int previousFanHp=-1;
     public Map<String,Object> snapshot()throws Exception {
         if(gameplayAllowed)tick();
         Object ch=call("aM","f",cls("aM"),new Class<?>[0]);
@@ -222,6 +253,11 @@ public final class LegacyBridge {
         m.put("zone",get("cF","Y",byte.class,null));
         if(inGame){
             for(var e:Map.of("hp","cz","maxHp","cB","mp","cx","maxMp","cy","level","cw","yen","de").entrySet())m.put(e.getKey(),get("aM",e.getValue(),int.class,ch));
+            if(profile!=null&&"BUFFER".equals(profile.get("role"))){
+                int hp=(int)m.get("hp");
+                if(hp<previousFanHp)m.put("hpPressure",pressure(ch));
+                previousFanHp=hp;
+            }
             Object[] bag=(Object[])get("aM","b",cls("[LaT;"),ch);
             if(bag!=null){m.put("bagSize",bag.length);m.put("bagFree",Arrays.stream(bag).filter(Objects::isNull).count());}
             m.put("exp",get("aM","ar",long.class,ch));
@@ -243,7 +279,7 @@ public final class LegacyBridge {
             m.put("xu",world.xu());m.put("gold",world.gold());
             if(appControl)observation.poll(System.currentTimeMillis());
             m.put("farmTrip",trip.busy()?trip.status():"");
-            m.put("farmReport",trip.report());
+            m.put("farmReport",trip.report());sales.snapshot(m);
             m.put("observation",observation.snapshot());m.put("automation",automation.telemetry());m.put("forge",forge.telemetry());
             m.put("equipmentSignature",world.gearKnown()?equipmentSignature(world):"UNKNOWN");m.put("skillBarModel",Arrays.stream((int[])access.get("V","H",int[].class,null)).boxed().toList());
             m.put("effects",port.effects(ch));
@@ -477,10 +513,19 @@ public final class LegacyBridge {
                 }
             }
             observation.checkFoodMap();
+            Object me=call("aM","f",cls("aM"),new Class<?>[0]);
+            if(sales.tick((int)get("aM","cz",int.class,me),(short)get("cF","W",short.class,null),
+                !trip.busy()&&!automation.busy()&&!forge.running()&&!port.ameji.active(),
+                Data.section(profile,"inventory"),System.currentTimeMillis()))return Map.of("reason","SELLING_MARKED");
             if(port.ameji.active()){port.ameji.tick(System.currentTimeMillis());return port.ameji.status();}
             if(port.tickCave(profile,System.currentTimeMillis()))return port.caveStatus();
             if(port.tickSelfRecovery(profile,System.currentTimeMillis()))return Map.of("reason",port.buffReason());
             if(forge.running()){forge.tick(profile,System.currentTimeMillis());return Map.of("reason","FORGE_RUNNING");}
+            long now=System.currentTimeMillis();
+            if(!automation.busy()&&!trip.busy()&&(now<showElementsUntil||
+                ("SELL_OTHER".equals(Data.section(profile,"inventory").get("action"))&&
+                 "CLEAN".equals(Data.section(profile,"support").get("onBagFull")))))
+                inventory.refreshElements(now<showElementsUntil,now);
             if("GRINDER".equals(profile.get("role"))&&!automation.busy()&&trip.tick(profile,System.currentTimeMillis()))
                 return Map.of("reason",trip.status());
             if(port.grindActive()||Boolean.TRUE.equals(port.mainQuestStatus().get("running")))progression.tick(profile,System.currentTimeMillis());

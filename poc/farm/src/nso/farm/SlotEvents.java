@@ -10,7 +10,7 @@ import nso.poc.common.Json;
 public final class SlotEvents {
     public static final int CAPACITY=200;
     static final long MAX_BYTES=1<<20;
-    private static final Set<String> KEYS=Set.of("error","result","trigger","map","zone","level","bagFree","bagSize","deaths","from","to","points","skill","item","school");
+    private static final Set<String> KEYS=Set.of("error","result","trigger","map","zone","level","bagFree","bagSize","sold","stored","dropped","reason","confirmed","action","deaths","from","to","points","skill","item","school");
     private final Map<String,Deque<Map<String,Object>>> rings=new HashMap<>();
     private final Path dir;
     private long writeFailures;

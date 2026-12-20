@@ -42,3 +42,13 @@ Trên ô Đánh quái, vào **Nhặt / Lọc → Dọn hành trang → Thao tác
 Khi số ô trống thấp hơn ngưỡng, nhân vật về làng và bán hết trang bị hợp lệ của hai hệ còn lại. Chọn Thủy sẽ bán Hỏa và Phong. Chế độ này bỏ qua danh sách **Cho phép bán** của chế độ bán theo ID. Giao dịch không thể hoàn tác.
 
 Đồ khóa, có hạn, đã nâng, đang mặc, chưa rõ hệ, xếp chồng hoặc thuộc danh sách Luôn giữ được bảo vệ. Chọn **Không xử lý** và tắt Tự dọn để ngừng dọn túi. Việc nhặt đồ độc lập với chọn hệ.
+
+## Đánh dấu bán khi hồi sinh
+
+Mở **Hành trang**, chọn nhân vật đang chạy, mở món trong túi và chọn **Đánh dấu bán khi hồi sinh**. Kiểm tra số lượng trước khi xác nhận vì lệnh bán áp dụng cho cả chồng. Có thể chọn **Bỏ đánh dấu** trước khi bán. Nút chỉ xuất hiện với món đủ điều kiện. Khi bật bán khác hệ, hệ giữ lại và trang bị chưa rõ hệ vẫn được bảo vệ.
+
+Dấu gắn với đúng món và ô túi trong phiên worker hiện tại. Khi đổi món, số lượng hoặc khởi động lại worker, hãy đọc lại túi và kiểm tra dấu. Món đánh dấu được dành cho lần hồi sinh ở làng, bỏ qua khi dọn túi thông thường. Hồi sinh tại bãi không kích hoạt bán. Chương trình chờ xác nhận từng ô trống trước khi gửi lệnh tiếp theo. Xem kết quả trong nhật ký MARKED_SALES.
+
+### Khi chưa thấy hệ
+
+Hành trang tự đọc chi tiết từng trang bị từ máy chủ theo vị trí trong túi hoặc trên người. Hai món cùng ID có thể khác hệ. Khi mở cửa sổ, giao diện cập nhật mỗi 2 giây trong tối đa một phút. Khi bật bán khác hệ, ô farm tự đọc trang bị trong túi ngay cả khi đóng web. Mỗi ô nhân vật gửi tối đa một yêu cầu tra hệ mỗi giây, tối đa ba lần cho cùng một món chưa có phản hồi trong phiên. Bộ lọc bán khác hệ giữ lại cả món chưa tải xong và món đã tải nhưng mã hệ không xác định.

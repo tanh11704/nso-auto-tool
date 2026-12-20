@@ -16,6 +16,7 @@ final class FarmTrip {
     private long deadline,nextPk,entryUntil,sequence,nextFollow;
     private boolean attempted,requestedBox;
     private long checkAgain;
+    java.util.function.Predicate<Item> deferred=i->false;
     private Item sent;
     private String action;
     private Map<String,Object> report=Map.of();
@@ -53,7 +54,7 @@ final class FarmTrip {
     private Object[] slots(String name)throws Exception{return (Object[])r.get("aM",name,r.type("[LaT;"),self());}
     private boolean matches(Item item,Map<String,Object> cfg)throws Exception{
         if(!"SELL_OTHER".equals(cfg.get("action")))return FarmPolicy.selected(cfg).contains(item.id());
-        return FarmPolicy.sellOther(item.type(),item.count(),(int)r.get("aT","eS",int.class,item.object()),cfg.get("keepElement"));
+        return item.details()&&FarmPolicy.sellOther(item.type(),item.count(),inv.element(item),cfg.get("keepElement"));
     }
     boolean eligible(Item item,World w,Map<String,Object> cfg)throws Exception{
         if(item==null||!w.gearKnown()||item.slot()<0||item.slot()>127||item.bound()||item.timed()||item.upgrade()!=0
@@ -69,7 +70,7 @@ final class FarmTrip {
     private Item candidate(World w,Map<String,Object> cfg)throws Exception{
         Item best=null;
         boolean store="STORE".equals(cfg.get("action"));
-        for(Item item:w.bag())if(eligible(item,w,cfg)){
+        for(Item item:w.bag())if(!deferred.test(item)&&eligible(item,w,cfg)){
             if(!store)return item;
             if(best==null||storagePriority(item)>storagePriority(best))best=item;
         }
@@ -78,7 +79,7 @@ final class FarmTrip {
     boolean submit(Item expected,Map<String,Object> cfg)throws Exception{
         World w=inv.world();
         Item live=w.bagSlot(expected.slot());
-        if(!inv.idle()||port.grindActive()||!expected.equals(live)||!eligible(live,w,cfg)||number(self(),"cz")<=0)return false;
+        if(deferred.test(expected)||!inv.idle()||port.grindActive()||!expected.equals(live)||!eligible(live,w,cfg)||number(self(),"cz")<=0)return false;
         String mode=Data.str(cfg,"action");
         if(!mode.equals("DROP")&&!inv.village(w.map()))return false;
         if(mode.equals("STORE")&&(slots("c")==null||(int)r.invoke("B","k",int.class,null,new Class<?>[0])<=0))return false;

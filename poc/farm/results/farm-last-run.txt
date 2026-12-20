@@ -34,6 +34,7 @@ PASS unexplained connection failures are logged privately with the account maske
 PASS supervisor retry budget / backoff / terminal login errors
 PASS separate JVM workers / leader first / watchdog / stop
 PASS HTTP auth, origin, loopback host, profile, secrets redaction, SSE, frame
+nso-farmd HTTP 500 GET /api/events: InterruptedException (sleep interrupted)
 PASS remote access: public origin validation, Host/Origin allowlists, stable tokens, read-only viewer
 PASS fake worker crash reconnects and delete purges private state
 PASS real-adapter lifecycle waits for login and sends credentials once, terminal errors stop

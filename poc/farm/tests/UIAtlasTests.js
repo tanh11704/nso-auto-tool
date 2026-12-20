@@ -11,8 +11,10 @@ const slot=slots[0];slot.server='Bokken';slot.snapshot={inGame:true,skills:[{id:
 assert.equal(catalogRows('Kunai','skills',catalog,atlas).length,0);
 assert.equal(catalogRows('Bokken','skills',catalog,atlas)[0].slot,'01');
 const item={slot:2,type:1,id:9,options:[],count:1,level:2,upgrade:0};
-renderInventory($('deskBody'),slot,{gearKnown:true,gear:[item],bag:[{...item,id:10}]});
+renderInventory($('deskBody'),slot,{gearKnown:true,gear:[item],bag:[{...item,id:10,element:1,saleKey:'fixture',marked:true}]});
 assert.ok(all($('deskBody')).some(n=>n.textContent?.includes('Đang mặc cùng loại')));
+assert.ok(all($('deskBody')).some(n=>n.textContent==='Hỏa'));
+assert.ok(all($('deskBody')).some(n=>n.textContent==='Bỏ đánh dấu'));
 assert.deepEqual(featureGroups.flatMap(g=>g[1]).sort(),[...tabs].sort());
 console.log('PASS atlas isolation, catalog version, equipment and settings groups');
 `);

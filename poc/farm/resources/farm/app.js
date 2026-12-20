@@ -1354,7 +1354,7 @@ function featureFields(){const f=$('featureFields');f.replaceChildren();const ch
   targetCheckboxes(buffHost);
   const station=section(buffHost,'Buff xa & điểm chờ','Bật buff xa hoặc hồi sinh xa sẽ tự bật đi rồi về. Quạt phục vụ các ô được tick. Ưu tiên hồi sinh, ô lâu chưa buff, rồi ô gần nhất; gộp các ô cùng map/khu. Với ô được tick, Quạt đọc hiệu ứng thật trên mục tiêu: sau khi nhận diện skill nào tạo hiệu ứng nào (thấy khớp 2 lần), chỉ buff lại khi hiệu ứng sắp hết; trước đó tạm tính theo lần gửi skill.');
   check(grid(station,'checks'),'Buff xa: tới buff rồi quay về điểm chờ','buff.returnAfterBuff');
-  const sf=grid(station);field(sf,'Điểm chờ','buff.anchorMode','text',[['ZONE_POLE','Cột khu'],['START_POSITION','Vị trí lúc bắt đầu']]);mapField(sf,'Map điểm chờ','buff.followMap');number(sf,'MP dự trữ (%)','buff.mpReserve');
+  const sf=grid(station);field(sf,'Điểm chờ','buff.anchorMode','text',[['ZONE_POLE','Cột khu'],['START_POSITION','Vị trí lúc bắt đầu']]);mapField(sf,'Map điểm chờ','buff.followMap');number(sf,'MP dự trữ (%)','buff.mpReserve');number(sf,'Rút về khi HP dưới (%) · 0 để tắt','buff.retreatHp');
   const legacy=section(buffHost,'Tương thích profile cũ','Chỉ dùng khi chưa tick ô mục tiêu nào.');const lf=grid(legacy);check(lf,'Bám mục tiêu cũ khi chưa chọn ô','buff.followTarget');number(lf,'Số khu tối đa khi tìm mục tiêu','buff.followZoneCount');number(lf,'Lượt dò khu mỗi giờ (0 = không dò)','buff.followMaxSearchesPerHour');
   const skills=slots.find(s=>s.id===current.slot)?.snapshot?.skills||[];
   const cfg=current.buff;
@@ -1758,7 +1758,7 @@ const EVENT_INFO={
  PROXY_FAILOVER:['Đổi proxy dự phòng','PROXY'],PROXY_CREDENTIALS_REQUIRED:['Thiếu mật khẩu proxy','PROXY'],
  REST_STARTED:['Bắt đầu nghỉ','CONNECT'],REST_ENDED:['Hết giờ nghỉ','CONNECT'],
  IN_GAME:['Vào game thành công','CONNECT'],DISCONNECTED:['Mất kết nối','CONNECT'],MAINTENANCE_STARTED:['Server bắt đầu bảo trì','CONNECT'],MAINTENANCE_ENDED:['Server hết bảo trì','CONNECT'],SERVER_UNREACHABLE_STARTED:['Không kết nối được server','CONNECT'],SERVER_REACHABLE:['Đã kết nối lại được server','CONNECT'],PROXY_DOWN:['Proxy bị ngắt','PROXY'],PROXY_AUTH_FAILED:['Proxy sai tài khoản/mật khẩu','PROXY'],ERROR:['Ô dừng do lỗi','CONNECT'],
- DIED:['Nhân vật bị chết','COMBAT'],REVIVED:['Đã hồi sinh','COMBAT'],REVIVE_TIMEOUT:['Quạt hồi sinh quá hạn · về làng','COMBAT'],REVIVE_FAILED:['Hồi sinh thất bại','COMBAT'],DEATH_LIMIT:['Đạt giới hạn chết trong giờ','COMBAT'],LEVEL_UP:['Lên cấp mới','COMBAT'],POINTS_SPENT:['Đã tự cộng điểm','COMBAT'],POINTS_PAUSED:['Tạm dừng tự cộng điểm','COMBAT'],
+ FAN_HP_LOSS:['Quạt mất HP','COMBAT'],MARKED_SALES:['Bán món đánh dấu','ITEM'],DIED:['Nhân vật bị chết','COMBAT'],REVIVED:['Đã hồi sinh','COMBAT'],REVIVE_TIMEOUT:['Quạt hồi sinh quá hạn · về làng','COMBAT'],REVIVE_FAILED:['Hồi sinh thất bại','COMBAT'],DEATH_LIMIT:['Đạt giới hạn chết trong giờ','COMBAT'],LEVEL_UP:['Lên cấp mới','COMBAT'],POINTS_SPENT:['Đã tự cộng điểm','COMBAT'],POINTS_PAUSED:['Tạm dừng tự cộng điểm','COMBAT'],
  DAILY_STARTED:['Bắt đầu NV hằng ngày','QUEST'],DAILY_FINISHED:['Xong NV hằng ngày','QUEST'],TA_THU_STARTED:['Bắt đầu Tà Thú','QUEST'],TA_THU_FINISHED:['Xong Tà Thú','QUEST'],MAIN_QUEST_STARTED:['Bắt đầu NV đầu game','QUEST'],MAIN_QUEST_FINISHED:['Xong NV đầu game','QUEST'],MAP_PROGRESSED:['Chuyển map theo cấp','QUEST'],MAP_LOWERED:['Lùi map do chết nhiều','QUEST'],PROGRESSION_FAILED:['Không tới được map lên cấp','QUEST'],SCHOOL_SELECTION_REQUIRED:['Chờ chọn phái','QUEST'],SCHOOL_SELECTED:['Đã chọn phái','QUEST'],
  BAG_FULL:['Hành trang đầy','ITEM'],POTION_LOW:['Sắp hết bình HP/MP','ITEM'],FOOD_BOUGHT:['Đã mua thức ăn','ITEM'],BUY_OK:['Mua vật phẩm thành công','ITEM'],BUY_BLOCKED:['Tạm khoá mua vật phẩm','ITEM'],BOOK_USED:['Đã học sách kỹ năng','ITEM'],BOOK_BLOCKED:['Tạm khoá sách kỹ năng','ITEM'],EQUIP_OK:['Đã thay trang bị mới','ITEM'],EQUIP_BLOCKED:['Tạm khoá mặc trang bị','ITEM'],
  FORGE_STARTED:['Bắt đầu auto đập đồ','ITEM'],FORGE_SUCCESS:['Đập đồ thành công','ITEM'],FORGE_FAILED:['Đập đồ thất bại','ITEM'],FORGE_FINISHED:['Kết thúc auto đập đồ','ITEM']
@@ -2138,6 +2138,7 @@ function renderInventory(root,slot,view){
  const time=new Date().toLocaleTimeString('vi-VN');
  root.append(el('p',(view.simulated?'Mô phỏng · ':'')+'Cập nhật lúc '+time+' · '+bag.length+' ô có đồ','hint'),
   deskButton('Đọc lại hành trang',()=>showInventory(slot)));
+ if(bag.some(i=>i.saleKey))root.append(el('p','Đã đánh dấu '+bag.filter(i=>i.marked).length+' món · Bán cả chồng khi hồi sinh ở làng. Dấu chỉ có hiệu lực trong phiên này và được bỏ nếu món thay đổi.','hint'));
  if(!view.gearKnown)root.append(el('p','Chưa có thông tin trang bị đang mặc.','hint'));
  for(const [name,items] of [['Đang mặc',gear],['Trong túi',bag]]){
   root.append(el('h3',name+' · '+items.length));
@@ -2145,8 +2146,22 @@ function renderInventory(root,slot,view){
   for(const item of [...items].sort((a,b)=>a.slot-b.slot)){
    const details=el('details',undefined,'bag-item'),summary=el('summary');
    summary.append(el('strong',namedItem(slot.server,item)),el('small',itemDescription(item)));details.append(summary);
+   details.dataset.itemKey=name+'-'+item.slot+'-'+item.id;
    const desc=catalogOf(slot.server)?.items?.[item.id]?.description;
    if(desc)details.append(el('p',desc,'hint'));
+   if(item.element!=null)summary.append(el('small',({1:'Hỏa',2:'Thủy',3:'Phong'})[item.element]||(item.details?'Chưa rõ hệ · giữ lại':'Chưa tải thuộc tính')));
+   if(item.marked)summary.append(el('strong','✓ Chờ bán khi hồi sinh'));
+   if(item.saleKey&&items===bag){
+    const button=deskButton(item.marked?'Bỏ đánh dấu':'Đánh dấu bán khi hồi sinh',async()=>{
+     if(!item.marked&&!confirm('Bán '+item.count+' × '+namedItem(slot.server,item)+' khi hồi sinh ở làng? Không thể hoàn tác giao dịch.'))return;
+     button.disabled=true;
+     try{
+      await api('slots/'+slot.id+'/mark-sale','POST',{slot:item.slot,key:item.saleKey,marked:!item.marked});
+      if(root.isConnected)await showInventory(slot);
+     }catch(e){button.disabled=false;details.append(el('p','Không thể cập nhật. Đọc lại túi và kiểm tra ô đang chạy.','hint'));}
+    });
+    details.append(button);
+   }
    inventoryOptions(details,item);
    const currentGear=items===bag&&gear.find(x=>x.type===item.type);
    if(currentGear){
@@ -2159,14 +2174,30 @@ function renderInventory(root,slot,view){
 }
 async function showInventory(slot){
  if(viewer)return;
- const root=deskBody('Hành trang · Ô '+slot.id,'Chỉ đọc. Bấm vào món để xem thuộc tính và đối chiếu trang bị đang mặc.');
+ const root=deskBody('Hành trang · Ô '+slot.id,'Bấm vào món để so sánh hoặc đánh dấu bán khi hồi sinh ở làng.');
  const req=deskRequest;
  if(!slot.snapshot?.inGame){root.append(el('p','Chờ nhân vật vào game để đọc hành trang.'));return;}
  root.append(el('p','Đang đọc hành trang…'));
  try{
   const [data,c]=await Promise.all([api('slots/'+slot.id+'/inventory'),catalogOf(slot.server)||api('catalog/'+encodeURIComponent(slot.server)).catch(()=>null)]);
   if(req!==deskRequest||viewer)return;
-  if(c)gameData[slot.server]=c;renderInventory(root,slot,data);
+  if(c)gameData[slot.server]=c;
+  let view=data;
+  for(let pass=0;pass<=30;pass++){
+   const expanded=new Set([...root.querySelectorAll('details[open]')].map(d=>d.dataset.itemKey));
+   const scroll=root.scrollTop;
+   renderInventory(root,slot,view);
+   for(const d of root.querySelectorAll('details'))d.open=expanded.has(d.dataset.itemKey);
+   root.scrollTop=scroll;
+   const waiting=[...view.bag,...view.gear].filter(i=>i.element!=null&&!i.details).length;
+   if(!waiting)break;
+   root.prepend(el('p',pass===30?'Còn '+waiting+' món chưa tải được. Hãy đọc lại hành trang.':'Đang đọc thuộc tính · còn '+waiting+' món','hint'));
+   if(pass===30)break;
+   await new Promise(resolve=>setTimeout(resolve,2000));
+   if(req!==deskRequest||viewer||!$('deskDialog').open)return;
+   view=await api('slots/'+slot.id+'/inventory');
+   if(req!==deskRequest||viewer||!$('deskDialog').open)return;
+  }
  }catch(e){if(req===deskRequest)root.replaceChildren(el('p',errorMessages[e.message]||'Chưa đọc được hành trang.'));}
 }
 function atlasData(server,catalog){

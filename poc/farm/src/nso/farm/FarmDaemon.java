@@ -591,6 +591,7 @@ public final class FarmDaemon implements AutoCloseable {
                 if(parts.length==5){
                     String op=parts[4];
                     if(op.equals("school")&&method.equals("POST")){json(x,200,manager.chooseSchool(id,Data.integer(body(x),"school",1,6)));return;}
+                    if(op.equals("mark-sale")&&method.equals("POST")&&!viewer){json(x,200,manager.markSale(id,body(x)));return;}
                     if(op.equals("inventory")&&method.equals("GET")&&!viewer){json(x,200,manager.inventory(id));return;}
                     if(op.equals("metrics")&&method.equals("GET")){
                         manager.profile(id);

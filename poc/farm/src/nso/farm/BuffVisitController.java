@@ -19,6 +19,11 @@ public final class BuffVisitController {
     public boolean allowed(int learnedId){return !sent.getOrDefault(target,Set.of()).contains(learnedId);}
     public void cast(int learnedId){if(phase==Phase.OUTBOUND)sent.computeIfAbsent(target,k->new HashSet<>()).add(learnedId);}
     public boolean canCast(){return phase==Phase.OUTBOUND;}
+    public boolean retreat(int hp,int max,int threshold){
+        if(threshold<=0||max<=0||100L*hp>=(long)threshold*max)return false;
+        if(phase==Phase.OUTBOUND)phase=Phase.RETURNING;
+        return true;
+    }
     public String update(boolean atHome,boolean targetFresh,boolean ready,boolean travelling,long now) {
         if(home==null)return "WAITING_ZONE_POLE";
         if(phase==Phase.OUTBOUND&&(!targetFresh||!ready||now>=deadline))phase=Phase.RETURNING;

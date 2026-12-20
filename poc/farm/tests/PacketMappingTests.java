@@ -529,6 +529,7 @@ public final class PacketMappingTests {
             }
             progressionPackets();
             observedPackets();
+            markedSalePackets();
             REPORT.println("TOTAL pass="+pass+" fail=0");System.exit(0);
         }catch(Throwable e){REPORT.println("FAIL packet fixture: "+e);e.printStackTrace(REPORT);System.exit(1);}
     }
@@ -582,12 +583,47 @@ public final class PacketMappingTests {
         Object template=type("aW").getConstructor(short.class,byte.class,byte.class,String.class,String.class,byte.class,short.class,short.class,boolean.class).newInstance((short)id,(byte)kind,(byte)2,"Fixture observed "+id,"fixture description",(byte)level,(short)0,(short)0,false);
         Object item=construct("aT");put("aT","a",type("aW"),item,template);put("aT","eQ",int.class,item,slot);put("aT","eZ",int.class,item,3);put("aT","eR",int.class,item,count);put("aT","ci",boolean.class,item,true);return item;
     }
+    static void markedSalePackets()throws Exception {
+        world();put("B","c",type("c"),null,null);put("a","a",type("ca"),null,null);put("a","e",boolean.class,null,false);
+        put("aM","cw",int.class,self,50);put("aM","cr",int.class,self,0);put("aM","de",int.class,self,10000);put("aM","dc",int.class,self,12);put("aM","df",int.class,self,5);put("cF","W",short.class,null,(short)22);
+        Object[] bag=(Object[])java.lang.reflect.Array.newInstance(type("aT"),32),gear=(Object[])java.lang.reflect.Array.newInstance(type("aT"),16);put("aM","b",type("[LaT;"),self,bag);put("aM","d",type("[LaT;"),self,gear);
+        if(r.get("a","a",type("ck"),null)==null)put("a","a",type("ck"),null,construct("ck"));
+        var inventory=new LegacyInventory(r);
+        {
+            var gamePort=new LegacyGamePort(r);
+            var trip=new FarmTrip(inventory,gamePort);
+            var marks=new MarkedSales(trip,inventory,gamePort);trip.deferred=marks::marked;
+            var cfg=Data.section(Profiles.defaults("01"),"inventory");cfg.put("action","SELL_OTHER");
+            Object fire=observedItem(5,913,1,30,1);bag[5]=fire;put("aT","eS",int.class,fire,1);
+            Object water=observedItem(6,913,1,30,1);bag[6]=water;put("aT","eS",int.class,water,2);
+            put("aT","ci",boolean.class,fire,false);
+            var before=inventory.world();
+            check(!trip.eligible(before.bagSlot(5),before,cfg),"must wait for detail response");
+            check(capture(()->inventory.refreshElements(false,1000)).size()==1,"missing bag detail request");
+            check(capture(()->inventory.refreshElements(false,2500)).isEmpty(),"detail request repeated early");
+            put("aT","ci",boolean.class,fire,true);
+            var w=inventory.world();check(trip.eligible(w.bagSlot(5),w,cfg)&&!trip.eligible(w.bagSlot(6),w,cfg),"keep water across same template");
+            String key=marks.identify(w.bagSlot(5),1);
+            marks.mark(5,key,true,cfg);
+            check(capture(()->marks.tick(100,22,true,cfg,0)).isEmpty(),"sold without death");
+            marks.tick(0,41,true,cfg,1);
+            bag[5]=observedItem(5,913,1,30,1);put("aT","eS",int.class,bag[5],1);
+            check(capture(()->marks.tick(100,22,true,cfg,2)).isEmpty(),"sold replacement");
+            marks.mark(5,marks.identify(inventory.world().bagSlot(5),1),true,cfg);
+            marks.tick(0,41,true,cfg,3);
+            check(capture(()->marks.tick(100,22,true,cfg,4)).size()==1,"missing marked sale");
+            check(capture(()->marks.tick(100,22,true,cfg,5)).isEmpty(),"duplicate sale");
+            bag[5]=null;marks.tick(100,22,true,cfg,6);bag[6]=null;
+            ok("marked sales: death and village required, replacement refused, water protected, no repeated sale");
+        }
+    }
     static void observedPackets()throws Exception {
         world();put("B","c",type("c"),null,null);put("a","a",type("ca"),null,null);put("a","e",boolean.class,null,false);
         put("aM","cw",int.class,self,50);put("aM","cr",int.class,self,0);put("aM","de",int.class,self,10000);put("aM","dc",int.class,self,12);put("aM","df",int.class,self,5);put("cF","W",short.class,null,(short)22);
         Object[] bag=(Object[])java.lang.reflect.Array.newInstance(type("aT"),32),gear=(Object[])java.lang.reflect.Array.newInstance(type("aT"),16);put("aM","b",type("[LaT;"),self,bag);put("aM","d",type("[LaT;"),self,gear);
         if(r.get("a","a",type("ck"),null)==null)put("a","a",type("ck"),null,construct("ck"));
-        var inventory=new LegacyInventory(r);var observation=new LegacyObservation(inventory);observation.enabled(true);Object service=singleton("bK");long now=System.currentTimeMillis();
+        var inventory=new LegacyInventory(r);
+        var observation=new LegacyObservation(inventory);observation.enabled(true);Object service=singleton("bK");long now=System.currentTimeMillis();
         r.invoke("bK","a",void.class,service,new Class<?>[]{byte.class,int.class,int.class,int.class},(byte)0,25,0,0);
         Object hp=observedItem(0,901,18,10,1);put("aT","eZ",int.class,hp,9);put("aT","eV",int.class,hp,10);Object[] shop=(Object[])java.lang.reflect.Array.newInstance(type("aT"),1);shop[0]=hp;put("bP","z",type("[LaT;"),null,shop);observation.poll(now+1);
         var evidence=ObservedCatalog.empty("Bokken");for(Object raw:(List<?>)observation.snapshot().get("records")){var record=Data.map(raw);if("shops".equals(record.get("kind")))evidence.put("shops",List.of(record.get("data")));}

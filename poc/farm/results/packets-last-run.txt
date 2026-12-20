@@ -1,6 +1,9 @@
+PASS hide HUD: bP.x(aL) patched to a bare return, verified by the JVM; a mismatching class is refused
 PASS bv.s patched in memory before HTTP/DNS, original JAR unchanged
 PASS login/select/buff/revive/activate descriptors resolve against real PC classes
+PASS stone merge PC readback independent of pickup
 PASS real learned skill model includes 67/72 and revive, excludes attack
+PASS Plan D: self dp, server effect suppression, shared interval and target priority
 PASS real an/bp model: own effect template, length (ms/1000 in the client constructor) and remaining time read back
 PASS actual bK login packets encode credentials/version, no bW password or RMS pass
 PASS actual character selection uses J(String) with exact character name
@@ -17,6 +20,34 @@ PASS shared coordinates cannot bypass visible character identity/freshness; repl
 PASS two checked same-zone targets share a trip, cast counters are per target, duration is read from real option descriptors, and unchecked slots are refused
 PASS GRINDER activation enters real legacy w mode and deactivates cleanly
 PASS GRINDER retains explicit map 14 as legacy task destination for travel/reconnect
+PASS food on (level 30, auto-buy) and HP/MP off read back from the client's own flags; its potion hooks honour the off flags
+PASS native food: one attempt per map visit, even when auto is reapplied
+PASS Plan C profile: mob selection, TATL, party, PK, clone, pills, HSL and MP restore independently
+PASS zone rotation, remap, suicide, TATL, dodge PK, party and clone toggles are written off from the profile
+PASS remap on writes the client's own aM.bW (its grind task handles death only with it), and only that toggle
+PASS attack range 0 means no limit (-1, like the client's kts 0); other values are written as is
+PASS bag telemetry counts null slots in the real aM.b inventory
+PASS Plan D: idle Fan MP potion below threshold only, disabled stays off
+PASS client's own update eats exactly the configured food level (type 18) when no food effect is active, and never with auto food off
+PASS support skills: the client's idle self-buff casts one learned self skill when on, none when off or while a task runs; a Fan never enables it
+PASS Plan E Ameji: chain submits twice, skips boss, collects elite drops and restores flags
+PASS Plan E cave task j starts alone and stops, token ID pinned
 PASS daily: real task o starts alone on the stack, syncs its counter from the headmaster text and pops itself when today is done
 PASS daily: user stop removes the task, a Fan is refused, and grinding re-activates on the normal path
-TOTAL pass=21 fail=0
+PASS Tà Thú: real task v starts alone on the stack with the turn counter, is refused without turns or for a Fan, and stops cleanly
+PASS Plan C HSL: paid revival with gold emits one native dj packet
+PASS Fan self revive: no cast when dead, one -9 after wait, scheduler restored at home without grinding
+PASS remap: the real grind task leaves a dead character alone when off, returns to the village when on, and keeps its map/zone
+PASS progression potential: original q packet, bounded batch, wait for model acknowledgement, zero surplus sends none
+PASS progression skill bar: AUTO/explicit learned attack IDs use native V save and RMS reload, -1 slots preserved
+PASS progression skill upgrade: original r packet, respects rank/level/surplus, waits for acknowledgement, walks the bar past a maxed skill
+PASS progression real tasks: w receives new targetMap and native as20 r starts/stops through existing task API
+PASS recording: native use/buy/NPC wrappers preserve packets; fresh shop price uses yen field eV, unique book→skill confirms, overlapping uses teach nothing
+PASS auto books: only explicit whitelist/observed class rule, native use, learned-skill acknowledgement, no-ack blacklist without repeat
+PASS auto equip: protects upgraded/locked/timed/reserved gear, uses original ha lock confirmation, confirms worn slot, keeps old item
+PASS auto buy: recorded village route, fresh shop identity/prices, original bK.b packet, reserve-limited quantity, inventory+yen confirmation, gold refused
+PASS cached shop requires fresh price and does not replay an unconfirmed purchase
+PASS food: detached shop request expires after 30 seconds and does not retry
+PASS Ameji item threshold: block 50 and 51, buy level 49 once and confirm yen budget
+PASS marked sales: death and village required, replacement refused, water protected, no repeated sale
+TOTAL pass=52 fail=0

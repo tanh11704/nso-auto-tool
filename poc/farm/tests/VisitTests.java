@@ -16,6 +16,13 @@ public final class VisitTests {
     }
     static Map<String,Object> position(){return Data.object("{\"inGame\":true,\"characterName\":\"fighter\",\"characterId\":43,\"map\":15,\"zone\":7,\"selfX\":900,\"selfY\":200,\"hp\":100,\"maxHp\":100,\"password\":\"must-not-forward\"}");}
     public static void main(String[] args)throws Exception {
+        var safety=new BuffVisitController();
+        safety.home(new FollowController.Target("home",41,1,10,10));
+        safety.update(true,true,true,false,0);
+        check(!safety.retreat(50,100,50)&&safety.canCast(),"threshold");
+        check(safety.retreat(49,100,50)&&!safety.canCast(),"must break off at low HP");
+        check(safety.update(false,true,true,false,1).equals("BUFF_RETURNING"),"retreat");
+        check(safety.update(true,true,false,false,2).equals("BUFF_HOME"),"home");
         var recovery=new BuffRecovery();
         check(recovery.tick(false,true,false,30,0)==BuffRecovery.Action.WAIT,"self revive too early");
         check(recovery.tick(false,true,false,30,30_000)==BuffRecovery.Action.VILLAGE,"missing village");recovery.requested(30_000);

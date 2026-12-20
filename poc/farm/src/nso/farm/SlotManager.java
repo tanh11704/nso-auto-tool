@@ -597,6 +597,12 @@ public final class SlotManager implements AutoCloseable {
             if(!s.applied){s.worker.request(Map.of("cmd","appControl","enabled",true));s.applied=true;}
             s.state=State.RUNNING;s.reason="APP_CONTROL";return;
         }
+        if(s.snapshot.get("markedSaleResult") instanceof String result)
+            event(s,"MARKED_SALES",Map.of("result",result,"sold",number(s.snapshot,"markedSold",0)));
+        if(Boolean.TRUE.equals(s.snapshot.get("sellingMarked"))){
+            if("GRINDER".equals(s.profile.get("role")))s.applied=false;
+            s.state=State.RUNNING;s.reason="SELLING_MARKED";return;
+        }
         if(s.snapshot.get("farmReport") instanceof Map<?,?> report&&report.get("sequence") instanceof Number seq&&seq.longValue()>s.farmSequence){
             s.farmSequence=seq.longValue();
             event(s,String.valueOf(report.get("code")),Data.map(report.get("details")));
@@ -1075,6 +1081,11 @@ public final class SlotManager implements AutoCloseable {
             if(code instanceof String c&&c.matches("[A-Z_]{1,40}")&&s.pointsPaused.add(c))event(s,"POINTS_PAUSED",Map.of("error",c));
         if(s.snapshot.get("hp") instanceof Number n) {
             int hp=n.intValue();
+            if(s.lastHp!=null&&hp<s.lastHp&&"BUFFER".equals(s.profile.get("role"))){
+                var detail=new LinkedHashMap<String,Object>(position(s));detail.put("from",s.lastHp);detail.put("to",hp);
+                detail.put("trigger",s.snapshot.getOrDefault("hpPressure","UNKNOWN"));
+                event(s,"FAN_HP_LOSS",detail);
+            }
             if(s.lastHp!=null&&s.lastHp>0&&hp<=0){s.deathCount++;s.deaths.died(clock.getAsLong());event(s,"DIED",position(s));}
             if(s.lastHp!=null&&s.lastHp<=0&&hp>0){s.villageVisit=true;event(s,"REVIVED",position(s));}
             if(hp<=0){if(s.deadSince<0)s.deadSince=clock.getAsLong();}
@@ -1287,6 +1298,14 @@ public final class SlotManager implements AutoCloseable {
     }
     public synchronized Object skills(String id){
         return required(id).snapshot.getOrDefault("skills",List.of());
+    }
+    synchronized Object markSale(String id,Map<String,Object> input)throws Exception{
+        Slot s=required(id);
+        if(s.appControl||s.state!=State.RUNNING||activeQuest(s)!=null)throw new IllegalStateException("ACTIVITY_NOT_READY");
+        String key=Data.str(input,"key");
+        if(!key.matches("[a-f0-9-]{36}"))throw new IllegalArgumentException("INVALID_ITEM");
+        return ProcessWorker.result(runningWorker(id).request(Map.of("cmd","markSale","slot",Data.integer(input,"slot",0,127),
+            "key",key,"marked",Data.bool(input,"marked"))));
     }
     Object inventory(String id)throws Exception{
         Worker worker=runningWorker(id);

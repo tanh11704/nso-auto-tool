@@ -308,7 +308,8 @@ public final class LegacyGamePort implements LoginController.Port {
             lastSeen=new FollowController.Target(Data.str(sharedTarget,"name"),Data.integer(sharedTarget,"map",0,255),
                 Data.integer(sharedTarget,"zone",0,127),Data.integer(sharedTarget,"selfX",0,32767),Data.integer(sharedTarget,"selfY",0,32767));
         }
-        if(visit.home()==null&&!home.isEmpty()) {
+        int configuredMap=((Number)Data.section(profile,"buff").getOrDefault("followMap",-1)).intValue();
+        if(visit.home()==null&&!home.isEmpty()&&(!Profiles.buffTrips(profile)||configuredMap<0||Data.integer(home,"map",0,255)==configuredMap)) {
             visit.home(new FollowController.Target("home",Data.integer(home,"map",0,255),Data.integer(home,"zone",0,127),Data.integer(home,"x",0,32767),Data.integer(home,"y",0,32767)));
             anchorSource=Objects.toString(home.get("source"),"RESTORED");
         }
@@ -623,7 +624,10 @@ public final class LegacyGamePort implements LoginController.Port {
         var ready=scheduler.preview(navigationSkills,SkillScheduler.forTarget(buff,sharedTarget),context,now);
         var home=visit.home();boolean atHome=map==home.map()&&zone==home.zone()&&Math.abs((long)x-home.x())<=12&&Math.abs((long)y-home.y())<=12;
         var previousPhase=visit.phase();
-        visitReason=visit.update(atHome,destination!=null,ready.skill()!=null,travelling,now);
+        boolean retreat=visit.retreat(number("aM","cz",int.class,self),number("aM","cB",int.class,self),
+            ((Number)buff.getOrDefault("retreatHp",0)).intValue());
+        visitReason=visit.update(atHome,destination!=null,!retreat&&ready.skill()!=null,travelling,now);
+        if(retreat&&atHome&&!travelling)visitReason="BUFF_LOW_HP";
         if(previousPhase!=visit.phase()){
             follower.reset();returnNavigator.reset();
             if(multiple&&visit.phase()==BuffVisitController.Phase.OUTBOUND)visit.queue.begin();
@@ -650,7 +654,14 @@ public final class LegacyGamePort implements LoginController.Port {
         if(r.get("B","c",type("c"),null)!=null){deactivate();buffReason=followReason="BUFF_WATCHDOG_DISABLED";return true;}
         Object self=character();var cfg=Data.section(profile,"buff");boolean alive=number("aM","cz",int.class,self)>0,enabled=Boolean.TRUE.equals(cfg.get("reviveSelf"));
         int map=number("cF","W",short.class,null),zone=number("cF","Y",byte.class,null),x=number("aM","ck",int.class,self),y=number("aM","cl",int.class,self);
-        if(enabled&&alive&&!recovery.recovering()&&visit.home()==null) {
+        int stationMap=((Number)cfg.getOrDefault("followMap",-1)).intValue();
+        if(enabled&&alive&&visit.home()==null&&Profiles.buffTrips(profile)&&stationMap>=0&&map!=stationMap){
+            // Let tickVisit reach the selected map before setting a home after respawn.
+            recovery.reset();return false;
+        }
+        if(enabled&&alive&&visit.home()==null) {
+            if(recovery.recovering()&&"START_POSITION".equals(cfg.get("anchorMode")))
+                throw new IllegalStateException("SELF_HOME_UNKNOWN");
             var anchor="START_POSITION".equals(cfg.get("anchorMode"))?new FollowController.Target("home",map,zone,x,y):zonePole();
             if(anchor==null){buffReason=followReason="WAITING_ZONE_POLE";return true;}
             visit.home(anchor);anchorSource=Data.str(cfg,"anchorMode");
@@ -664,7 +675,7 @@ public final class LegacyGamePort implements LoginController.Port {
                 catch(IllegalStateException busy){if(!Set.of("NOT_DEAD","TRAVEL_IN_PROGRESS","NOT_IN_GAME").contains(busy.getMessage()))throw busy;}
                 break;
             case HOME:
-                if(home==null)throw new IllegalStateException("SELF_HOME_UNKNOWN");
+                if(home==null){recovery.reset();return false;}
                 var ctx=new FollowController.Context(true,true,travelThread!=null&&travelThread.isAlive(),map,zone,home.map(),x,y,"home",null,12,12,128);
                 executeMovement(returnNavigator.known(ctx,home,now),now);break;
             case WAIT: break;

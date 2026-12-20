@@ -80,7 +80,7 @@ record RemoteAccess(List<String> publicOrigins,boolean keepToken,boolean viewer)
         }
         if("POST".equals(method)){
             if(Set.of("/api/play","/api/logout").contains(path))return true;
-            if(path.matches("/api/slots/[0-9]{2,3}/(start|stop|daily|ta-thu|cave|reputation|forge|school|app|app-key|app-pointer|play-key|play-pointer|play-release)"))return ownsSlot;
+            if(path.matches("/api/slots/[0-9]{2,3}/(start|stop|mark-sale|daily|ta-thu|cave|reputation|forge|school|app|app-key|app-pointer|play-key|play-pointer|play-release)"))return ownsSlot;
             return false;
         }
         if("PUT".equals(method)){

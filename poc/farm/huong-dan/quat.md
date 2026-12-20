@@ -86,3 +86,9 @@ Tab Nhóm / Buff có checkbox chọn ô cùng server. Card Quạt hiển thị �
 - Client không cho biết skill nào tạo hiệu ứng nào, nên cặp ghép được học: các lần gửi còn mở tới một mục tiêu (trong 8 s) được ghép với các hiệu ứng mới hoặc vừa được làm mới, theo thứ tự áp dụng. Số lượng phải khớp, thừa thì bỏ. Một cặp phải thấy giống nhau 2 lần mới được dùng. Daemon lưu cặp ghép theo server tại `catalog/<server>-buff-effects.json` và gửi lại mỗi lần phối hợp, nên Quạt khởi động lại không phải học lại.
 - Khi đã có cặp ghép và danh sách tươi: chỉ buff khi mục tiêu thiếu hiệu ứng hoặc còn không quá 10 s. Ngược lại vẫn dùng ước tính cũ. Card Quạt ghi "Lịch buff: theo hiệu ứng server" hoặc "ước tính".
 - Đã kiểm trên model `an`/`bp` thật của `game.jar` (offline) và bằng logic thuần. Chưa quan sát trên server thật; giả định `an.bR` là epoch giây (client cũng tính như vậy) là INFERRED. Nhân vật ngoài hệ thống không có danh sách hiệu ứng, nên vẫn dùng ước tính.
+
+## Rút về khi mất máu
+
+Trong **Nhóm / Buff**, bật đi buff rồi quay về, chọn cột khu và map điểm chờ. Đặt ngưỡng rút về 50 để quạt ngừng chuyến đi khi HP dưới 50% và chờ hồi đủ trước khi đi tiếp. Giá trị 0 tắt ngưỡng. Cột khu là mốc di chuyển, quạt vẫn có thể bị đánh ở đó.
+
+Nhật ký FAN_HP_LOSS ghi HP trước và sau, map, khu và dấu hiệu quái đang nhắm vào quạt (MOB_TARGETING), thách đấu PK (PK_TARGETING), cả hai (BOTH_TARGETING) hoặc chưa rõ (UNKNOWN). Các dấu hiệu này không xác định chắc chắn nguồn đòn đánh.

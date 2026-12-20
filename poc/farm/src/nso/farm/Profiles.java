@@ -19,7 +19,7 @@ public final class Profiles {
         "loot":{"range":150,"filter":[],"yen":true,"equipment":true,"potions":true,"quest":false,"svc":false,"stones":false,"mergeStones":false,"mergeTo":4,"mergeMinYen":0,"stoneLevel":1,"equipmentLevel":1,"potionLevel":1},
         "inventory":{"action":"NONE","keepElement":"WATER","keep":[],"sellIds":[],"dropIds":[],"storeIds":[],"whenFreeBelow":3,"village":22},
         "party":{"autoParty":false,"role":"REQUEST","leaderName":"","leaderSlot":"","members":[]},
-        "buff":{"skillOrder":"ROUND_ROBIN","perTarget":{},"selfBuff":false,"selfSkills":"ALL_BUFF","grindWhenIdle":false,"idleGrindRange":150,"followMaxSearchesPerHour":20,"buff":true,"revive":true,"reviveSelf":false,"reviveSelfWaitSeconds":30,"target":"BY_NAME","targetName":"","skills":"ALL_BUFF","farBuff":false,"farRevive":false,"mpReserve":30,"targetSlot":"","targetSlots":[],"returnAfterBuff":false,"anchorMode":"ZONE_POLE","followTarget":false,"followZoneCount":30,"followMap":-1},
+        "buff":{"skillOrder":"ROUND_ROBIN","perTarget":{},"selfBuff":false,"selfSkills":"ALL_BUFF","grindWhenIdle":false,"idleGrindRange":150,"followMaxSearchesPerHour":20,"buff":true,"revive":true,"reviveSelf":false,"reviveSelfWaitSeconds":30,"target":"BY_NAME","targetName":"","skills":"ALL_BUFF","farBuff":false,"farRevive":false,"mpReserve":30,"targetSlot":"","targetSlots":[],"retreatHp":0,"returnAfterBuff":false,"anchorMode":"ZONE_POLE","followTarget":false,"followZoneCount":30,"followMap":-1},
         "progression":{"enabled":false,"bands":[],"checkEverySeconds":60},
         "newCharacter":{"enabled":false,"untilLevel":20,"school":0},
         "equip":{"autoEquip":false,"rule":"LEVEL_HIGHER","allowUpgradeLoss":false,"keepHpMp":true,"mpWeight":3,"hpWeight":2,"atkWeight":2,"defWeight":1,"resistWeight":1,"dodgeWeight":1,"reductionWeight":1,"minScoreGain":1},
@@ -83,7 +83,7 @@ public final class Profiles {
         incomingSupport.putIfAbsent("onBagFull","NOTIFY");incomingSupport.putIfAbsent("bagFullBelow",1);
         var incomingBuff=Data.section(p,"buff");
         var fanDefaults=Data.section(defaults(id),"buff");
-        for(String key:List.of("skillOrder","perTarget","selfBuff","selfSkills","grindWhenIdle","idleGrindRange","followMaxSearchesPerHour"))
+        for(String key:List.of("retreatHp","skillOrder","perTarget","selfBuff","selfSkills","grindWhenIdle","idleGrindRange","followMaxSearchesPerHour"))
             incomingBuff.putIfAbsent(key,fanDefaults.get(key));
         if("BUFFER".equals(p.get("role"))&&(Boolean.TRUE.equals(incomingBuff.get("farBuff"))||Boolean.TRUE.equals(incomingBuff.get("farRevive"))))
             incomingBuff.put("returnAfterBuff",true);
@@ -205,6 +205,7 @@ public final class Profiles {
         Map<String,Object> party=Data.section(p,"party"),buff=Data.section(p,"buff");
         choice(party,"role","INVITE","REQUEST");
         choice(buff,"target","LEADER","BY_NAME");
+        Data.integer(buff,"retreatHp",0,100);
         choice(buff,"anchorMode","ZONE_POLE","START_POSITION");
         Data.integer(buff,"reviveSelfWaitSeconds",10,600);
         if(Data.bool(buff,"reviveSelf")&&!"BUFFER".equals(p.get("role")))throw new IllegalArgumentException("SELF_REVIVE_BUFFER_ONLY");

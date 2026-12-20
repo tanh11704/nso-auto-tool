@@ -83,6 +83,38 @@ final class LegacyInventory {
         }
         return rows;
     }
+    // The initial bag packet omits eS. Request details by container and slot, never by template ID.
+    private record Lookup(Object object,int attempts,long retryAt){}
+    private final Map<Integer,Lookup> lookups=new HashMap<>();
+    private long nextLookup;
+    int element(Item i)throws Exception{return n("aT","eS",i.object());}
+    static boolean equipment(Item i){return i.type()>=0&&i.type()<=9;}
+    void refreshElements(boolean includeGear,long now)throws Exception{
+        if(now<nextLookup||!idle())return;
+        nextLookup=now+1000;
+        Object ch=r.invoke("aM","f",type("aM"),null,new Class<?>[0]);
+        if(ch==null||n("aM","cz",ch)<=0)return;
+        for(String container:includeGear?List.of("b","d"):List.of("b")){
+            int where=container.equals("b")?3:5;
+            Object[] slots=(Object[])r.get("aM",container,type("[LaT;"),ch);
+            if(slots==null)continue;
+            for(int slot=0;slot<slots.length&&slot<128;slot++){
+                Object obj=slots[slot];int key=where*128+slot;
+                if(obj==null||(boolean)r.get("aT","ci",boolean.class,obj)){lookups.remove(key);continue;}
+                Lookup old=lookups.get(key);
+                if(old!=null&&old.object()!=obj)old=null;
+                if(old!=null&&(old.attempts()>=3||now<old.retryAt()))continue;
+                Object template=r.get("aT","a",type("aW"),obj);
+                if(template==null)continue;
+                int kind=(byte)r.get("aW","y",byte.class,template);
+                if(kind<0||kind>9||n("aT","eZ",obj)!=where||n("aT","eQ",obj)!=slot)continue;
+                Item i=item(obj);
+                if(reserved(i)||slots[slot]!=obj||i.details())continue;
+                lookups.put(key,new Lookup(obj,old==null?1:old.attempts()+1,now+15000));
+                details(i);return;
+            }
+        }
+    }
     void refreshPrice(Item item)throws Exception {
         if(item.type()!=18)throw new IllegalArgumentException("FOOD_REQUIRED");
         r.put("aT","ci",boolean.class,item.object(),false);
