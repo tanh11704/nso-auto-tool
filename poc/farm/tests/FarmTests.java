@@ -403,6 +403,18 @@ public final class FarmTests {
                 check(((Number)first(m).get("reconnects")).intValue()==5,"lost reconnect total");
             }
         });
+        test("server busy uses slow wait immediately and preserves terminal errors",()->{
+            for(String text:List.of("Máy chủ đang quá tải","Vui lòng thử lại sau","Server busy"))
+                check("SERVER_BUSY".equals(LegacyGamePort.classifyError(text)),text);
+            check("BAD_PASSWORD".equals(LegacyGamePort.classifyError("Sai mật khẩu, thử lại sau")),"priority");
+            for(String text:List.of("Tham gia lôi đài","Chiến trường","Mua vật phẩm","Nâng cấp vũ khí"))
+                check("OTHER".equals(LegacyGamePort.dailyKind(0,"Nhiệm vụ",text)),text);
+            check("KILL".equals(LegacyGamePort.dailyKind(10,"Mùa đông","Diệt quái")),"accent collision");
+            try(var m=new SlotManager(Files.createTempDirectory("busy"),id->new SnapshotWorker(()->Map.of("inGame",false,"fatalError","SERVER_BUSY","loginPhase","ERROR")),new Secrets.Memory(),true,()->1000L)){
+                m.save("01",profile("01"));m.start("01");m.tick();
+                check("WAITING_SERVER".equals(first(m).get("reason"))&&((Number)first(m).get("nextRetry")).longValue()>=301000,"slow retry "+first(m));
+            }
+        });
         test("unexplained connection failures fall back to the slow maintenance wait, recover or expire",()->{
             AtomicLong clock=new AtomicLong(0);AtomicBoolean down=new AtomicBoolean(true);AtomicInteger spawns=new AtomicInteger();
             try(var m=new SlotManager(Files.createTempDirectory("nso-outage"),id->{spawns.incrementAndGet();return new SnapshotWorker(()->down.get()?Map.of("inGame",false,"loginPhase","ERROR","fatalError","CONNECT_FAILED"):Map.of("inGame",true));},new Secrets.Memory(),true,clock::get)) {
@@ -714,6 +726,15 @@ public final class FarmTests {
             rejects(()->valid("01",migrated,Map.of(),Map.of()),"INVENTORY_LIST_REQUIRED");
             var cfg=Data.section(migrated,"inventory");cfg.put("action","SELL");cfg.put("sellIds",List.of("12"));
             LegacyBridge.validateActivation(valid("01",migrated,Map.of(),Map.of()));
+            cfg.remove("keepElement");
+            cfg.put("action","SELL_OTHER");cfg.put("sellIds",List.of());
+            var byElement=valid("01",migrated,Map.of(),Map.of());
+            check("WATER".equals(Data.section(byElement,"inventory").get("keepElement")),"default water");
+            LegacyBridge.validateActivation(byElement);
+            for(int i=1;i<=3;i++)for(int e=0;e<=4;e++)
+                check(FarmPolicy.sellOther(1,1,e,List.of("","FIRE","WATER","WIND").get(i))==(e>=1&&e<=3&&e!=i),"element protection");
+            check(!FarmPolicy.sellOther(26,1,1,"WATER")&&!FarmPolicy.sellOther(1,2,3,"WATER")&&!FarmPolicy.sellOther(1,1,3,null),"unknown or stacked");
+            cfg.put("action","SELL");
             cfg.put("sellIds",List.of("32768"));
             rejects(()->valid("01",migrated,Map.of(),Map.of()),"ID vật phẩm");
         });
@@ -1272,6 +1293,19 @@ public final class FarmTests {
             q.tick(snap,11000);q.tick(snap,12000);
             check(q.tick(snap,191999).kind()==DailyQuestController.Kind.NONE&&q.tick(snap,192000).value()==4,"search at 3 minutes");
             check(q.tick(snap,372000).kind()==DailyQuestController.Kind.NONE,"search cap");
+            q=new DailyQuestController(DailyQuestController.Spec.TA_THU);q.start("MANUAL",1,0,10000);q.started(10000);
+            var live=new HashMap<>(snap);
+            for(int i=0;i<3;i++){
+                live.put("hp",100);check(q.tick(live,11000+i*3000).kind()==DailyQuestController.Kind.NONE,"early zone");
+                live.put("hp",0);q.tick(live,12000+i*3000);q.tick(live,12500+i*3000);
+            }
+            live.put("hp",100);
+            var change=q.tick(live,21000);
+            check(change.kind()==DailyQuestController.Kind.ZONE&&change.value()==4,"death edge count");
+            var follow=new FollowController();
+            var context=new FollowController.Context(true,true,false,1,2,1,300,500,"A",new FollowController.Target("A",1,2,300,100),30,30,10);
+            for(int i=0;i<3;i++)check(follow.choose(context,10000+2000*i).kind()==FollowController.Kind.MOVE,"try climb");
+            check(follow.choose(context,16000).reason().equals("FOLLOW_REPOSITION"),"climb stuck");
         });
         test("Plan E Tà Thú requests a new zone through the worker while the hunt stays active",()->{
             var clock=new AtomicLong(1000000);var workers=new HashMap<String,ProcessWorker>();

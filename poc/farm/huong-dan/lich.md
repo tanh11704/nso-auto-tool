@@ -6,6 +6,10 @@ Ví dụ trên một ô Đánh quái, đặt **NV hằng ngày** lúc 06:15, **H
 
 Khi kết hợp [Quạt buff](quat.md) và [Hang động](hang-dong.md), cần đi đơn lúc bắt đầu vào hang. Xem riêng [nhiệm vụ ngày](nhiem-vu-ngay.md), [Tà Thú](ta-thu.md) và [Danh vọng](danh-vong.md) để đặt điều kiện từng hoạt động.
 
+## Phản hồi quá tải
+
+Khi tự kết nối lại được bật, thông báo đăng nhập “quá tải” hoặc “thử lại sau” đưa ô vào WAITING_SERVER ngay từ lần đầu. Chờ tối thiểu 5 phút và tôn trọng thời gian dài hơn nếu client đọc được. Mất kết nối không kèm thông báo vẫn dùng bộ đếm thử nhanh. Lỗi sai mật khẩu, khóa hoặc xác minh có ưu tiên hơn lời nhắc thử lại.
+
 ## Plan E — Lịch ngày và nhiệm vụ Ameji
 
 Trên ô đánh quái, đặt giờ trong từng tab hoặc mở **Lịch ngày** để sắp xếp bằng kéo thả và nút ↑ ↓. Khi chỉnh danh sách, lịch này thay thế giờ riêng trong các tab. **Dùng giờ trong từng tab** khôi phục chế độ cũ. Lịch cũ được chuyển thành các mục theo thứ tự NV ngày, Tà Thú, Hang động và Danh vọng nếu đã bật.

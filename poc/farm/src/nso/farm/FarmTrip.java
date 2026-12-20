@@ -51,17 +51,29 @@ final class FarmTrip {
     private Object service()throws Exception{return r.invoke("bK","a",r.type("bK"),null,new Class<?>[0]);}
     private int number(Object ch,String name)throws Exception{return (int)r.get("aM",name,int.class,ch);}
     private Object[] slots(String name)throws Exception{return (Object[])r.get("aM",name,r.type("[LaT;"),self());}
+    private boolean matches(Item item,Map<String,Object> cfg)throws Exception{
+        if(!"SELL_OTHER".equals(cfg.get("action")))return FarmPolicy.selected(cfg).contains(item.id());
+        return FarmPolicy.sellOther(item.type(),item.count(),(int)r.get("aT","eS",int.class,item.object()),cfg.get("keepElement"));
+    }
     boolean eligible(Item item,World w,Map<String,Object> cfg)throws Exception{
         if(item==null||!w.gearKnown()||item.slot()<0||item.slot()>127||item.bound()||item.timed()||item.upgrade()!=0
-            ||!FarmPolicy.selected(cfg).contains(item.id())||FarmPolicy.ids(cfg,"keep").contains(item.id())
+            ||!matches(item,cfg)||FarmPolicy.ids(cfg,"keep").contains(item.id())
             ||inv.reserved(item)||w.gear().stream().anyMatch(g->g.object()==item.object()))return false;
         Object[] bag=slots("b");
         return bag!=null&&item.slot()<bag.length&&bag[item.slot()]==item.object()
             &&(int)r.get("aT","eZ",int.class,item.object())==3;
     }
+    static int storagePriority(Item item){
+        return item.type()==26&&item.id()>=3&&item.id()<12?item.id()+1:0;
+    }
     private Item candidate(World w,Map<String,Object> cfg)throws Exception{
-        for(Item item:w.bag())if(eligible(item,w,cfg))return item;
-        return null;
+        Item best=null;
+        boolean store="STORE".equals(cfg.get("action"));
+        for(Item item:w.bag())if(eligible(item,w,cfg)){
+            if(!store)return item;
+            if(best==null||storagePriority(item)>storagePriority(best))best=item;
+        }
+        return best;
     }
     boolean submit(Item expected,Map<String,Object> cfg)throws Exception{
         World w=inv.world();
@@ -71,9 +83,9 @@ final class FarmTrip {
         if(!mode.equals("DROP")&&!inv.village(w.map()))return false;
         if(mode.equals("STORE")&&(slots("c")==null||(int)r.invoke("B","k",int.class,null,new Class<?>[0])<=0))return false;
         Object api=service();
-        if(slots("b")[live.slot()]!=live.object()||!live.equals(inv.item(live.object())))return false;
+        if(slots("b")[live.slot()]!=live.object()||!live.equals(inv.item(live.object()))||!matches(live,cfg))return false;
         switch(mode){
-            case "SELL" -> r.invoke("bK","s",void.class,api,new Class<?>[]{int.class,int.class},live.slot(),live.count());
+            case "SELL","SELL_OTHER" -> r.invoke("bK","s",void.class,api,new Class<?>[]{int.class,int.class},live.slot(),live.count());
             case "STORE" -> r.invoke("bK","E",void.class,api,new Class<?>[]{int.class},live.slot());
             case "DROP" -> r.invoke("bK","R",void.class,api,new Class<?>[]{int.class},live.slot());
             default -> {return false;}
@@ -182,10 +194,13 @@ final class FarmTrip {
             count++;sent=null;enter(Phase.CLEAN,now,15000);return true;
         }
         if(!inv.idle())return true;
+        if("SELL_OTHER".equals(action)&&(!clean||!rules.equals(Data.copy(Data.section(p,"inventory"))))){
+            pause("INVENTORY_SETTINGS_CHANGED");return true;
+        }
         freeBefore=inv.bagFree();
-        Item next=freeBefore>=Data.integer(rules,"whenFreeBelow",1,99)?null:candidate(inv.world(),rules);
+        Item next=!action.equals("SELL_OTHER")&&freeBefore>=Data.integer(rules,"whenFreeBelow",1,99)?null:candidate(inv.world(),rules);
         if(next==null){
-            notify("INVENTORY_CLEANED",Map.of("sold",action.equals("SELL")?count:0,"stored",action.equals("STORE")?count:0,"dropped",action.equals("DROP")?count:0));
+            notify("INVENTORY_CLEANED",Map.of("sold",(action.equals("SELL")||action.equals("SELL_OTHER"))?count:0,"stored",action.equals("STORE")?count:0,"dropped",action.equals("DROP")?count:0));
             if(map!=field)travel.go(field);
             enter(Phase.BACK,now,180000);return true;
         }

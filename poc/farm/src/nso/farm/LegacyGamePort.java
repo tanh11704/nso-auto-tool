@@ -208,6 +208,7 @@ public final class LegacyGamePort implements LoginController.Port {
         if(normalized.contains("bi khoa")||normalized.contains("account locked"))return "ACCOUNT_LOCKED";
         if(normalized.contains("sai mat khau")||normalized.contains("sai tai khoan")||normalized.contains("incorrect password"))return "BAD_PASSWORD";
         if(normalized.contains("captcha")||normalized.contains("xac minh"))return "MANUAL_VERIFICATION_REQUIRED";
+        if(normalized.contains("qua tai")||normalized.contains("thu lai sau")||normalized.contains("server busy")||normalized.contains("try again later"))return "SERVER_BUSY";
         return "";
     }
     public List<SkillScheduler.Skill> learnedSkills()throws Exception {
@@ -782,6 +783,12 @@ public final class LegacyGamePort implements LoginController.Port {
         return dailyStatus();
     }
     /** running: the quest task is the current task. count: the client's own counter (synced from the headmaster's text). */
+    static String dailyKind(int mob,String title,String description){
+        String raw=Objects.toString(title,"")+" "+Objects.toString(description,"");
+        String text=Ameji.norm(raw.replaceAll("(?iu)\\b(mùa|múa|mưa)\\b"," "));
+        if(text.matches("(?s).*\\b(nang cap|loi dai|chien truong|mua)\\b.*"))return "OTHER";
+        return mob>=0&&mob<255?"KILL":"OTHER";
+    }
     public Map<String,Object> dailyStatus()throws Exception {
         Map<String,Object> out=new LinkedHashMap<>();
         boolean running=type("o").isInstance(r.get("B","c",type("c"),null));
@@ -789,7 +796,7 @@ public final class LegacyGamePort implements LoginController.Port {
         out.put("count",number("o","g",int.class,null));out.put("questKind","UNKNOWN");
         Object task=r.get("B","a",type("o"),null),quest=task==null?null:r.get("o","a",type("bn"),task);
         if(running&&quest!=null) {
-            out.put("questKind",number("bn","cc",int.class,quest)>=0&&number("bn","cc",int.class,quest)<255?"KILL":"OTHER");
+            out.put("questKind",dailyKind(number("bn","cc",int.class,quest),(String)r.get("bn","a",String.class,quest),(String)r.get("bn","B",String.class,quest)));
             out.put("progress",number("bn","bR",int.class,quest));out.put("target",number("bn","a",int.class,quest));
             out.put("questMap",number("bn","bS",int.class,quest));out.put("questMob",number("bn","cc",int.class,quest));
         }

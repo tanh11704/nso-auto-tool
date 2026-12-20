@@ -8,6 +8,10 @@ Trong **Đập đồ**, để ID và số ô đều là -1 và tắt tháo đồ
 
 Kiểm tra cấp đích, cấp đá tối đa, dự trữ yên, số lần thử và chuỗi thất bại. **Chỉ dùng yên** bật mặc định. Tắt tùy chọn này có thể tiêu xu. Cẩn thận có thể tiêu lượng. Tỉ lệ phụ thuộc bảng của server.
 
+## Chấm điểm phòng thủ
+
+Chọn **Lên cấp → Ưu tiên chỉ số cày chay** để chỉnh riêng trọng số phòng thủ, kháng, né tránh và giảm sát thương. Mỗi trọng số từ 0 đến 20. Giá trị 0 bỏ điểm của nhóm đó. Mỗi dòng chỉ tính một lần và phải đang kích hoạt. Profile cũ lấy trọng số kháng từ trọng số thủ cũ, né và giảm sát thương mặc định là 1. So sánh cũ có thể đổi thứ tự vì né đòn trước đây dùng chung hệ số với chí mạng. Quy tắc giữ HP/MP vẫn được kiểm tra trước khi thay đồ.
+
 ## Chi tiết triển khai
 
 - **Thay trang bị theo chỉ số thực (`LegacyInventory.Option` + `EquipmentScore`):**

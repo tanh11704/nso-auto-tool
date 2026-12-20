@@ -1,3 +1,5 @@
+PASS platform: runtime root is fixed on macOS, configurable but validated on Linux, refused elsewhere
+PASS file secret store: AES-GCM round trip, owner-only files, tamper and swap detection, ref validation
 PASS frame pixels reflect subsequent repaints instead of cached first capture
 PASS json strict nested roundtrip / duplicates / trailing garbage
 PASS profile types, ranges and unknown fields
@@ -11,24 +13,62 @@ PASS buff waits for external target / low MP / watchdog
 PASS buff waits when leader offline or changes map / zone
 PASS persist 0600, reload CONFIGURED, no desired auto-resume
 PASS real mode never enters simulated RUNNING
+PASS notifier: opt-in, loopback transport, coalescing, hourly cap, redaction and host rejection
+PASS notifier queue is bounded and a blocked transport never blocks the supervisor producer
+PASS notification API is admin only, event history is viewer-readable and secrets stay redacted
+PASS Fan reconnect restores home before the first snapshot can recapture a village position
+PASS Fan self-revive profile migration and fake worker returns to its home anchor
+PASS revive timeout: remap only, one village request per death, failure after sixty seconds
+PASS death safety: sliding hour, no repeated zero-HP deaths, sticky stop and explicit continue
+PASS bag safety: migration, ranges, three actions, one event per full episode, early quest result
+PASS slot events: bounded ring, private rotated files, safe details, death and disconnect transitions
+PASS schedule time zone: flag overrides env, invalid IDs fail, 06:00 Vietnam is 23:00 UTC
+PASS a terminal failure after maintenance clears the maintenance reason
+PASS maintenance waits five minutes without spending retries, recovers or expires after eight hours
+PASS stable sessions reset consecutive retries but retain cumulative reconnects
+PASS server busy uses slow wait immediately and preserves terminal errors
+PASS unexplained connection failures fall back to the slow maintenance wait, recover or expire
+PASS a maintenance message during the slow wait keeps the same eight-hour window
+PASS login text asking to wait N seconds/minutes sets the next retry
+PASS unexplained connection failures are logged privately with the account masked
 PASS supervisor retry budget / backoff / terminal login errors
 PASS separate JVM workers / leader first / watchdog / stop
 PASS HTTP auth, origin, loopback host, profile, secrets redaction, SSE, frame
+PASS remote access: public origin validation, Host/Origin allowlists, stable tokens, read-only viewer
 PASS fake worker crash reconnects and delete purges private state
 PASS real-adapter lifecycle waits for login and sends credentials once, terminal errors stop
 PASS P5 review is private, exact, redacted and never starts or enables a worker
 PASS SOCKS remote DNS and auth via local fake proxy, no direct fallback
 PASS P5 profile edits and repeated preflight preserve the approved window without spawning
+PASS Plan C defaults, old profiles, item ID bounds and opt-in cleaning
 PASS dashboard setting locks name real profile paths and match activation validation
 PASS live mode pins each slot's catalog server without approval, window or slot scope, and never spawns on start
 PASS live proxy slot pins a SOCKS5 policy: only the proxy host is resolved, game host stays a name, no IP or password
+PASS old profiles default to no switching or rest, jitter is stable through midnight
+PASS failover honors reserved capacity, suspects and persistent three-switch budget
+PASS rest windows, quota, hot update and automatic resume
+PASS metrics are numeric only, template omits account and targets
 PASS latched proxy failure stops the slot as terminal PROXY_DOWN: no reconnect, no retry
 PASS game catalog parses the client's own map/item caches strictly and is served per server
+PASS observed API: evidence is read-only, reset requires admin, point templates are scoped
+PASS progression APIs: server template roundtrip, strict validation and read-only viewer
 PASS farm rates: same-level EXP gains, net yen, no bridging across gaps or level changes, 2-minute minimum
 PASS daemon restart shows previously running slots as resumable and never starts them by itself
 PASS soak recorder appends private JSON lines per slot with process metrics and no credentials, and rotates
 PASS daemon persists learned skill-to-effect bindings per server and sends them to every Fan coordination
+PASS food and potions: HP/MP optional, food levels as the client menu, auto-buy only up to 50
 PASS daily quests: start, quest until the engine ends, travel home, zone, resume; stall and restart
+PASS large frame replies: only the frame path accepts more than 64 KiB / 1 MiB
+PASS display profile: preset screen sizes only, HUD option, legacy profiles gain the section; worker refuses others
 PASS daily profile: schedule only for GRINDER, HH:MM required, legacy profiles gain the section
 PASS daily schedule with a fake worker: due at 06:00, quests, back to the grind map, once a day, survives restart
-TOTAL pass=33 fail=0
+PASS Tà Thú controller: one round per turn while turns remain, NO_QUEST when refused, no loop on a held quest
+PASS Tà Thú profile: schedule only for GRINDER, HH:MM required, legacy profiles gain the section
+PASS Ameji filtering and migration
+PASS Plan E quest kind, bounded searches and Ameji menu safety
+PASS Plan E Tà Thú requests a new zone through the worker while the hunt stays active
+PASS Plan E overlap, cave, Ameji and rest across midnight survive restart
+PASS Tà Thú with a fake worker: after the daily quests, every turn, back to the grind map, once a day, refusals
+PASS a failed login reports the controller's own reason and the game's message, not LOGIN_TIMEOUT
+PASS a rejected login is retried after at least 30 s, not stopped
+TOTAL pass=73 fail=0

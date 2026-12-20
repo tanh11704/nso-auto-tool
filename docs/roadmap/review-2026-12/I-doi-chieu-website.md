@@ -71,7 +71,7 @@ Bốn tên đầu được diễn giải theo LegacyBridge. Các hàng ghi qua p
 
 FarmMenu và DayMenu có các chức năng tương ứng ở nhóm Farm và Hoạt động. Nhặt đá, luyện đá theo client PC và đập đồ có cấu hình riêng. Lộ trình theo vũ khí của StoneRoute vẫn chỉ có trên desktop. Dữ liệu cấp quái chỉ phản ánh mẫu đã thấy. Chưa kiểm chứng toàn bộ menu desktop.
 
-## 178 đường dẫn mặc định trong Profiles
+## 183 đường dẫn mặc định trong Profiles
 
 Đối chiếu data-path khi dựng giao diện cho cả hai vai trò bằng UIProfilePaths.js và ghi chú thủ công cho các trường đặc biệt. Có chuỗi chưa chứng minh có ô chỉnh sửa hoặc thao tác thành công.
 
@@ -106,6 +106,7 @@ FarmMenu và DayMenu có các chức năng tương ứng ở nhóm Farm và Ho�
 | `buff.targetName` | Nhóm / Buff |
 | `buff.targetSlot` | Trường đơn cũ, cần kiểm tra chuyển đổi |
 | `buff.targetSlots` | Nhóm / Buff · targetCheckboxes |
+| `cave.minWeaponLevel` | Hang động |
 | `cave.returnMap` | Hang động |
 | `cave.schedule` | Hang động |
 | `cave.time` | Hang động |
@@ -134,10 +135,13 @@ FarmMenu và DayMenu có các chức năng tương ứng ở nhóm Farm và Ho�
 | `equip.atkWeight` | Lên cấp |
 | `equip.autoEquip` | Lên cấp |
 | `equip.defWeight` | Lên cấp |
+| `equip.dodgeWeight` | Lên cấp |
 | `equip.hpWeight` | Lên cấp |
 | `equip.keepHpMp` | Lên cấp |
 | `equip.minScoreGain` | Lên cấp |
 | `equip.mpWeight` | Lên cấp |
+| `equip.reductionWeight` | Lên cấp |
+| `equip.resistWeight` | Lên cấp |
 | `equip.rule` | Lên cấp |
 | `forge.allowExcessStones` | Đập đồ |
 | `forge.allowLockUnbound` | Đập đồ |
@@ -171,6 +175,7 @@ FarmMenu và DayMenu có các chức năng tương ứng ở nhóm Farm và Ho�
 | `loot.equipment` | Nhặt / Lọc |
 | `loot.equipmentLevel` | Nhặt / Lọc |
 | `loot.filter` | Nhặt / Lọc · chọn theo ID |
+| `loot.mergeMinYen` | Nhặt / Lọc |
 | `loot.mergeStones` | Nhặt / Lọc |
 | `loot.mergeTo` | Nhặt / Lọc |
 | `loot.potionLevel` | Nhặt / Lọc |

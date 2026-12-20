@@ -11,6 +11,24 @@ public final class FollowController {
     public record Action(Kind kind,String reason,int first,int second) {}
     private final ArrayDeque<Long> searches=new ArrayDeque<>();
     private int hourlyLimit=20;
+    private int blockedMoves,fromY;
+    private String climbRoute="";
+    private Action approach(Context c,Target target,long dx,long dy,long now){
+        String route=c.map+"/"+c.zone+"/"+target.name;
+        if(!route.equals(climbRoute)||fromY!=c.y||dy>=-c.rangeY)blockedMoves=0;
+        fromY=c.y;climbRoute=route;
+        nextAction=now+1500;
+        if(dy< -c.rangeY&&++blockedMoves>3){
+            blockedMoves=0;nextAction=now+4500;
+            // Try an intermediate point on the current floor instead of repeating a vertical move.
+            int offset=dx<0||dx==0&&c.x>120?-96:96;
+            int nextX=Math.max(0,Math.min(32767,c.x+offset));
+            return new Action(Kind.MOVE,"FOLLOW_REPOSITION",nextX,c.y);
+        }
+        long span=Math.max(Math.abs(dx),Math.abs(dy));
+        return new Action(Kind.MOVE,"FOLLOW_APPROACHING",span<=300?target.x:c.x+(int)(dx*300/span),
+            span<=300?target.y:c.y+(int)(dy*300/span));
+    }
     public void hourlyLimit(int limit){hourlyLimit=limit;}
     public int searches(long now){
         while(!searches.isEmpty()&&now-searches.peekFirst()>=3600000L)searches.removeFirst();
@@ -26,7 +44,7 @@ public final class FollowController {
     private final List<Integer> searchOrder=new ArrayList<>();
     public FollowController(){this(new Random());}
     FollowController(Random random){this.random=Objects.requireNonNull(random);}
-    public void reset(){knownRoute="";zoneAttempts=0;rejectedUntil=0;rejectionPendingUntil=0;wanted="";lostSince=-1;nextAction=0;pendingUntil=0;previousMap=previousZone=pendingZone=lastSeenZone=searchCount=-1;searchAt=0;searchOrder.clear();}
+    public void reset(){blockedMoves=0;climbRoute="";knownRoute="";zoneAttempts=0;rejectedUntil=0;rejectionPendingUntil=0;wanted="";lostSince=-1;nextAction=0;pendingUntil=0;previousMap=previousZone=pendingZone=lastSeenZone=searchCount=-1;searchAt=0;searchOrder.clear();}
     private int nextZone(Context c) {
         while(true) {
             if(searchAt>=searchOrder.size()) {
@@ -77,9 +95,7 @@ public final class FollowController {
         long dx=(long)destination.x-c.x,dy=(long)destination.y-c.y;
         if(Math.abs(dx)<=Math.max(0,c.rangeX)&&Math.abs(dy)<=Math.max(0,c.rangeY))return waitFor("FOLLOW_IN_RANGE");
         if(now<nextAction)return waitFor("FOLLOW_MOVE_COOLDOWN");
-        nextAction=now+1500;long span=Math.max(Math.abs(dx),Math.abs(dy));
-        return new Action(Kind.MOVE,"FOLLOW_APPROACHING",span<=300?destination.x:c.x+(int)(dx*300/span),
-            span<=300?destination.y:c.y+(int)(dy*300/span));
+        return approach(c,destination,dx,dy,now);
     }
     public Action choose(Context c,long now) {
         if(c.zoneCount<1||c.zoneCount>128)throw new IllegalArgumentException("INVALID_ZONE_COUNT");
@@ -109,10 +125,7 @@ public final class FollowController {
             long dx=(long)target.x-c.x,dy=(long)target.y-c.y;
             if(Math.abs(dx)<=c.rangeX&&Math.abs(dy)<=c.rangeY)return waitFor("FOLLOW_IN_RANGE");
             if(now<nextAction)return waitFor("FOLLOW_MOVE_COOLDOWN");
-            nextAction=now+1500;
-            long span=Math.max(Math.abs(dx),Math.abs(dy));
-            int x=span<=300?target.x:c.x+(int)(dx*300/span),y=span<=300?target.y:c.y+(int)(dy*300/span);
-            return new Action(Kind.MOVE,"FOLLOW_APPROACHING",x,y);
+            return approach(c,target,dx,dy,now);
         }
         if(lostSince<0)lostSince=now;
         if(now-lostSince<3000)return waitFor("FOLLOW_WAITING_VISIBILITY");

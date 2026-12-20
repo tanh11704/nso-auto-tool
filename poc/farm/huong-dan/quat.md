@@ -4,6 +4,17 @@
 
 Tạo ô chính trước, chọn mời vào nhóm và thêm tên Quạt. Ở ô Quạt, chọn **Quạt buff → Nhóm / Buff**, xin vào nhóm của ô chính, đánh dấu ô mục tiêu cùng server rồi bật buff và hồi sinh. Bắt đầu ô chính trước. Kiểm tra tên mục tiêu, map, khu và lần dùng chiêu gần nhất. Nhiệm vụ ngày được đặt trên ô Đánh quái.
 
+## Khi mục tiêu ở cao hơn
+
+Sau ba lần thử tiếp cận mà tọa độ dọc không đổi, Quạt thử đi ngang 96 đơn vị rồi chờ 4,5 giây trước khi thử lại. Đây là cách thử điểm tiếp cận khác, không đảm bảo vượt được mọi địa hình. Theo dõi trạng thái **Quạt đang tìm điểm tiếp cận khác** và vị trí thực tế trên màn hình.
+
+## Kiểm tra tiêu hao MP trên server
+
+1. Bắt đầu với một mục tiêu cùng server. Kiểm tra MP dự trữ, kỹ năng đã học và hiệu ứng hiện tại ở mục tiêu.
+2. Đối chiếu thời điểm gửi kỹ năng với thời điểm hiệu ứng xuất hiện hoặc được làm mới. Lệnh đã gửi chưa chứng minh hiệu ứng đã được áp dụng.
+3. Sau khi học được cặp kỹ năng và hiệu ứng, kiểm tra Quạt bỏ qua lần buff khi hiệu ứng còn hơn 10 giây và dữ liệu còn mới. Thử lại sau khi khởi động lại để kiểm tra dữ liệu lưu theo server.
+4. Chỉ so sánh MP tiêu hao giữa các lần đo có cùng thời lượng, nhóm mục tiêu, trang bị và điều kiện hồi MP. Tăng từng mục tiêu sau khi kiểm tra xong.
+
 ## Plan D — Quạt buff
 
 Trong **Nhóm / Buff**, bỏ chọn **Tất cả skill đã học** rồi kéo thả hoặc dùng ↑ ↓. Chọn **Ưu tiên từ trên xuống** để dùng skill khả dụng đầu tiên. Mặc định vẫn luân phiên. Mỗi ô được chọn có thể dùng danh sách riêng. Bỏ chọn ô sẽ xóa danh sách riêng của ô đó.

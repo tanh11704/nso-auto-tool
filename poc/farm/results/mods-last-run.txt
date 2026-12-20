@@ -1,4 +1,4 @@
-=== test-mods.sh (2026-12-20T05:30:58Z) ===
+=== test-mods.sh (2026-12-20T05:51:52Z) ===
 --- nso.farm.ModPlayTests ---
   INFO legacy/NST_X1.jar compat ok=false missingCount=50 sample=[B.J:()V, B.a:(I)LaT;, B.a:Lj;, B.b:(LaW;)Z, B.g:Lcu;]
 PASS ModCompat accepts game.jar copy, rejects missing bv.s or missing MIDlet-1, reports legacy/NST_X1.jar
@@ -37,6 +37,7 @@ PASS schedule time zone: flag overrides env, invalid IDs fail, 06:00 Vietnam is 
 PASS a terminal failure after maintenance clears the maintenance reason
 PASS maintenance waits five minutes without spending retries, recovers or expires after eight hours
 PASS stable sessions reset consecutive retries but retain cumulative reconnects
+PASS server busy uses slow wait immediately and preserves terminal errors
 PASS unexplained connection failures fall back to the slow maintenance wait, recover or expire
 PASS a maintenance message during the slow wait keeps the same eight-hour window
 PASS login text asking to wait N seconds/minutes sets the next retry
@@ -81,7 +82,7 @@ PASS Plan E overlap, cave, Ameji and rest across midnight survive restart
 PASS Tà Thú with a fake worker: after the daily quests, every turn, back to the grind map, once a day, refusals
 PASS a failed login reports the controller's own reason and the game's message, not LOGIN_TIMEOUT
 PASS a rejected login is retried after at least 30 s, not stopped
-TOTAL pass=72 fail=0
+TOTAL pass=73 fail=0
 --- nso.farm.MappingTests ---
 PASS Plan D priority skips cooldown and respects per-target overrides
 PASS ALL_BUFF includes learned IDs 67 and 72, no attack or unknown skills
@@ -193,4 +194,4 @@ PASS the viewer flow sends GET requests only
 PASS UI offers only other same-server slots; selecting/unselecting checkboxes updates the explicit list
 PASS Plan D per-target skill priority controls
 PASS dashboard renders current target, map, zone and remaining target count
-PASS original daemon/worker JAR unchanged; isolated build: /private/tmp/nso-poc/build-mods-lnWaHB
+PASS original daemon/worker JAR unchanged; isolated build: /private/tmp/nso-poc/build-mods-5k8Yma

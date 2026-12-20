@@ -1,4 +1,4 @@
-build OK: /private/tmp/nso-poc/build-visit-YnV8De/nso-poc.jar /private/tmp/nso-poc/build-visit-YnV8De/fake-midlet.jar
+build OK: /private/tmp/nso-poc/build-visit-L1jlZy/nso-poc.jar /private/tmp/nso-poc/build-visit-L1jlZy/fake-midlet.jar
 PASS Fan self recovery waits, requests once, reports failure, returns home and releases buff scheduling
 PASS station waits for an anchor, fresh target and a ready affordable skill
 PASS one cast per skill per trip, then return; no cast on the way home
@@ -78,6 +78,7 @@ PASS schedule time zone: flag overrides env, invalid IDs fail, 06:00 Vietnam is 
 PASS a terminal failure after maintenance clears the maintenance reason
 PASS maintenance waits five minutes without spending retries, recovers or expires after eight hours
 PASS stable sessions reset consecutive retries but retain cumulative reconnects
+PASS server busy uses slow wait immediately and preserves terminal errors
 PASS unexplained connection failures fall back to the slow maintenance wait, recover or expire
 PASS a maintenance message during the slow wait keeps the same eight-hour window
 PASS login text asking to wait N seconds/minutes sets the next retry
@@ -85,6 +86,7 @@ PASS unexplained connection failures are logged privately with the account maske
 PASS supervisor retry budget / backoff / terminal login errors
 PASS separate JVM workers / leader first / watchdog / stop
 PASS HTTP auth, origin, loopback host, profile, secrets redaction, SSE, frame
+nso-farmd HTTP 500 GET /api/events: InterruptedException (sleep interrupted)
 PASS remote access: public origin validation, Host/Origin allowlists, stable tokens, read-only viewer
 PASS fake worker crash reconnects and delete purges private state
 PASS real-adapter lifecycle waits for login and sends credentials once, terminal errors stop
@@ -122,15 +124,15 @@ PASS Plan E overlap, cave, Ameji and rest across midnight survive restart
 PASS Tà Thú with a fake worker: after the daily quests, every turn, back to the grind map, once a day, refusals
 PASS a failed login reports the controller's own reason and the game's message, not LOGIN_TIMEOUT
 PASS a rejected login is retried after at least 30 s, not stopped
-TOTAL pass=72 fail=0
+TOTAL pass=73 fail=0
 PASS prepared policy cannot enable network without approval
 PASS account/role edits reuse the window; other server, proxy and extra slot remain denied
 PASS explicit two-slot scope shares one endpoint/window, refuses third slot and cannot broaden an approved scope
 PASS sandbox address is a validated literal IPv4, no DNS or injected policy text
 PASS wrong slot, endpoint, server index, game hash and expired window fail closed
 PASS one-hour run permits at most five minutes setup; missing or excessive grace is rejected
-{"event":"net.attempt","seq":1,"layer":"relay","kind":"tcp:allowed","target_sha256_12":"706a958010a0","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
-{"event":"net.attempt","seq":2,"layer":"relay","kind":"tcp:allowed","target_sha256_12":"706a958010a0","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
+{"event":"net.attempt","seq":1,"layer":"relay","kind":"tcp:allowed","target_sha256_12":"aecc4730996a","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
+{"event":"net.attempt","seq":2,"layer":"relay","kind":"tcp:allowed","target_sha256_12":"aecc4730996a","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
 PASS GCF exact allowlisted URI reaches fake server through private fixed-target relay
 PASS GCF denies other port, host alias, path, HTTP and datagram
 PASS OS sandbox blocks raw NIO bypass to a listening forbidden port
@@ -141,34 +143,34 @@ PASS allow/deny attempts remain in redacted network audit
 TOTAL child pass=7 fail=0
 PASS forbidden local server received zero connections
 PASS real guarded worker boots with P5 relay/hooks, stays offline and cleans up on stop
-{"event":"net.attempt","seq":3,"layer":"relay","kind":"tcp:allowed","target_sha256_12":"706a958010a0","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
+{"event":"net.attempt","seq":3,"layer":"relay","kind":"tcp:allowed","target_sha256_12":"aecc4730996a","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
 PASS relay independently expires existing TCP/UDS sessions and removes its listener
-{"event":"net.attempt","seq":4,"layer":"relay","kind":"tcp:closed-or-failed","target_sha256_12":"706a958010a0","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
+{"event":"net.attempt","seq":4,"layer":"relay","kind":"tcp:closed-or-failed","target_sha256_12":"aecc4730996a","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
 PASS worker and relay do not renew the approved window
-{"event":"net.attempt","seq":5,"layer":"relay","kind":"tcp:allowed","target_sha256_12":"c98d66db91df","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
+{"event":"net.attempt","seq":5,"layer":"relay","kind":"tcp:allowed","target_sha256_12":"243826350915","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
 PASS child: GCF game URI by host name goes to the relay with no DNS in the worker
 PASS child: OS sandbox denies DNS and direct TCP to the proxy itself
 TOTAL proxy-child pass=2 fail=0
 PASS sandboxed GCF reaches the game only via SOCKS5; target is sent as a name and resolved on the proxy side
-{"event":"net.attempt","seq":6,"layer":"relay","kind":"tcp:allowed","target_sha256_12":"c98d66db91df","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
-{"event":"net.attempt","seq":7,"layer":"relay","kind":"proxy:latched-proxy_down","target_sha256_12":"c98d66db91df","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.latch"}
-{"event":"net.attempt","seq":8,"layer":"relay","kind":"tcp:closed-or-failed","target_sha256_12":"c98d66db91df","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
+{"event":"net.attempt","seq":6,"layer":"relay","kind":"tcp:allowed","target_sha256_12":"243826350915","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
+{"event":"net.attempt","seq":7,"layer":"relay","kind":"proxy:latched-proxy_down","target_sha256_12":"243826350915","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.latch"}
+{"event":"net.attempt","seq":8,"layer":"relay","kind":"tcp:closed-or-failed","target_sha256_12":"243826350915","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
 PASS dead proxy latches PROXY_DOWN, closes the relay for good and never falls back to a direct connection
-{"event":"net.attempt","seq":9,"layer":"relay","kind":"tcp:allowed","target_sha256_12":"1752380fabc8","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
-{"event":"net.attempt","seq":10,"layer":"relay","kind":"proxy:latched-proxy_auth_failed","target_sha256_12":"1752380fabc8","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.latch"}
+{"event":"net.attempt","seq":9,"layer":"relay","kind":"tcp:allowed","target_sha256_12":"ac638c25c76f","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
+{"event":"net.attempt","seq":10,"layer":"relay","kind":"proxy:latched-proxy_auth_failed","target_sha256_12":"ac638c25c76f","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.latch"}
 PASS rejected proxy credentials latch PROXY_AUTH_FAILED with zero game connections
-{"event":"net.attempt","seq":11,"layer":"relay","kind":"tcp:closed-or-failed","target_sha256_12":"1752380fabc8","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
-{"event":"net.attempt","seq":12,"layer":"relay","kind":"tcp:allowed","target_sha256_12":"89fca059fb87","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
-{"event":"net.attempt","seq":13,"layer":"relay","kind":"proxy:latched-proxy_down","target_sha256_12":"89fca059fb87","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.latch"}
-{"event":"net.attempt","seq":14,"layer":"relay","kind":"tcp:closed-or-failed","target_sha256_12":"89fca059fb87","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
-{"event":"net.attempt","seq":15,"layer":"relay","kind":"tcp:allowed","target_sha256_12":"49e71c9a2b29","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
-{"event":"net.attempt","seq":16,"layer":"relay","kind":"tcp:allowed","target_sha256_12":"81917c41c1a2","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
-{"event":"net.attempt","seq":17,"layer":"relay","kind":"proxy:latched-proxy_auth_failed","target_sha256_12":"81917c41c1a2","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.latch"}
-{"event":"net.attempt","seq":18,"layer":"relay","kind":"tcp:closed-or-failed","target_sha256_12":"81917c41c1a2","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
+{"event":"net.attempt","seq":11,"layer":"relay","kind":"tcp:closed-or-failed","target_sha256_12":"ac638c25c76f","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
+{"event":"net.attempt","seq":12,"layer":"relay","kind":"tcp:allowed","target_sha256_12":"f2bf11177203","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
+{"event":"net.attempt","seq":13,"layer":"relay","kind":"proxy:latched-proxy_down","target_sha256_12":"f2bf11177203","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.latch"}
+{"event":"net.attempt","seq":14,"layer":"relay","kind":"tcp:closed-or-failed","target_sha256_12":"f2bf11177203","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
+{"event":"net.attempt","seq":15,"layer":"relay","kind":"tcp:allowed","target_sha256_12":"9922403b1569","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
+{"event":"net.attempt","seq":16,"layer":"relay","kind":"tcp:allowed","target_sha256_12":"391cb2b8b059","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
+{"event":"net.attempt","seq":17,"layer":"relay","kind":"proxy:latched-proxy_auth_failed","target_sha256_12":"391cb2b8b059","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.latch"}
+{"event":"net.attempt","seq":18,"layer":"relay","kind":"tcp:closed-or-failed","target_sha256_12":"391cb2b8b059","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
 PASS NEXT_PROXY switches only on dead relay, never on rejected credentials or to direct
-{"event":"net.attempt","seq":19,"layer":"relay","kind":"tcp:allowed","target_sha256_12":"c98d66db91df","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
-{"event":"net.attempt","seq":20,"layer":"relay","kind":"proxy:latched-proxy_credentials_required","target_sha256_12":"c98d66db91df","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.latch"}
-{"event":"net.attempt","seq":21,"layer":"relay","kind":"tcp:closed-or-failed","target_sha256_12":"c98d66db91df","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
+{"event":"net.attempt","seq":19,"layer":"relay","kind":"tcp:allowed","target_sha256_12":"243826350915","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
+{"event":"net.attempt","seq":20,"layer":"relay","kind":"proxy:latched-proxy_credentials_required","target_sha256_12":"243826350915","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.latch"}
+{"event":"net.attempt","seq":21,"layer":"relay","kind":"tcp:closed-or-failed","target_sha256_12":"243826350915","target_class":"loopback","thread":"p5-relay-pump","caller":"nso.farm.GameEgressRelay.serve"}
 PASS missing proxy password is refused; relay is never built without a credential source
 TOTAL parent pass=15 fail=0
 PASS hide HUD: bP.x(aL) patched to a bare return, verified by the JVM; a mismatching class is refused
@@ -259,6 +261,7 @@ PASS Tà Thú tab edits schedule/time/return map for a grinder and explains why 
 PASS card shows schedule, turns left, last result and rounds; start/stop only on a running grinder, not beside daily quests
 PASS “Làm Tà Thú” posts {action:start} to the slot
 PASS the daemon link signs in and leaves the address bar; a remembered token signs in quietly; malformed links are ignored
+PASS browser auto-login uses a marker, not a bearer credential
 PASS a 401 forgets the remembered token and explains that the daemon restarted
 PASS FPS presets restore the saved choice and restart the frame timer
 PASS zoom fills the screen; Esc and leaving the tab exit it before the panel closes
@@ -275,8 +278,8 @@ PASS style.css hides add, proxy, resume, settings, app and save/start/stop/delet
 PASS the viewer flow sends GET requests only
 PASS notifications default off, save secret separately, queue a test, and reject viewer access
 game.jar aaf40eba6793… pinned: True
-PASS 696 references (312 distinct members) match the pinned binary by descriptor
+PASS 701 references (312 distinct members) match the pinned binary by descriptor
 PASS loader bH.c(DataInputStream) read order pinned (GameCatalog)
 PASS loader bH.a(DataInputStream) read order pinned (GameCatalog)
-TOTAL checked=696 mismatch=0 unchecked=0
-PASS active daemon/worker JAR unchanged; isolated build: /private/tmp/nso-poc/build-visit-YnV8De
+TOTAL checked=701 mismatch=0 unchecked=0
+PASS active daemon/worker JAR unchanged; isolated build: /private/tmp/nso-poc/build-visit-L1jlZy

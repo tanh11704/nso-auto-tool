@@ -4,6 +4,10 @@
 
 Nhận, thực hiện, trả nhiệm vụ và quay lại map farm.
 
+## Gặp nhiệm vụ ngoài phạm vi
+
+Khi client cung cấp nhiệm vụ, hệ thống kiểm tra tên, mô tả và mã quái. Các từ khóa nâng cấp, lôi đài, chiến trường hoặc mua khiến nhiệm vụ chưa hoàn thành dừng sớm với UNSUPPORTED_QUEST_KIND. Cách nhận diện này có thể nhầm nếu từ khóa chỉ xuất hiện trong mô tả phụ. Hệ thống chưa tự bấm hủy tại hiệu trưởng vì chưa xác nhận được số lượt còn lại và menu hủy. Hãy kiểm tra nhiệm vụ trong game trước khi chạy lại.
+
 ## Nhiệm vụ hằng ngày (tự chạy theo giờ, xong về map up)
 
 Dùng chính auto nhiệm vụ có sẵn trong client PC, tức task `o` mà lệnh chat `anv` bật (`o.ab(); B.a(o)`). Task này tự đi tới trường/làng, nhận nhiệm vụ của hiệu trưởng (`bP.e(25,1,…)`), đánh quái theo nhiệm vụ (`bn`: map `bS`, quái `cc`, tiến độ `bR`/`a`), trả nhiệm vụ, tối đa 20 lượt mỗi ngày. Bộ đếm `o.g` đồng bộ từ lời hiệu trưởng ("Đây là lần nhận nhiệm vụ thứ N…"). Khi server báo "Hôm nay con đã làm hết nhiệm vụ…", bộ đếm thành 21 và task tự rời ngăn xếp `B.c` (`B.az()`).

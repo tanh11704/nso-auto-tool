@@ -87,7 +87,7 @@ public final class LegacyBridge {
         for(var entry:FarmPolicy.GROUPS.entrySet())
             writes.put("aM."+entry.getValue(),grinder&&Data.bool(loot,entry.getKey())&&FarmPolicy.ids(loot,"filter").isEmpty());
         writes.put("aM.eE",Data.integer(loot,"mergeTo",4,7));
-        writes.put("aM.bS",grinder&&Data.bool(loot,"mergeStones"));
+        writes.put("aM.bS",grinder&&Data.bool(loot,"mergeStones")&&Data.integer(loot,"mergeMinYen",0,Integer.MAX_VALUE)==0);
         writes.put("aM.eD",Data.integer(loot,"stoneLevel",1,7));
         writes.put("aM.eC",Data.integer(loot,"potionLevel",1,70));
         writes.put("aM.eF",Data.integer(loot,"equipmentLevel",1,60));
@@ -351,7 +351,15 @@ public final class LegacyBridge {
         switch(Data.str(command,"action")){
             case "start"->{
                 switch(kind){
-                    case "cave"->port.startCave(profile);
+                    case "cave"->{
+                        int min=Data.integer(Data.section(profile,"cave"),"minWeaponLevel",0,150);
+                        if(min>0){
+                            var w=inventory.world();
+                            if(!w.gearKnown()||w.gear().stream().noneMatch(i->i.type()==1&&i.level()>=min))
+                                throw new IllegalStateException("CAVE_WEAPON_REQUIRED");
+                        }
+                        port.startCave(profile);
+                    }
                     case "reputation"->port.ameji.start(Data.section(profile,kind),System.currentTimeMillis());
                     case "rest"->{port.deactivate();port.travel(DailyQuestController.REST_MAP);}
                     default->throw new IllegalArgumentException("INVALID_ACTIVITY");
@@ -458,6 +466,16 @@ public final class LegacyBridge {
         automation.expirePurchase(System.currentTimeMillis());
         if(appControl){if(profile!=null&&port.inGame())observation.poll(System.currentTimeMillis());return Map.of("reason","APP_CONTROL");}
         if(profile!=null && port.inGame()) {
+            var loot=Data.section(profile,"loot");
+            if("GRINDER".equals(profile.get("role"))&&Data.bool(loot,"mergeStones")){
+                int minimum=Data.integer(loot,"mergeMinYen",0,Integer.MAX_VALUE);
+                if(minimum>0){
+                    Object self=call("aM","f",cls("aM"),new Class<?>[0]);
+                    boolean allow=self!=null&&port.grindActive()&&!forge.running()&&!trip.busy()
+                        &&(int)get("aM","de",int.class,self)>minimum;
+                    if((boolean)get("aM","bS",boolean.class,null)!=allow)set("aM","bS",boolean.class,allow);
+                }
+            }
             observation.checkFoodMap();
             if(port.ameji.active()){port.ameji.tick(System.currentTimeMillis());return port.ameji.status();}
             if(port.tickCave(profile,System.currentTimeMillis()))return port.caveStatus();

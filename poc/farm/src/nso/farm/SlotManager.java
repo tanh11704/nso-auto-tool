@@ -19,7 +19,7 @@ public final class SlotManager implements AutoCloseable {
     static final long MAINTENANCE_RETRY_MS=5*60_000L,MAINTENANCE_MAX_MS=8*60*60_000L;
     /** Connection failures the client did not explain. During maintenance a server may refuse TCP or stay silent
      *  instead of showing "bảo trì", so once the fast retry budget is spent these fall back to the slow maintenance wait. */
-    static final Set<String> CONNECTIVITY=Set.of("CONNECT_FAILED","LOGIN_TIMEOUT","DISCONNECTED","LOGIN_REJECTED");
+    static final Set<String> CONNECTIVITY=Set.of("CONNECT_FAILED","LOGIN_TIMEOUT","DISCONNECTED","LOGIN_REJECTED","SERVER_BUSY");
     /** Upper bound for a wait the game itself asks for ("vui lòng chờ N giây/phút"). */
     static final long LOGIN_WAIT_MAX_MS=30*60_000L;
     private static final java.util.regex.Pattern LOGIN_WAIT=java.util.regex.Pattern.compile("(?:cho|doi|sau)\\D{0,30}?(\\d{1,5})\\s*(giay|phut|s|p)\\b");
@@ -550,7 +550,7 @@ public final class SlotManager implements AutoCloseable {
         }
         if(s.snapshot.get("homeAnchor") instanceof Map<?,?> anchor&&!anchor.isEmpty())s.homeAnchor=Data.copy(Data.map(anchor));
         learnBuffEffects(s);
-        if(s.snapshot.get("fatalError") instanceof String fatal&&(TERMINAL.contains(fatal)||"MAINTENANCE".equals(fatal))){
+        if(s.snapshot.get("fatalError") instanceof String fatal&&(TERMINAL.contains(fatal)||"MAINTENANCE".equals(fatal)||("SERVER_BUSY".equals(fatal)&&!Boolean.TRUE.equals(s.snapshot.get("inGame"))))){
             fail(s,fatal);
             return;
         }
@@ -1137,7 +1137,7 @@ public final class SlotManager implements AutoCloseable {
             error="MAINTENANCE_TOO_LONG";s.error=error;
         }
         // Fast budget spent on unexplained connection failures, or already waiting out maintenance: keep trying slowly.
-        if(CONNECTIVITY.contains(error)&&autoReconnect&&(s.retries>=5||s.maintenanceSince>=0)) {
+        if(CONNECTIVITY.contains(error)&&autoReconnect&&("SERVER_BUSY".equals(error)||s.retries>=5||s.maintenanceSince>=0)) {
             long now=clock.getAsLong();
             if(s.maintenanceSince<0){s.maintenanceSince=now;s.outage=true;event(s,"SERVER_UNREACHABLE_STARTED",Map.of("error",error));}
             if(now-s.maintenanceSince<=MAINTENANCE_MAX_MS) {

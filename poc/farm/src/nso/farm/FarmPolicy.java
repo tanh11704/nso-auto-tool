@@ -22,6 +22,16 @@ final class FarmPolicy {
             default -> Set.of();
         };
     }
+    // Client bP renders bM.aB[aT.eS] for equipment. Zero means no known element.
+    static boolean sellOther(int type,int count,int element,Object keep){
+        if(type<0||type>9||count!=1||element<1||element>3)return false;
+        return switch(String.valueOf(keep)){
+            case "FIRE" -> element!=1;
+            case "WATER" -> element!=2;
+            case "WIND" -> element!=3;
+            default -> false;
+        };
+    }
     static final Map<String,String> GROUPS=Map.of("yen","bR","equipment","bT","potions","bP","quest","bU","svc","bV","stones","bQ");
     private final LegacyAccess r;
     private short[] saved,active;

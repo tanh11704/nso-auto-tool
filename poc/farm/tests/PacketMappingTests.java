@@ -112,6 +112,8 @@ public final class PacketMappingTests {
             bridge.configure(stoneProfile);
             var stateMerge=bridge.configuration();
             check(Boolean.TRUE.equals(stateMerge.get("aM.bS"))&&Integer.valueOf(6).equals(stateMerge.get("aM.eE"))&&Boolean.FALSE.equals(stateMerge.get("aM.bQ")),"merge independent of pickup");
+            lootCfg.put("mergeMinYen",50000);bridge.configure(stoneProfile);
+            check(Boolean.FALSE.equals(bridge.configuration().get("aM.bS")),"reserve waits for live yen before enabling");
             bridge.configure(p);world();
             check(Boolean.FALSE.equals(bridge.configuration().get("aM.bS")),"buffer merge disabled");ok("stone merge PC readback independent of pickup");
             List<?> catalog=(List<?>)Data.parse(new String(PacketMappingTests.class.getResourceAsStream("/farm/servers.json").readAllBytes()));

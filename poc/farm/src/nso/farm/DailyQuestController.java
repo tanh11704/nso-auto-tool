@@ -52,6 +52,8 @@ public final class DailyQuestController {
     private long noQuestSince,missingSince,deadline=Long.MAX_VALUE;
     static final int REST_MAP=22;
     private int lastRequested=-1;
+    private int deathMap=-1,deathZone=-1,consecutiveDeaths;
+    private boolean aliveSeen;
     private int maxSearches=5,waitMinutes=3,searches,lastProgress=-1;
     void limits(int tries,int minutes,long until){maxSearches=tries;waitMinutes=minutes;deadline=until;}
 
@@ -70,6 +72,7 @@ public final class DailyQuestController {
     public void start(String trigger,int returnMap,int returnZone,long now) {
         if(active())throw new IllegalStateException(spec.prefix()+"_ALREADY_RUNNING");
         if(returnMap<0||returnMap>255||returnZone<-1||returnZone>127)throw new IllegalArgumentException("INVALID_RETURN_MAP");
+        deathMap=deathZone=-1;consecutiveDeaths=0;aliveSeen=false;
         searches=0;missingSince=0;lastProgress=lastRequested=-1;deadline=Long.MAX_VALUE;
         this.trigger=trigger;this.returnMap=returnMap;this.returnZone=returnZone;
         phase=Phase.STARTING;startedAt=progressAt=phaseAt=now;lastCommandAt=zoneCommandAt=0;zoneTries=0;count=-1;
@@ -87,6 +90,7 @@ public final class DailyQuestController {
     public void reset(){phase=Phase.IDLE;reason="";lastCommandAt=0;}
     /** The worker process was replaced (reconnect): its task stack is empty, so a quest phase is started again. */
     public void workerReplaced(long now) {
+        consecutiveDeaths=0;aliveSeen=false;
         if(phase==Phase.QUESTING||phase==Phase.STARTING){phase=Phase.STARTING;phaseAt=now;lastCommandAt=0;sawRunning=false;noQuestSince=0;roundStartCount=-1;reason=code("RESTARTING");}
         else if(phase==Phase.RETURNING){lastCommandAt=0;}
     }
@@ -128,7 +132,27 @@ public final class DailyQuestController {
                     if(spec==Spec.TA_THU){
                         int progress=intValue(quest.get("progress")),zone=intValue(snapshot.get("zone"));
                         if(progress!=lastProgress)lastRequested=-1;
-                        if(progress!=lastProgress||zone<0||!Boolean.FALSE.equals(quest.get("mobVisible"))||
+                        int here=intValue(snapshot.get("map")),hp=intValue(snapshot.get("hp"));
+                        if(zone<0||here<0||here!=intValue(quest.get("questMap"))||Boolean.TRUE.equals(snapshot.get("travelActive"))){
+                            aliveSeen=false;
+                        }else{
+                            if(here!=deathMap||zone!=deathZone||progress!=lastProgress){
+                                deathMap=here;deathZone=zone;consecutiveDeaths=0;aliveSeen=false;
+                            }
+                            if(hp==0&&aliveSeen){consecutiveDeaths++;aliveSeen=false;}
+                            if(hp>0){
+                                aliveSeen=true;
+                                if(consecutiveDeaths>=3){
+                                    consecutiveDeaths=0;
+                                    if(searches>=maxSearches){
+                                        finishQuests("CONTESTED",now);return new Action(Kind.STOP,-1,reason);
+                                    }
+                                    searches++;missingSince=progressAt=now;lastRequested=(zone+1)%128;
+                                    return new Action(Kind.ZONE,lastRequested,code("CONTESTED"));
+                                }
+                            }
+                        }
+                        if(hp==0||progress!=lastProgress||zone<0||!Boolean.FALSE.equals(quest.get("mobVisible"))||
                             intValue(quest.get("questMap"))!=intValue(snapshot.get("map"))||Boolean.TRUE.equals(snapshot.get("travelActive")))missingSince=0;
                         else if(missingSince==0)missingSince=now;
                         else if(now-missingSince>=waitMinutes*60000L&&searches<maxSearches){

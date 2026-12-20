@@ -48,6 +48,11 @@ public final class EquipForgeTests {
 
         test("EquipmentScore respects physical vs magical school attack and ignores inactive +4/+8 options",()->{
             var cfg=Map.<String,Object>of("rule","SUSTAIN_MP_HP","keepHpMp",true,"mpWeight",3,"hpWeight",2,"atkWeight",2,"defWeight",1,"minScoreGain",1);
+            check(FarmTrip.storagePriority(item(1,3,26,1,0))>FarmTrip.storagePriority(item(2,2,26,1,0)),"stone grade priority");
+            check(FarmTrip.storagePriority(item(2,5,2,50,0))==0,"ignore non-stones");
+            var defensive=item(2,202,1,30,0,opt(0,"Kháng băng",5,true),opt(0,"Né tránh",8,true),opt(0,"Giảm trừ sát thương",10,true),opt(0,"Né đòn",80,false));
+            var weighted=Map.<String,Object>of("resistWeight",2,"dodgeWeight",3,"reductionWeight",4);
+            check(EquipmentScore.evaluate(defensive,3,weighted).score()==104,"independent defensive stats");
             var physOnly=item(0,200,1,30,0,opt(0,"Tấn công ngoại: +#",100,true),opt(3,"Chí mạng: +#",50,false));
             var magOnly=item(1,201,1,30,0,opt(0,"Tấn công nội: +#",500,true));
             check(EquipmentScore.evaluate(physOnly,3,cfg).atk()==100,"Kunai (3) must count ngoại công");

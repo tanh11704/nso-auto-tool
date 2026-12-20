@@ -16,19 +16,19 @@ public final class Profiles {
         "limits":{"maxHoursPerDay":0,"jitterMinutes":0,"restWindows":[]},
         "support":{"autoHp":{"enabled":true,"belowPercent":50},"autoMp":{"enabled":true,"belowPercent":20},"autoFood":{"enabled":false,"foodLevel":50},"useSupportSkill":false,"autoReconnect":true,"onBagFull":"NOTIFY","bagFullBelow":1,"reviveWaitSeconds":60,"deathLimitPerHour":0,"onDeathLimit":"NOTIFY","changeMapWhenNoBoss":false,"remap":false,"suicideWhenOutOfMp":false,"autoBuyFood":false,"onPotionLow":"NOTIFY","potion":{"monitor":false,"lowBelow":0},"foodPurchase":{"enabled":false,"item":-1,"maxUnitPrice":0,"reserveYen":0},"antiPkAtMapEntry":false},
         "combat":{"onPk":"NONE","skillBar":[],"autoLearn":false,"books":[],"autoSkillOrder":"LEVEL","normal":true,"elite":true,"leader":true,"huntTatl":false,"followParty":false,"dodgePk":false,"usePill":false,"useClone":false,"autoHsl":false,"attackRange":0},
-        "loot":{"range":150,"filter":[],"yen":true,"equipment":true,"potions":true,"quest":false,"svc":false,"stones":false,"mergeStones":false,"mergeTo":4,"stoneLevel":1,"equipmentLevel":1,"potionLevel":1},
-        "inventory":{"action":"NONE","keep":[],"sellIds":[],"dropIds":[],"storeIds":[],"whenFreeBelow":3,"village":22},
+        "loot":{"range":150,"filter":[],"yen":true,"equipment":true,"potions":true,"quest":false,"svc":false,"stones":false,"mergeStones":false,"mergeTo":4,"mergeMinYen":0,"stoneLevel":1,"equipmentLevel":1,"potionLevel":1},
+        "inventory":{"action":"NONE","keepElement":"WATER","keep":[],"sellIds":[],"dropIds":[],"storeIds":[],"whenFreeBelow":3,"village":22},
         "party":{"autoParty":false,"role":"REQUEST","leaderName":"","leaderSlot":"","members":[]},
         "buff":{"skillOrder":"ROUND_ROBIN","perTarget":{},"selfBuff":false,"selfSkills":"ALL_BUFF","grindWhenIdle":false,"idleGrindRange":150,"followMaxSearchesPerHour":20,"buff":true,"revive":true,"reviveSelf":false,"reviveSelfWaitSeconds":30,"target":"BY_NAME","targetName":"","skills":"ALL_BUFF","farBuff":false,"farRevive":false,"mpReserve":30,"targetSlot":"","targetSlots":[],"returnAfterBuff":false,"anchorMode":"ZONE_POLE","followTarget":false,"followZoneCount":30,"followMap":-1},
         "progression":{"enabled":false,"bands":[],"checkEverySeconds":60},
         "newCharacter":{"enabled":false,"untilLevel":20,"school":0},
-        "equip":{"autoEquip":false,"rule":"LEVEL_HIGHER","allowUpgradeLoss":false,"keepHpMp":true,"mpWeight":3,"hpWeight":2,"atkWeight":2,"defWeight":1,"minScoreGain":1},
+        "equip":{"autoEquip":false,"rule":"LEVEL_HIGHER","allowUpgradeLoss":false,"keepHpMp":true,"mpWeight":3,"hpWeight":2,"atkWeight":2,"defWeight":1,"resistWeight":1,"dodgeWeight":1,"reductionWeight":1,"minScoreGain":1},
         "forge":{"yenOnly":true,"targetItem":-1,"targetSlot":-1,"fromEquipment":false,"enabled":false,"runAtVillage":false,"targetLevel":4,"maxStoneLevel":6,"useCareful":false,"useInsurance":false,"insuranceFromLevel":8,"allowLockUnbound":false,"allowExcessStones":false,"reserveYen":50000,"reserveGold":0,"maxAttempts":10,"stopOnFailStreak":3,"itemKinds":[1]},
         "points":{"autoPotential":false,"autoSkill":false,"potentialPlan":{"str":0,"agi":0,"vit":0,"chakra":0}},
         "daily":{"schedule":false,"time":"","returnMap":-1},
         "taThu":{"schedule":false,"time":"","returnMap":-1,"maxZoneTries":5,"waitMinutes":3},
         "reputation":{"schedule":false,"time":"","returnMap":-1,"schoolMap":1,"skipNormal":false,"skipFarm":false,"skipCollect":false,"skipElite":false,"skipLeader":false,"skipRare":false,"skipBoss":true,"skipPk":true,"skipBuy":false,"skipExpensive":true,"buyItems":false,"noBuyFromLevel":50,"maxSpendYen":0,"maxSkips":5},
-        "cave":{"schedule":false,"time":"","returnMap":-1,"useToken":false},
+        "cave":{"schedule":false,"time":"","returnMap":-1,"useToken":false,"minWeaponLevel":0},
         "schedule":{"items":[],"legacy":true,"generated":[]},
         "display":{"screen":"176x220","hideHud":false}}
         """.formatted(id,id));
@@ -68,6 +68,9 @@ public final class Profiles {
         equipSection.putIfAbsent("hpWeight",2);
         equipSection.putIfAbsent("atkWeight",2);
         equipSection.putIfAbsent("defWeight",1);
+        equipSection.putIfAbsent("resistWeight",equipSection.get("defWeight"));
+        equipSection.putIfAbsent("dodgeWeight",1);
+        equipSection.putIfAbsent("reductionWeight",1);
         equipSection.putIfAbsent("minScoreGain",1);
         if(!p.containsKey("forge"))p.put("forge",Data.copy(Data.section(defaults(id),"forge")));
         var forgeDefaults=Data.section(defaults(id),"forge");
@@ -103,6 +106,7 @@ public final class Profiles {
         Data.section(baseline,"loot").forEach(Data.section(p,"loot")::putIfAbsent);
         Data.section(p,"combat").putIfAbsent("onPk","NONE");
         p.putIfAbsent("inventory",Data.section(baseline,"inventory"));
+        Data.section(p,"inventory").putIfAbsent("keepElement","WATER");
         Data.section(p,"network").putIfAbsent("failover","NONE");
         for(String key:List.of("cave","schedule","taThu","reputation","limits")){
             p.putIfAbsent(key,Data.copy(Data.section(baseline,key)));
@@ -131,7 +135,7 @@ public final class Profiles {
         if(Data.bool(newCharacter,"enabled")&&(!"GRINDER".equals(p.get("role"))||!Data.bool(Data.section(p,"progression"),"enabled")))throw new IllegalArgumentException("NEW_CHARACTER_REQUIRES_PROGRESSION");
         var equipCfg=Data.section(p,"equip");
         choice(equipCfg,"rule","LEVEL_HIGHER","SUSTAIN_MP_HP");
-        for(String k:List.of("mpWeight","hpWeight","atkWeight","defWeight"))Data.integer(equipCfg,k,0,20);
+        for(String k:List.of("mpWeight","hpWeight","atkWeight","defWeight","resistWeight","dodgeWeight","reductionWeight"))Data.integer(equipCfg,k,0,20);
         Data.integer(equipCfg,"minScoreGain",0,10000);
         var forgeCfg=Data.section(p,"forge");
         int targetId=Data.integer(forgeCfg,"targetItem",-1,32767);
@@ -181,16 +185,18 @@ public final class Profiles {
         if(!"GRINDER".equals(p.get("role"))&&(Data.bool(Data.section(p,"points"),"autoPotential")||Data.bool(Data.section(p,"points"),"autoSkill")||"AUTO".equals(skillBar)||skillBar instanceof List<?> ids&&!ids.isEmpty()))throw new IllegalArgumentException("PROGRESSION_GRINDER_ONLY");
         choice(Data.section(p,"combat"),"onPk","NONE","CHANGE_ZONE","RETURN_VILLAGE");
         var inventory=Data.section(p,"inventory");
-        choice(inventory,"action","NONE","SELL","STORE","DROP");
+        choice(inventory,"action","NONE","SELL","SELL_OTHER","STORE","DROP");
+        choice(inventory,"keepElement","WATER","FIRE","WIND");
         Data.integer(inventory,"whenFreeBelow",1,99);
         Data.integer(inventory,"village",0,255);
         for(String key:List.of("sellIds","storeIds","dropIds","keep"))FarmPolicy.ids(inventory,key);
-        if("CLEAN".equals(support.get("onBagFull"))&&("NONE".equals(inventory.get("action"))||FarmPolicy.selected(inventory).isEmpty()))
+        if("CLEAN".equals(support.get("onBagFull"))&&!"SELL_OTHER".equals(inventory.get("action"))&&FarmPolicy.selected(inventory).isEmpty())
             throw new IllegalArgumentException("INVENTORY_LIST_REQUIRED");
         var loot=Data.section(p,"loot");
         FarmPolicy.ids(loot,"filter");
         Data.integer(loot,"stoneLevel",1,7);
         Data.integer(loot,"mergeTo",4,7);
+        Data.integer(loot,"mergeMinYen",0,Integer.MAX_VALUE);
         Data.bool(loot,"mergeStones");
         Data.integer(loot,"equipmentLevel",1,60);
         Data.integer(loot,"potionLevel",1,70);
@@ -229,6 +235,7 @@ public final class Profiles {
         var cave=Data.section(p,"cave");
         int caveAt=DailyQuestController.minuteOfDay(Data.str(cave,"time"),"INVALID_CAVE_TIME");
         Data.integer(cave,"returnMap",-1,255);
+        Data.integer(cave,"minWeaponLevel",0,150);
         if(Data.bool(cave,"schedule")&&!"GRINDER".equals(p.get("role")))throw new IllegalArgumentException("CAVE_GRINDER_ONLY");
         if(Data.bool(cave,"schedule")&&caveAt<0)throw new IllegalArgumentException("CAVE_TIME_REQUIRED");
         var rep=Data.section(p,"reputation");

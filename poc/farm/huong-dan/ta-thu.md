@@ -4,6 +4,10 @@
 
 Tìm khu, thời gian chờ, hết lượt và về bãi.
 
+## Tránh chết lặp
+
+Ba lần chuyển từ còn HP sang hết HP tại cùng map nhiệm vụ và khu, không có tiến độ mới, sẽ kích hoạt thử khu kế tiếp sau khi hồi sinh. Giữ HP ở 0 qua nhiều nhịp chỉ tính một lần. Tiến độ mới hoặc đổi bãi đặt lại bộ đếm. Số lần thử dùng chung giới hạn tìm khu. Nếu đã hết, lượt săn dừng với CONTESTED và chuyển sang quy trình về bãi. Không có lịch tự quay lại sau 15 phút.
+
 ## Truy bắt Tà Thú (tự chạy theo giờ, hết lượt thì về map up)
 
 Dùng chính auto Tà Thú có sẵn trong client PC, tức task `v` ("Auto Tà Thú") mà lệnh chat `att` bật (`v.al(); B.a(v)`). Đọc từ bytecode của `game.jar` đã ghim (VERIFIED bằng `javap` và giải mã chuỗi/hằng số của chính class, không sửa jar):
